@@ -61,6 +61,11 @@ jobs:
     - name: Build Project
       run: dotnet build --configuration DebugOpt --no-restore /p:WarningsAsErrors=nullable /m
 
+    # LuaM-start
+    - name: Release build servers before tests
+      run: dotnet build-server shutdown
+    # LuaM-end
+
     - name: Run Content.Tests
       if: matrix.group == 'other' # LuaM
       shell: pwsh
@@ -71,9 +76,10 @@ jobs:
       shell: pwsh
       env:
         DOTNET_gcServer: '0'
+        TEST_WORKERS: ${{ matrix.group == 'other' && '1' || '2' }}
         TEST_FILTER: 'FullyQualifiedName!~ShipyardTest&(${{ matrix.filter }})'
       run: |
-        dotnet test --no-build --configuration DebugOpt Content.IntegrationTests/Content.IntegrationTests.csproj --filter "$env:TEST_FILTER" --logger "console;verbosity=normal" -- NUnit.ConsoleOut=0 NUnit.MapWarningTo=Failed NUnit.TestOutputXml="logs" NUnit.WorkDirectory="$(pwd)/test_results"
+        dotnet test --no-build --configuration DebugOpt Content.IntegrationTests/Content.IntegrationTests.csproj --filter "$env:TEST_FILTER" --logger "console;verbosity=normal" -- NUnit.NumberOfTestWorkers=$env:TEST_WORKERS NUnit.ConsoleOut=0 NUnit.MapWarningTo=Failed NUnit.TestOutputXml="logs" NUnit.WorkDirectory="$(pwd)/test_results"
     # LuaM-end
 
     - name: Archive NUnit3 test results.
