@@ -1,0 +1,142 @@
+- type: entity
+  id: BaseMagazine40mm
+  name: 40mm grenade cartridge
+  parent: BaseItem # LuaM: BaseCartridge > BaseItem
+  abstract: true
+  components:
+  - type: Tag
+    tags:
+    - Magazine40mm
+  - type: BallisticAmmoProvider
+    mayTransfer: true
+    whitelist:
+      tags:
+        - Grenade
+    capacity: 5
+    soundRack:
+      path: /Audio/Weapons/Guns/Bolt/lmg_bolt_closed.ogg
+      params:
+        variation: 0.05
+    soundInsert:
+      path: /Audio/Weapons/Guns/MagIn/rifle_load.ogg
+      params:
+        variation: 0.05
+  - type: Item
+    size: Large
+  - type: ContainerContainer
+    containers:
+      ballistic-ammo: !type:Container
+  - type: Sprite
+    sprite: _Mono/Objects/Weapons/Guns/Ammunition/Magazine/40mm_grenade/40mm_grenade_cartridge.rsi
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - state: mag-4
+      map: ["enum.GunVisualLayers.Mag"]
+  - type: MagazineVisuals
+    magState: mag
+    steps: 5
+    zeroVisible: false
+  - type: Appearance
+
+- type: entity
+  id: Magazine40mmEmpty
+  name: 40mm grenade cartridge
+  parent: BaseMagazine40mm
+  components:
+  - type: BallisticAmmoProvider
+
+- type: entity
+  id: Magazine40mmFrag
+  name: frag 40mm grenade cartridge
+  parent: BaseMagazine40mm
+  components:
+  - type: BallisticAmmoProvider
+    proto: 40mmGrenadeFragmentation
+  # LuaM-start
+  - type: Sprite
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/bands.rsi
+      state: 40mm_grenade_cartridge
+      color: "#e39862"
+    - state: mag-4
+      map: ["enum.GunVisualLayers.Mag"]
+  # LuaM-end
+
+- type: entity
+  id: Magazine40mmEMP
+  name: EMP 40mm grenade cartridge
+  parent: BaseMagazine40mm
+  components:
+  - type: BallisticAmmoProvider
+    proto: 40mmGrenadeEMP
+  # LuaM-start
+  - type: Sprite
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/bands.rsi
+      state: 40mm_grenade_cartridge
+      color: "#ac8aff"
+    - state: mag-4
+      map: ["enum.GunVisualLayers.Mag"]
+  # LuaM-end
+
+- type: entity
+  id: Magazine40mmFlash
+  name: flash 40mm grenade cartridge
+  parent: BaseMagazine40mm
+  components:
+  - type: BallisticAmmoProvider
+    proto: 40mmGrenadeFlash
+  # LuaM-start
+  - type: Sprite
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/bands.rsi
+      state: 40mm_grenade_cartridge
+      color: "#fff89c"
+    - state: mag-4
+      map: ["enum.GunVisualLayers.Mag"]
+  # LuaM-end
+
+- type: entity
+  id: Magazine40mmBlast
+  name: blast 40mm grenade cartridge
+  parent: BaseMagazine40mm
+  components:
+  - type: BallisticAmmoProvider
+    proto: 40mmGrenadeThermobaric
+  # LuaM-start
+  - type: Sprite
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/bands.rsi
+      state: 40mm_grenade_cartridge
+      color: "#ff4635"
+    - state: mag-4
+      map: ["enum.GunVisualLayers.Mag"]
+  # LuaM-end
+
+- type: entity
+  id: Magazine40mmBaton
+  name: baton 40mm grenade cartridge
+  parent: BaseMagazine40mm
+  components:
+  - type: BallisticAmmoProvider
+    proto: 40mmGrenadeBaton
+  # LuaM-start
+  - type: Sprite
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/bands.rsi
+      state: 40mm_grenade_cartridge
+      color: "#5c98ff"
+    - state: mag-4
+      map: ["enum.GunVisualLayers.Mag"]
+  # LuaM-end

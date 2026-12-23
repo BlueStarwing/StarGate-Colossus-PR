@@ -1,0 +1,12 @@
+﻿ent-ClothingModsuitBootsUSSPVaryag = Маршевые Варяг
+    .desc = Тяжёлые ботинки, разработанные для боя и EVA.
+ent-ClothingModsuitBootsUSSPZastavnik = Сапоги Заставника
+    .desc = Толстые ботинки со сменными подошвами.
+ent-ClothingModsuitBootsRogue = ботинки модкостюма RX-01
+    .desc = Ботинки RX-01 с установленным модулем «Обычные войдбутсы».
+ent-ClothingModsuitBootsVolta = ботинки модкостюма «Вольта»
+    .desc = Сделаны, чтобы стать милитаристически маслянистыми.
+ent-ClothingModsuitBootsGalloglass = ботинки модкостюма «Галлоглас»
+    .desc = Эти ботинки были сделаны для топтания бордюров.
+ent-ClothingModsuitBootsMercenary = ботинки наёмничьего модкостюма
+    .desc = Ботинки для абордажа. Магнитные подошвы устанавливаются отдельно.

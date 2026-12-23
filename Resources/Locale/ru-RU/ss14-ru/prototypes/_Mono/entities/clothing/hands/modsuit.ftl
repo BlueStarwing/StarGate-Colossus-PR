@@ -1,0 +1,10 @@
+﻿ent-ClothingModsuitGauntletsUSSPVaryag = перчатки МОДа «Варяг»
+    .desc = Герметичные перчатки МОД «Варяг».
+ent-ClothingModsuitGauntletsUSSPZastavnik = перчатки МОДа «Заставник»
+    .desc = Массивные перчатки «Заставника» с разъёмом для оружейного модуля.
+ent-ClothingModsuitGauntletsRogue = перчатки МОДа RX-01
+    .desc = Плотная сетка, герметичные швы. На удивление законно. Гордо произведено в секторе.
+ent-ClothingModsuitGauntletsVolta = перчатки МОДа «Вольта»
+    .desc = Заляпанные маслом перчатки модульного костюма для лёгкого нажатия кнопок на РСУ.
+ent-ClothingModsuitGauntletsMercenary = перчатки МОДа «Галлоглас»
+    .desc = Костяшки светятся, когда вы запечатываете костюм... без видимой причины.

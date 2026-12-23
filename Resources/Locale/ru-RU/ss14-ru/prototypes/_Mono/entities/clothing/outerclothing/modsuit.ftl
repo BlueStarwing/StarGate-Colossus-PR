@@ -1,0 +1,12 @@
+﻿ent-ClothingModsuitChestplateUSSPVaryag = панцирь «Варяг»
+    .desc = Нагрудник «Варяга» со съёмным плитником.
+ent-ClothingModsuitChestplateUSSPZastavnik = нагрудник «Заставник»
+    .desc = Массивный нагрудник «Заставника» со съёмным плитником.
+ent-ClothingModsuitChestplateRogue = нагрудная пластина модкостюма RX-01
+    .desc = Нагрудник имеет предупреждающую этикетку внутри о утечках радиации - и записку рядом с ней 'Удалить эту этикетку в финальном продукте'
+ent-ClothingModsuitChestplateVolta = нагрудник модкостюма «Вольта»
+    .desc = Военная модификация сапёрного модкостюма с креплением для плитника.
+ent-ClothingModsuitChestplateGalloglass = торс модкостюма «Галлоглас»
+    .desc = Нагрудник «Галлоглас» со съёмным плитником.
+ent-ClothingModsuitChestplateMercenary = нагрудник наёмничьего модкостюма
+    .desc = Нагрудник модкостюма с общим креплением для плитника или щитового модуля.

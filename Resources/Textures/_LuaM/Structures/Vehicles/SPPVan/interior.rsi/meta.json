@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Hull and wheels from CMSS13 https://github.com/cmss13-devs/cmss13-pve/blob/master/icons/obj/vehicles/uppvan.dmi via RMC-14/RussianCM. Floor adapted from the original interior by c_quarian (Monolith-DS). Seats and console adapted from Humvee/interior.rsi (AI-assisted draft).",
+  "size": {
+    "x": 96,
+    "y": 96
+  },
+  "states": [
+    {
+      "name": "sppvan",
+      "directions": 4
+    }
+  ]
+}

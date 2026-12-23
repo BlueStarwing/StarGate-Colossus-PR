@@ -1,0 +1,25 @@
+# LuaM-start
+- type: entity
+  parent: ClothingUnderwearSocksBase
+  id: ClothingUnderSocksBee
+  name: bee socks
+  description: Striped socks in honey yellow and black. The only thing buzzing is the washing machine.
+  components:
+  - type: Sprite
+    sprite: Clothing/Under/Socks/bee.rsi
+  - type: Clothing
+    equippedState: equipped-FEET
+    sprite: Clothing/Under/Socks/bee.rsi
+
+- type: entity
+  parent: ClothingUnderwearSocksBase
+  id: ClothingUnderSocksCoder
+  name: coder socks
+  description: Soft socks for long nights at the keyboard. One more build before bed.
+  components:
+  - type: Sprite
+    sprite: Clothing/Under/Socks/coder.rsi
+  - type: Clothing
+    equippedState: equipped-FEET
+    sprite: Clothing/Under/Socks/coder.rsi
+# LuaM-end

@@ -1,0 +1,200 @@
+- type: entity
+  abstract: true
+  parent: [BaseItem, RecyclableItemCardboard] # Frontier: added RecyclableItemCardboard
+  id: BaseAmmoBox762x54mmR
+  name: ammunition box (7.62x54mmR FMJ)
+  components:
+  - type: AmmoBox # LuaM: ammo boxes can not be stashed in a safety deposit box
+  - type: BallisticAmmoProvider
+    mayTransfer: true
+    whitelist:
+      tags:
+        - Cartridge762x54mmRFMJ
+    proto: Cartridge762x54mmRFMJ
+    capacity: 60 # 3 full power mags
+  - type: Item
+    size: Small
+  - type: ContainerContainer
+    containers:
+      ballistic-ammo: !type:Container
+  - type: Sprite
+    sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Boxes/7.62x54mmR.rsi
+  - type: Tag
+    tags:
+    - Magazine762x54mmRBox
+  - type: Appearance
+  - type: EmitSoundOnPickup
+    sound:
+      path: /Audio/_Goobstation/Items/handling/ammobox_pickup.ogg
+  - type: EmitSoundOnDrop
+    sound:
+      path: /Audio/_Goobstation/Items/handling/ammobox_drop.ogg
+  - type: EmitSoundOnLand
+    sound:
+      path: /Audio/_Goobstation/Items/handling/ammobox_drop.ogg
+
+#small ammo boxes
+- type: entity
+  parent: BaseAmmoBox762x54mmR
+  id: AmmoBox762x54mmRFMJ
+  name: ammunition box (7.62x54mmR FMJ)
+  components:
+  - type: BallisticAmmoProvider
+    proto: Cartridge762x54mmRFMJ
+  - type: Sprite
+    # LuaM-start
+    layers:
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/calibers.rsi
+      state: box-7_62x54
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/loads.rsi
+      state: box-fmj
+    # LuaM-end
+
+- type: entity
+  parent: BaseAmmoBox762x54mmR
+  id: AmmoBox762x54mmRPractice
+  name: ammunition box (7.62x54mmR practice)
+  components:
+  - type: BallisticAmmoProvider
+    proto: Cartridge762x54mmRPractice
+  - type: Sprite
+    # LuaM-start
+    layers:
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/calibers.rsi
+      state: box-7_62x54
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/loads.rsi
+      state: box-tr
+    # LuaM-end
+
+- type: entity
+  parent: BaseAmmoBox762x54mmR
+  id: AmmoBox762x54mmRIncendiary
+  name: ammunition box (7.62x54mmR incendiary)
+  components:
+  - type: BallisticAmmoProvider
+    proto: Cartridge762x54mmRIncendiary
+  - type: Sprite
+    # LuaM-start
+    layers:
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/calibers.rsi
+      state: box-7_62x54
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/loads.rsi
+      state: box-inc
+    # LuaM-end
+
+- type: entity
+  id: AmmoBox762x54mmRUranium
+  parent: BaseAmmoBox762x54mmR
+  name: ammunition box (7.62x54mmR uranium)
+  components:
+  - type: BallisticAmmoProvider
+    proto: Cartridge762x54mmRUranium
+  - type: Sprite
+    # LuaM-start
+    layers:
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/calibers.rsi
+      state: box-7_62x54
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/loads.rsi
+      state: box-u
+    # LuaM-end
+
+# Upstream
+- type: entity
+  parent: BaseAmmoBox762x54mmR
+  id: AmmoBox762x54mmRRubber
+  name: ammunition box (7.62x54mmR rubber)
+  components:
+  - type: BallisticAmmoProvider
+    proto: Cartridge762x54mmRRubber
+  - type: Sprite
+    # LuaM-start
+    layers:
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/calibers.rsi
+      state: box-7_62x54
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/loads.rsi
+      state: box-rb
+    # LuaM-end
+
+# Mono AP syst
+#anti-flesh:
+- type: entity
+  parent: BaseAmmoBox762x54mmR
+  id: AmmoBox762x54mmRHP
+  name: ammunition box (7.62x54mmR hollow-point)
+  components:
+  - type: BallisticAmmoProvider
+    proto: Cartridge762x54mmRHP
+  - type: Sprite
+    # LuaM-start
+    layers:
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/calibers.rsi
+      state: box-7_62x54
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/loads.rsi
+      state: box-hp
+    # LuaM-end
+
+- type: entity
+  parent: BaseAmmoBox762x54mmR
+  id: AmmoBox762x54mmRRIP
+  name: ammunition box (7.62x54mmR RIP)
+  components:
+  - type: BallisticAmmoProvider
+    proto: Cartridge762x54mmRRIP
+  - type: Sprite
+    # LuaM-start
+    layers:
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/calibers.rsi
+      state: box-7_62x54
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/loads.rsi
+      state: box-rip
+    # LuaM-end
+
+#armor-piercing:
+
+- type: entity
+  parent: BaseAmmoBox762x54mmR
+  id: AmmoBox762x54mmRPlasteelAP
+  name: ammunition box (7.62x54mmR AP)
+  components:
+  - type: BallisticAmmoProvider
+    proto: Cartridge762x54mmRPlasteelAP
+  - type: Sprite
+    # LuaM-start
+    layers:
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/calibers.rsi
+      state: box-7_62x54
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/loads.rsi
+      state: box-ap
+    # LuaM-end
+
+#big ammo boxes
+- type: entity
+  parent: BaseAmmoBox762x54mmR
+  id: AmmoBox762x54mmRBigFMJ
+  name: big ammunition box (7.62x54mmR FMJ)
+  suffix: Big
+  components:
+  - type: Item
+    shape:
+    - 0,0,1,1
+  - type: BallisticAmmoProvider
+    capacity: 180 # 9 full power mags
+    proto: Cartridge762x54mmRFMJ
+  - type: Sprite
+    # LuaM-start
+    layers:
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/calibers.rsi
+      state: big-7_62x54
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/loads.rsi
+      state: big-fmj
+    # LuaM-end
+  - type: Appearance

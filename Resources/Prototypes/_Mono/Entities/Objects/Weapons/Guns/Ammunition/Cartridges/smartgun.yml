@@ -1,0 +1,28 @@
+- type: entity
+  parent: BaseCartridge
+  id: CartridgeSmart
+  name: cartridge (.160 smart)
+  description: A .160 smart bullet with a small charge of booster propellant at the bottom.
+  components:
+  - type: Tag
+    tags:
+    - Cartridge
+    - CartridgeSmart
+  - type: CartridgeAmmo
+    deleteOnSpawn: true
+    proto: BulletSmart
+  - type: Sprite
+    sprite: _Goobstation/Objects/Weapons/Guns/Ammunition/Casings/smartgun.rsi
+    layers:
+    - state: base
+      map: ["enum.AmmoVisualLayers.Base"]
+    # LuaM-start
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/tips.rsi
+      state: smart
+      map: ["enum.AmmoVisualLayers.Tip"]
+      color: "#7bffb5"
+    # LuaM-end
+  - type: Appearance
+  - type: SpentAmmoVisuals
+  - type: StaticPrice
+    price: 0.5

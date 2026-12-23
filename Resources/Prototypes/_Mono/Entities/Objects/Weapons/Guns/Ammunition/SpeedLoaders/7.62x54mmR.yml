@@ -1,0 +1,37 @@
+- type: entity
+  id: SpeedLoader762x54mmRFMJ
+  name: "speed loader (7.62x54mmR FMJ)"
+  parent: BaseItem
+  components:
+  - type: Tag
+    tags:
+      - SpeedLoaderRifle
+  - type: SpeedLoader
+  - type: BallisticAmmoProvider
+    mayTransfer: true
+    whitelist:
+      tags:
+        - Cartridge762x54mmRFMJ
+    capacity: 5
+    proto: Cartridge762x54mmRFMJ
+  - type: Sprite
+    sprite: _Mono/Objects/Weapons/Guns/Ammunition/SpeedLoaders/7.62x54mmR/7.62x54mmR_speed_loader.rsi
+    # LuaM-start
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/inlays.rsi
+      state: clip
+      color: "#54ddff"
+    - state: mag-5
+      map: ["enum.GunVisualLayers.Mag"]
+    # LuaM-end
+  - type: MagazineVisuals
+    magState: mag
+    steps: 6
+    zeroVisible: false
+  - type: Appearance
+  - type: ContainerContainer
+    containers:
+      ballistic-ammo: !type:Container
+        ents: []

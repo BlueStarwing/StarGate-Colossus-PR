@@ -1,0 +1,321 @@
+# Nfsd
+- type: roleLoadout
+  id: JobCadet # Unused
+  groups:
+  - TsfmcHead
+  - TsfmcNeck
+  - TsfmcBodycam # LuaM
+  - TsfmcJumpsuit
+  - TsfmcGloves
+  - TsfmcBackpack
+  - TsfmcOuterClothing
+  - TsfmcShoes
+  - TsfmcFace
+  - TsfmcBalaclava
+  - TsfmcGlasses
+  - TsfmcBelt
+  - TsfmcEars
+  - NfsdBoxSurvival
+  - CadetPDA
+  - ContractorWallet
+  - ContractorCartridge
+#  - ContractorImplanter # Mono - TSF has a skill issue sometimes
+  - ContractorEncryptionKey
+  - ContractorFun
+  - ContractorTrinkets
+  - NfsdSpeciesSpecific
+  - TsfmcFirearm
+  - TsfmcMag
+  - FactionArmorPlates
+  - TsfmcWatches # LuaM
+  - TopUnderwear # LuaM
+  - PantsUnderwear # LuaM
+  - SocksUnderwear # LuaM
+#  - TsfmcRanksEnlisted # Commented by LuaM: chat ranks are off for now
+  canCustomizeName: true # pseudonym?
+
+- type: roleLoadout
+  id: JobDeputy # Marine
+  groups:
+  - TsfmcHead
+  - TsfmcNeck
+  - TsfmcBodycam # LuaM
+  - TsfmcJumpsuit
+  - TsfmcGloves
+  - TsfmcBackpack
+  - TsfmcOuterClothing
+  - TsfmcShoes
+  - TsfmcFace
+  - TsfmcBalaclava
+  - TsfmcGlasses
+  - TsfmcBelt
+  - TsfmcEars
+  - NfsdBoxSurvival
+  - DeputyPDA
+  - ContractorWallet
+  - ContractorCartridge
+  - ContractorEncryptionKey
+  - ContractorFun
+  - ContractorTrinkets
+  - NfsdSpeciesSpecific
+  - TsfmcFirearm
+  - TsfmcSidearm
+  - TsfmcMag
+  - TsfmcSidearmAmmo
+  - FactionArmorPlates
+  - TsfmcWatches # LuaM
+  - TopUnderwear # LuaM
+  - PantsUnderwear # LuaM
+  - SocksUnderwear # LuaM
+#  - TsfmcRanksEnlisted # Commented by LuaM: chat ranks are off for now
+  canCustomizeName: true
+
+- type: roleLoadout
+  id: JobBrigmedic # Brigmedic
+  groups:
+  - TsfmcHeadMedic
+  - TsfmcNeckMedic
+  - TsfmcBodycam # LuaM
+  - TsfmcJumpsuit
+  - TsfmcBrigmedicGloves
+  - TsfmcBackpack
+  - TsfmcOuterClothing
+  - TsfmcShoes
+  - TsfmcFace
+  - TsfmcBalaclava
+  - TsfmcBrigmedicGlasses
+  - TsfmcBrigmedicBelt
+  - TsfmcEars
+  - NfsdBoxSurvival
+  - BrigmedicPDA
+  - ContractorWallet
+  - ContractorCartridge
+  - ContractorEncryptionKey
+  - ContractorFun
+  - ContractorTrinkets
+  - NfsdSpeciesSpecific
+  - TsfmcFirearm
+  - TsfmcSidearm
+  - TsfmcMag
+  - TsfmcSidearmAmmo
+  - FactionArmorPlates
+  - TsfmcWatches # LuaM
+  - TopUnderwear # LuaM
+  - PantsUnderwear # LuaM
+  - SocksUnderwear # LuaM
+#  - TsfnRanksCorpsmen # Commented by LuaM: chat ranks are off for now
+  canCustomizeName: true
+
+- type: roleLoadout
+  id: JobBailiff # Captain
+  groups:
+  - TsfmcHead
+  - TsfmcNeckCaptain
+  - TsfmcBodycam # LuaM
+  - TsfmcJumpsuit
+  - TsfmcGloves
+  - TsfmcBackpack
+  - TsfmcOuterClothing
+  - TsfmcShoes
+  - TsfmcFace
+  - TsfmcBalaclava
+  - TsfmcGlasses
+  - TsfmcBelt
+  - TsfmcEarsSenior
+  - NfsdBoxSurvival
+  - BailiffPDA
+  - ContractorWallet
+  - ContractorCartridge
+  - ContractorEncryptionKey
+  - ContractorFun
+  - SeniorOfficerTrinkets
+  - NfsdSpeciesSpecific
+  - TsfmcFirearmCommand
+  - TsfmcSidearm
+  - TsfmcMag
+  - TsfmcSidearmAmmo
+  - FactionArmorPlates
+  - TsfmcWatches # LuaM
+  - TopUnderwear # LuaM
+  - PantsUnderwear # LuaM
+  - SocksUnderwear # LuaM
+#  - TsfmcRanksCaptain # Commented by LuaM: chat ranks are off for now
+  canCustomizeName: true
+
+- type: roleLoadout
+  id: JobSeniorOfficer # Fireteam Leader
+  groups:
+  - TsfmcHead
+  - TsfmcNeckFTL
+  - TsfmcBodycam # LuaM
+  - TsfmcJumpsuit
+  - TsfmcGloves
+  - TsfmcBackpack
+  - TsfmcOuterClothing
+  - TsfmcShoes
+  - TsfmcFace
+  - TsfmcBalaclava
+  - TsfmcGlasses
+  - TsfmcBelt
+  - TsfmcEarsSenior
+  - NfsdBoxSurvival
+  - SeniorOfficerPDA
+  - ContractorWallet
+  - ContractorCartridge
+  - ContractorEncryptionKey
+  - ContractorFun
+  - SeniorOfficerTrinkets
+  - NfsdSpeciesSpecific
+  - TsfmcFirearmCommand
+  - TsfmcSidearm
+  - TsfmcMag
+  - TsfmcSidearmAmmo
+  - FactionArmorPlates
+  - TsfmcWatches # LuaM
+  - TopUnderwear # LuaM
+  - PantsUnderwear # LuaM
+  - SocksUnderwear # LuaM
+#  - TsfmcRanksFTL # Commented by LuaM: chat ranks are off for now
+  canCustomizeName: true
+
+- type: roleLoadout
+  id: JobSheriff # Colonel
+  groups:
+  - TsfmcHead
+  - TsfmcNeckCommander
+  - TsfmcBodycam # LuaM
+  - TsfmcJumpsuit
+  - TsfmcGloves
+  - TsfmcBackpackColonel # LuaM: TsfmcBackpack > TsfmcBackpackColonel, only the former MARSOC bag
+  - TsfmcOuterClothingColonel
+  - TsfmcShoesColonel # LuaM: TsfmcShoes > TsfmcShoesColonel, the M-94 magboots as well
+  - TsfmcFace
+  - TsfmcBalaclava
+#  - TsfmcGlassesColonel # LuaM: the colonel's glasses come in the station uplink set
+  - TsfmcBelt
+  - TsfmcEarsCommander
+  - NfsdBoxSurvival
+  - SheriffPDA
+  - ContractorWallet
+  - ContractorCartridge
+  - ContractorFun
+  - SeniorOfficerTrinkets
+  - NfsdSpeciesSpecific
+  - TsfmcFirearmColonel
+  - TsfmcSidearm
+  - TsfmcMag
+  - TsfmcSidearmAmmo
+  - FactionArmorPlates
+  - TSFColonelImplants # LuaM: reflective dermal armor autosurgeon
+  - TsfmcWatches # LuaM
+  - TopUnderwear # LuaM
+  - PantsUnderwear # LuaM
+  - SocksUnderwear # LuaM
+#  - TsfmcRanksColonel # Commented by LuaM: chat ranks are off for now
+  canCustomizeName: true
+
+- type: roleLoadout
+  id: JobTsfEngineer # Engineer
+  groups:
+  - TsfmcHeadEngi
+  - TsfmcNeckEngi
+  - TsfmcBodycam # LuaM
+  - TsfmcJumpsuitEngi
+  - TsfmcGloves
+  - TsfmcEngiModsuit
+  - TsfmcOuterClothing
+  - TsfmcShoes
+  - TsfmcFace
+  - TsfmcBalaclava
+  - TsfmcEngiGlasses
+  - TsfmcUtilBelt
+  - TsfmcEars
+  - NfsdBoxSurvival
+  - TsfEngiPDA
+  - ContractorWallet
+  - ContractorCartridge
+  - ContractorEncryptionKey
+  - ContractorFun
+  - ContractorTrinkets
+  - NfsdSpeciesSpecific
+  - TsfmcSidearm
+  - TsfmcSidearmAmmo
+  - FactionArmorPlates
+  - TsfmcWatches # LuaM
+  - TopUnderwear # LuaM
+  - PantsUnderwear # LuaM
+  - SocksUnderwear # LuaM
+#  - TsfnRanksEngineers # Commented by LuaM: chat ranks are off for now
+  canCustomizeName: true
+
+- type: roleLoadout
+  id: JobTsfMarsoc
+  groups:
+  - TsfmcBalaclava
+  - NfsdBoxSurvival
+  - ContractorWallet
+  - ContractorCartridge
+  - MartialArtsManual # LuaM
+  - ContractorTrinkets
+  - ContractorEncryptionKey
+  - NfsdSpeciesSpecific
+  - TsfmcSidearm
+  - TsfmcSidearmAmmo
+  - FactionArmorPlates
+  - TsfmcWatches # LuaM
+  - TopUnderwear # LuaM
+  - PantsUnderwear # LuaM
+  - SocksUnderwear # LuaM
+  canCustomizeName: true
+
+# Commented by LuaM: TSF civilian role is disabled
+#- type: roleLoadout
+#  id: JobTsfCivilian # Civvie
+#  groups:
+#  - MercenaryHead
+#  - ContractorNeck
+#  - MercenaryJumpsuit
+#  - MercenaryGloves
+#  - MercenaryBackpack
+#  - ContractorOuterClothing
+#  - MercenaryShoes
+#  - MercenaryFace
+#  - MercenaryGlasses
+#  - MercenaryBelt
+#  - MercenaryEars
+#  - ContractorEncryptionKey
+#  - ContractorBoxSurvival
+#  - ContractorPDA
+#  - ContractorWallet
+#  - ContractorCartridge
+#  - ContractorImplanter
+#  - ContractorUtility
+#  - ContractorFun
+#  - ContractorTrinkets
+#  - ContractorBureaucracy
+#  - NFSpeciesSpecific
+#  - MercenaryBalaclava # Mono
+#  - CivGunCaseSpecial # Mono
+#  - ContractorArmorPlates # Mono
+#  - TsfmcSidearm
+#  - TsfmcSidearmAmmo
+#  canCustomizeName: true
+
+# Commented by LuaM: infantry roles and Crocus mode are disabled
+#- type: roleLoadout
+#  id: JobTsfInfantry
+#  groups:
+#  - TsfmcInfantryHead
+#  - TsfmcInfantryJumpsuit
+#  - TsfmcGloves
+#  - TsfmcBackpack
+#  - TsfmcOuterClothing
+#  - TsfmcShoes
+#  - TsfmcBalaclava
+#  - TsfmcInfantryBelt
+#  - TsfmcEars
+#  - DeputyPDA
+#  - NfsdSpeciesSpecific
+#  - FactionArmorPlates
+#  - TsfmcRanksEnlisted
+#  canCustomizeName: true

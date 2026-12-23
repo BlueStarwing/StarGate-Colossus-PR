@@ -1,0 +1,211 @@
+- type: entity
+  abstract: true
+  parent: [BaseItem, RecyclableItemCardboard] # Frontier: added RecyclableItemCardboard
+  id: BaseAmmoBox357_magnum
+  name: ammunition box (.357 magnum FMJ)
+  components:
+  - type: AmmoBox # LuaM: ammo boxes can not be stashed in a safety deposit box
+  - type: BallisticAmmoProvider
+    mayTransfer: true
+    whitelist:
+      tags:
+        - Cartridge357_magnumFMJ
+    proto: Cartridge357_magnumFMJ
+    capacity: 32
+  - type: Item
+    size: Small
+  - type: ContainerContainer
+    containers:
+      ballistic-ammo: !type:Container
+  - type: Sprite
+    sprite: _Mono/Objects/Weapons/Guns/Ammunition/Boxes/357_magnum.rsi
+  - type: Appearance
+  - type: EmitSoundOnPickup
+    sound:
+      path: /Audio/_Goobstation/Items/handling/ammobox_pickup.ogg
+  - type: EmitSoundOnDrop
+    sound:
+      path: /Audio/_Goobstation/Items/handling/ammobox_drop.ogg
+  - type: EmitSoundOnLand
+    sound:
+      path: /Audio/_Goobstation/Items/handling/ammobox_drop.ogg
+
+#small ammo boxes
+- type: entity
+  parent: BaseAmmoBox357_magnum
+  id: AmmoBox357_magnumFMJ
+  name: ammunition box (.357 magnum FMJ)
+  components:
+  - type: BallisticAmmoProvider
+    proto: Cartridge357_magnumFMJ
+  - type: Sprite
+    # LuaM-start
+    layers:
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/calibers.rsi
+      state: box-_357
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/loads.rsi
+      state: box-fmj
+    # LuaM-end
+
+- type: entity
+  parent: BaseAmmoBox357_magnum
+  id: AmmoBox357_magnumPractice
+  name: ammunition box (.357 magnum practice)
+  components:
+  - type: BallisticAmmoProvider
+    proto: Cartridge357_magnumPractice
+  - type: Sprite
+    # LuaM-start
+    layers:
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/calibers.rsi
+      state: box-_357
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/loads.rsi
+      state: box-tr
+    # LuaM-end
+
+- type: entity
+  parent: BaseAmmoBox357_magnum
+  id: AmmoBox357_magnumIncendiary
+  name: ammunition box (.357 magnum incendiary)
+  components:
+  - type: BallisticAmmoProvider
+    proto: Cartridge357_magnumIncendiary
+  - type: Sprite
+    # LuaM-start
+    layers:
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/calibers.rsi
+      state: box-_357
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/loads.rsi
+      state: box-inc
+    # LuaM-end
+
+- type: entity
+  id: AmmoBox357_magnumUranium
+  parent: BaseAmmoBox357_magnum
+  name: ammunition box (.357 magnum uranium)
+  components:
+  - type: BallisticAmmoProvider
+    proto: Cartridge357_magnumUranium
+  - type: Sprite
+    # LuaM-start
+    layers:
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/calibers.rsi
+      state: box-_357
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/loads.rsi
+      state: box-u
+    # LuaM-end
+
+# Upstream
+- type: entity
+  parent: BaseAmmoBox357_magnum
+  id: AmmoBox357_magnumRubber
+  name: ammunition box (.357 magnum rubber)
+  components:
+  - type: BallisticAmmoProvider
+    proto: Cartridge357_magnumRubber
+  - type: Sprite
+    # LuaM-start
+    layers:
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/calibers.rsi
+      state: box-_357
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/loads.rsi
+      state: box-rb
+    # LuaM-end
+
+#deprecated AP
+# LuaM-start: .357 extreme armor-piercing removed
+#- type: entity
+#  id: AmmoBox357_magnumAP
+#  parent: BaseAmmoBox357_magnum
+#  name: ammunition box (.357 magnum extreme armor-piercing)
+#  components:
+#  - type: BallisticAmmoProvider
+#    proto: Cartridge357_magnumAP
+#  - type: Sprite
+#    layers:
+#    - state: base
+#      map: ["enum.GunVisualLayers.Base"]
+#    - state: piercing
+
+## Mono AP syst
+# LuaM-end
+#anti-flesh:
+- type: entity
+  parent: BaseAmmoBox357_magnum
+  id: AmmoBox357_magnumHP
+  name: ammunition box (.357 magnum hollow-point)
+  components:
+  - type: BallisticAmmoProvider
+    proto: Cartridge357_magnumHP
+  - type: Sprite
+    # LuaM-start
+    layers:
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/calibers.rsi
+      state: box-_357
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/loads.rsi
+      state: box-hp
+    # LuaM-end
+
+# LuaM-start: .357 RIP removed
+#- type: entity
+#  parent: BaseAmmoBox357_magnum
+#  id: AmmoBox357_magnumRIP
+#  name: ammunition box (.357 magnum RIP)
+#  components:
+#  - type: BallisticAmmoProvider
+#    proto: Cartridge357_magnumRIP
+#  - type: Sprite
+#    layers:
+#    - state: base
+#      map: ["enum.GunVisualLayers.Base"]
+#    - state: RIP
+# LuaM-end
+
+#armor-piercing:
+
+- type: entity
+  parent: BaseAmmoBox357_magnum
+  id: AmmoBox357_magnumPlasteelAP
+  name: ammunition box (.357 magnum AP)
+  components:
+  - type: BallisticAmmoProvider
+    proto: Cartridge357_magnumPlasteelAP
+  - type: Sprite
+    # LuaM-start
+    layers:
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/calibers.rsi
+      state: box-_357
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/loads.rsi
+      state: box-ap
+    # LuaM-end
+
+#big ammo boxes
+- type: entity
+  parent: BaseAmmoBox357_magnum
+  id: AmmoBox357_magnumBigFMJ
+  name: big ammunition box (.357 magnum FMJ)
+  suffix: Big
+  components:
+  - type: Item
+    shape:
+    - 0,0,1,1
+  - type: BallisticAmmoProvider
+    capacity: 100
+    proto: Cartridge357_magnumFMJ
+  - type: Sprite
+    # LuaM-start
+    layers:
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/calibers.rsi
+      state: big-_357
+      map: ["enum.GunVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/loads.rsi
+      state: big-fmj
+    # LuaM-end
+  - type: Appearance

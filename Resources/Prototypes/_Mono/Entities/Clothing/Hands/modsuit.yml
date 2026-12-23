@@ -1,0 +1,87 @@
+- type: entity
+  parent: ClothingModsuitGauntletsBase
+  id: ClothingModsuitGauntletsUSSPVaryag
+  name: Ruki Varyaga
+  description: Sealed gauntlets for the Varyag modsuit. # LuaM
+  categories: [ HideSpawnMenu ]
+  components:
+  # LuaM: bonuses provided by modsuit modules
+  - type: Sprite
+    sprite: _Mono/Clothing/Hands/Modsuits/ussp-varyag.rsi
+  - type: SealableClothingVisuals
+    spriteLayer: sealed
+    clothingVisuals:
+      gloves:
+      - state: equipped-HAND-sealed
+      gloves-vox:
+      - state: equipped-HAND-sealed-vox
+
+- type: entity
+  parent: ClothingModsuitGauntletsBase
+  id: ClothingModsuitGauntletsUSSPZastavnik
+  name: Kuvshiny Zastavnika
+  description: Oversized Zastavnik gauntlets with a socket for a weapon module. # LuaM
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Mono/Clothing/Hands/Modsuits/ussp-zastavnik.rsi
+  - type: SealableClothingVisuals
+    spriteLayer: sealed
+    clothingVisuals:
+      gloves:
+      - state: equipped-HAND-sealed
+      gloves-vox:
+      - state: equipped-HAND-sealed-vox
+
+- type: entity
+  parent: ClothingModsuitGauntletsBase
+  id: ClothingModsuitGauntletsRogue
+  name: RX-01 modsuit gauntlets
+  description: Dense mesh and pressure-sealed seams. Surprisingly legal. Proudly produced in Sector by Ullman Industries. # LuaM
+  categories: [HideSpawnMenu]
+  components:
+  - type: Sprite
+    sprite: _LuaM/Clothing/Hands/Modsuits/rogue.rsi # LuaM: _Mono > _LuaM, the CV-32 colours
+  - type: SealableClothingVisuals
+    spriteLayer: sealed
+    clothingVisuals:
+      gloves:
+      - state: equipped-HAND-sealed
+      gloves-vox:
+      - state: equipped-HAND-sealed-vox
+
+# Volta
+# Uses exact same gloves as sapper ones, feel free to make them more unique
+- type: entity
+  parent: ClothingModsuitGauntletsBase
+  id: ClothingModsuitGauntletsVolta
+  name: Volta Modsuit Gauntlets
+  description: Oil stained modular suit gloves for easily pushing buttons on an RCD.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Mono/Clothing/Hands/Modsuits/tsfmc-volta.rsi
+  - type: SealableClothingVisuals
+    spriteLayer: sealed
+    clothingVisuals:
+      gloves:
+      - state: equipped-HAND-sealed
+      gloves-vox:
+      - state: equipped-HAND-sealed-vox
+# Gallóglach
+- type: entity
+  parent: ClothingModsuitGauntletsBase
+  id: ClothingModsuitGauntletsMercenary
+  name: mercenary modsuit gauntlets
+  description: The knuckle guards glow when you seal the suit for no apparent reason. # LuaM
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Mono/Clothing/Hands/Modsuits/mercenary.rsi
+  - type: SealableClothingVisuals
+    spriteLayer: sealed
+    clothingVisuals:
+      gloves:
+      - state: equipped-HAND-sealed
+      gloves-vox:
+      - state: equipped-HAND-sealed-vox

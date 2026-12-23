@@ -1,0 +1,40 @@
+- type: entity
+  id: Bullet8x65mmSKR
+  name: bullet (8x65mm SKR FMJ) # LuaM
+  parent: BaseBullet
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Projectile
+    damage:
+      types:
+        Piercing: 50 # LuaM
+    armorPenetration: 0.1 # LuaM
+    # LuaM-start
+    penetrationThreshold: 105
+    penetrateMobs: true
+    penetrateMaxThickness: 5
+    # LuaM-end
+
+- type: entity
+  id: Bullet8x65mmSKRPractice
+  name: bullet (8x65mm SKR practice)
+  parent: BaseBulletPractice
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Projectile
+    damage:
+      types:
+        Blunt: 3
+
+- type: entity
+  id: Bullet8x65mmSKRIncendiary
+  parent: BaseBulletIncendiary
+  name: bullet (8x65mm SKR incendiary)
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Projectile
+    damage:
+      types:
+        Piercing: 25 # LuaM
+        Heat: 25 # LuaM
+    armorPenetration: 0.05 # LuaM

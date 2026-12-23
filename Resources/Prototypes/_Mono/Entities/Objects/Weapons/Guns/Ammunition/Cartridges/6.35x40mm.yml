@@ -1,0 +1,159 @@
+- type: entity
+  id: BaseCartridge635x40mmCaseless
+  name: cartridge (6.35x40mm caseless)
+  parent: BaseCartridge
+  description: Developed during corporate wars for subsonic weapons to keep a low-profile during operations.
+  abstract: true
+  components:
+  - type: Tag
+    tags:
+      - Cartridge
+      - Cartridge635x40mmCaseless
+  - type: CartridgeAmmo
+    deleteOnSpawn: true
+  - type: Sprite
+    noRot: false
+    sprite: _Mono/Objects/Weapons/Guns/Ammunition/Casings/caseless_ammo_casing.rsi
+    layers:
+    - state: base
+      map: ["enum.AmmoVisualLayers.Base"]
+  - type: Appearance
+  - type: SpentAmmoVisuals
+  - type: StaticPrice
+    price: 1
+
+- type: entity
+  id: Cartridge635x40mmCaseless
+  name: cartridge (6.35x40mm Caseless)
+  parent: BaseCartridge635x40mmCaseless
+  components:
+  - type: CartridgeAmmo
+    proto: Bullet635x40mmCaseless
+  # LuaM-start
+  - type: Sprite
+    layers:
+    - state: base
+      map: ["enum.AmmoVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/tips.rsi
+      state: caseless
+      map: ["enum.AmmoVisualLayers.Tip"]
+      color: "#54ddff"
+  # LuaM-end
+
+- type: entity
+  id: Cartridge635x40mmCaselessRubber
+  name: cartridge (6.35x40mm Caseless rubber)
+  parent: BaseCartridge635x40mmCaseless
+  components:
+  - type: CartridgeAmmo
+    proto: Bullet635x40mmCaselessRubber
+  # LuaM-start
+  - type: Sprite
+    layers:
+    - state: base
+      map: ["enum.AmmoVisualLayers.Base"]
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/tips.rsi
+      state: caseless
+      map: ["enum.AmmoVisualLayers.Tip"]
+      color: "#719bff"
+  # LuaM-end
+
+- type: entity
+  id: Cartridge635x40mmCaselessPractice
+  name: cartridge (6.35x40mm Caseless practice)
+  parent: BaseCartridge635x40mmCaseless
+  components:
+  - type: CartridgeAmmo
+    proto: Bullet635x40mmCaselessPractice
+  - type: Sprite
+    layers:
+      - state: base
+        map: [ "enum.AmmoVisualLayers.Base" ]
+      # LuaM-start
+      - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/tips.rsi
+        state: caseless
+        map: ["enum.AmmoVisualLayers.Tip"]
+        color: "#61edcf"
+      # LuaM-end
+
+#LuaM add:
+
+- type: entity
+  id: Cartridge635x40mmCaselessPlasma
+  name: cartridge (6.35x40mm caseless Plasma)
+  parent: BaseCartridge635x40mmCaseless
+  components:
+  - type: Tag # LuaM: can not be stashed in a safety deposit box
+    tags:
+      - Cartridge
+      - Cartridge635x40mmCaseless
+      - SafetyDepositBlacklist
+  - type: CartridgeAmmo
+    proto: Bullet635x40mmCaselessPlasma
+  - type: Sprite
+    layers:
+    - state: base
+      map: [ "enum.AmmoVisualLayers.Base" ]
+    # LuaM-start
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/tips.rsi
+      state: caseless
+      map: ["enum.AmmoVisualLayers.Tip"]
+      color: "#e885ff"
+    # LuaM-end
+
+- type: entity
+  id: Cartridge635x40mmCaselessHP
+  name: cartridge (6.35x40mm caseless HP)
+  parent: BaseCartridge635x40mmCaseless
+  components:
+  - type: CartridgeAmmo
+    proto: Bullet635x40mmCaselessHP
+  - type: Sprite
+    layers:
+    - state: base
+      map: [ "enum.AmmoVisualLayers.Base" ]
+    # LuaM-start
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/tips.rsi
+      state: caseless
+      map: ["enum.AmmoVisualLayers.Tip"]
+      color: "#ffb43e"
+    # LuaM-end
+
+- type: entity
+  id: Cartridge635x40mmCaselessRIP
+  name: cartridge (6.35x40mm caseless RIP)
+  parent: BaseCartridge635x40mmCaseless
+  components:
+  - type: CartridgeAmmo
+    proto: Bullet635x40mmCaselessRIP
+  - type: Sprite
+    layers:
+    - state: base
+      map: [ "enum.AmmoVisualLayers.Base" ]
+    # LuaM-start
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/tips.rsi
+      state: caseless
+      map: ["enum.AmmoVisualLayers.Tip"]
+      color: "#ff6699"
+    # LuaM-end
+
+
+- type: entity
+  id: Cartridge635x40mmCaselessAP
+  name: cartridge (6.35x40mm caseless AP)
+  parent: BaseCartridge635x40mmCaseless
+  components:
+  - type: CartridgeAmmo
+    proto: Bullet635x40mmCaselessPlasteelAP
+  - type: Sprite
+    layers:
+    - state: base
+      map: [ "enum.AmmoVisualLayers.Base" ]
+    # LuaM-start
+    - sprite: _LuaM/Objects/Weapons/Guns/Ammunition/Labels/tips.rsi
+      state: caseless
+      map: ["enum.AmmoVisualLayers.Tip"]
+      color: "#f3f6ff"
+    # LuaM-end
+
+#LuaM end

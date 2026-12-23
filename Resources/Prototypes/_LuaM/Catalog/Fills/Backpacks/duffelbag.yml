@@ -1,0 +1,9 @@
+- type: entity
+  parent: ClothingBackpackDuffelSyndicateMedicalBundle
+  id: ClothingBackpackDuffelSyndicateFilledSurgery
+  name: syndicate advanced surgical duffel bag
+  description: A large duffel bag containing a Syndicate surgical multitool.
+  components:
+  - type: StorageFill
+    contents:
+      - id: OmnimedToolSyndie

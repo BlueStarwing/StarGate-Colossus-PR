@@ -1,0 +1,65 @@
+- type: entity
+  abstract: true
+  parent: BaseItem
+  id: ModsuitStorageModuleBase
+  name: modsuit storage module
+  description: Expands the storage of a modsuit control unit. Installed under the unit's maintenance panel.
+  components:
+  - type: Item
+    size: Small
+    storedRotation: -90
+  - type: Sprite
+    sprite: Objects/Specific/Robotics/borgmodule.rsi
+  - type: StaticPrice
+    price: 100
+
+- type: entity
+  parent: ModsuitStorageModuleBase
+  id: ModsuitStorageModuleAdvanced
+  name: advanced modsuit storage module
+  description: Expands backpack storage to 10×6 (60 slots). Fits under the maintenance panel alongside a jetpack. Power draw — 0 units/s.
+  components:
+  - type: Sprite
+    layers:
+    - state: generic
+    - state: icon-trash-bag
+  - type: ModsuitStorageModule
+    grid:
+    - 0,0,9,5
+
+- type: entity
+  parent: ModsuitStorageModuleBase
+  id: ModsuitStorageModuleExperimental
+  name: experimental modsuit storage module
+  description: Expands backpack storage to 10×8 (80 slots). Fits under the maintenance panel alongside a jetpack. Power draw — 0 units/s.
+  components:
+  - type: Sprite
+    layers:
+    - state: science
+    - state: icon-trash-bag
+  - type: ModsuitStorageModule
+    grid:
+    - 0,0,9,7
+  - type: StaticPrice
+    price: 200
+
+- type: entity
+  parent: ModsuitStorageModuleBase
+  id: ModsuitStorageModuleBluespace
+  name: bluespace modsuit storage module
+  description: Expands backpack storage to 20×10 (200 slots). Fits under the maintenance panel alongside a jetpack. Power draw — 0 units/s.
+  components:
+  - type: Sprite
+    layers:
+    - state: science
+      color: "#7fa8ff"
+    - state: icon-trash-bag
+      color: "#9fd0ff"
+  - type: ModsuitStorageModule
+    grid:
+    - 0,0,19,9
+  - type: StaticPrice
+    price: 400
+  - type: Tag
+    tags:
+    - SafetyDepositBlacklist # can not be carried between shifts

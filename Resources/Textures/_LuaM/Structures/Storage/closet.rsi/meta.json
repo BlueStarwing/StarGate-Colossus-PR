@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-4.0",
+  "copyright": "Created by MrFolium (github) for Space Station 14. Bluespace animation by c_quarian (discord)",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "metaAtlas": false,
+  "states": [
+    {
+      "name": "welded"
+    },
+    {
+      "name": "sparking"
+    },
+    {
+      "name": "bluespace"
+    },
+    {
+      "name": "bluespace_dark"
+    },
+    {
+      "name": "bluespace_open"
+    },     
+    {
+      "name": "bluespace_open_dark"
+    },
+    {
+      "name": "bluespace_door"
+    },
+    {
+      "name": "bluespace_door_dark"
+    },
+    {
+      "name": "bluespace_icon"
+    },
+    {
+      "name": "bluespace_dark_icon"
+    },
+    {
+      "name": "closet-unlit",
+      "delays": [
+        [0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07]
+      ]
+    },
+    {
+      "name": "closet-open-unlit",
+      "delays": [
+        [0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07]
+      ]
+    }
+  ]
+}
