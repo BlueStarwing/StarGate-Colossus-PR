@@ -232,7 +232,11 @@ public sealed partial class VehicleDashboardUIController : UIController, IOnStat
             panel.ShieldUp = shield.IsUp;
         }
         else
+        {
+            panel.ShieldCharge = 0f;
             panel.ShieldCapacity = 0f;
+            panel.ShieldUp = false;
+        }
         // LuaM-end
         panel.EngineOn = engineOn;
         panel.EngineStarting = starting;

@@ -155,6 +155,7 @@ public sealed class GuideHub : BoxContainer, IDocumentTag
         ["IndustryDrilling"] = "MachineShipDrill",
         ["ColossusLaserDrill"] = "LaserDrill",
         ["GasMining"] = "GasMiningDrill",
+        ["NebulaGasMining"] = "NebulaCompressor", // LuaM
         ["IndustryResearch"] = "ComputerResearchAndDevelopment",
         ["ColossusCatalogueResearch"] = "ResearchAndDevelopmentServer",
         ["ColossusArtifacts"] = "MachineArtifactAnalyzer",

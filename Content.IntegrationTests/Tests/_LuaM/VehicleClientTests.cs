@@ -1280,7 +1280,8 @@ public sealed class VehicleClientTests
         var net = entities.GetNetEntity(car);
         async Task CheckEngine(bool running)
         {
-            await pair.RunTicksSync(60);
+            // Allow the 1.5 second lift animation to settle.
+            await pair.RunTicksSync(2 * server.Timing.TickRate);
             await client.WaitAssertion(() =>
             {
                 var vehicle = client.EntMan.GetEntity(net);
@@ -1288,7 +1289,7 @@ public sealed class VehicleClientTests
                 if (proto == "LuaMVehicleTankYutani")
                 {
                     var sprite = client.EntMan.GetComponent<SpriteComponent>(vehicle);
-                    Assert.That(sprite.Offset.Length(), Is.EqualTo(running ? 0.25f : 0f).Within(0.001f));
+                    Assert.That(sprite.Offset.Length(), Is.EqualTo(running ? 0f : 3f / VehicleTurretSystem.PixelsPerMeter).Within(0.001f));
                     Assert.That(client.System<SpriteSystem>().TryGetLayer((vehicle, sprite), "exhaust", out var jets, false));
                     Assert.That(jets!.Visible, Is.EqualTo(running));
                 }

@@ -1876,8 +1876,6 @@ entities:
     - type: DeviceNetwork
       deviceLists:
       - 2
-      configurators:
-      - invalid
 - proto: FloorDrain
   entities:
   - uid: 254
