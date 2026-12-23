@@ -1,6 +1,6 @@
 # SectorColoss
 
-Сборка Space Station 14 на основе [Monolith-DS](https://github.com/Covral/Monolith-DS/tree/f6ba30c315671232b0e2583ef7202f1dea7db6d5). Снимок от 2026-12-23 сохраняет код и ресурсы исходного коммита. При импорте изменены README и размещение лицензий.
+SectorColoss — русскоязычная сборка Space Station 14 на основе [Monolith](https://github.com/Monolith-Station/Monolith).
 
 [История и авторы до импорта](https://github.com/Covral/Monolith-DS/commits/f6ba30c315671232b0e2583ef7202f1dea7db6d5/) · [Исходный код SectorColoss](https://github.com/SS14SCM/SectorColoss) · [Движок RobustToolbox](https://github.com/CQuarian-dev/RobustToolbox/tree/d50e9ab12019cbca11bb2e8d7a960c9c62ad6577)
 
