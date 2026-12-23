@@ -1911,7 +1911,7 @@ public sealed class HumveeTests
     [TestCase("VehicleLuaMMotorcycle", 0.3f)]
     public async Task TowingKeepsHullSolid(string prototype, float halfWidth)
     {
-        await using var pair = await PoolManager.GetServerClient();
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Fresh = true, Dirty = true });
         var server = pair.Server;
         var entities = server.EntMan;
         var map = await pair.CreateTestMap();

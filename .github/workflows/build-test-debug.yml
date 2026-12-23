@@ -16,8 +16,19 @@ jobs:
   build:
     if: github.event.pull_request.draft == false
     strategy:
+      # LuaM-start
+      fail-fast: false
       matrix:
         os: [ubuntu-latest]
+        group: [vehicles, LuaM, other]
+        include:
+          - group: vehicles
+            filter: 'FullyQualifiedName~._LuaM.&(FullyQualifiedName~HumveeTests|FullyQualifiedName~VehicleClientTests)'
+          - group: LuaM
+            filter: 'FullyQualifiedName~._LuaM.&FullyQualifiedName!~HumveeTests&FullyQualifiedName!~VehicleClientTests'
+          - group: other
+            filter: 'FullyQualifiedName!~._LuaM.'
+      # LuaM-end
 
     runs-on: ${{ matrix.os }}
 
@@ -51,28 +62,25 @@ jobs:
       run: dotnet build --configuration DebugOpt --no-restore /p:WarningsAsErrors=nullable /m
 
     - name: Run Content.Tests
+      if: matrix.group == 'other' # LuaM
       shell: pwsh
       run: dotnet test --no-build --configuration DebugOpt Content.Tests/Content.Tests.csproj -- NUnit.ConsoleOut=0 NUnit.TestOutputXml="logs" NUnit.WorkDirectory="$(pwd)/test_results"
 
     # LuaM-start
-    - name: Run Content.IntegrationTests (LuaM)
+    - name: Run Content.IntegrationTests (${{ matrix.group }})
       shell: pwsh
+      env:
+        DOTNET_gcServer: '0'
+        TEST_FILTER: 'FullyQualifiedName!~ShipyardTest&(${{ matrix.filter }})'
       run: |
-        $env:DOTNET_gcServer=1
-        dotnet test --no-build --configuration DebugOpt Content.IntegrationTests/Content.IntegrationTests.csproj --filter "FullyQualifiedName!~ShipyardTest&FullyQualifiedName~._LuaM." -- NUnit.ConsoleOut=0 NUnit.MapWarningTo=Failed NUnit.TestOutputXml="logs-LuaM" NUnit.WorkDirectory="$(pwd)/test_results"
-
-    - name: Run Content.IntegrationTests (other)
-      shell: pwsh
-      run: |
-        $env:DOTNET_gcServer=1
-        dotnet test --no-build --configuration DebugOpt Content.IntegrationTests/Content.IntegrationTests.csproj --filter "FullyQualifiedName!~ShipyardTest&FullyQualifiedName!~._LuaM." -- NUnit.ConsoleOut=0 NUnit.MapWarningTo=Failed NUnit.TestOutputXml="logs-other" NUnit.WorkDirectory="$(pwd)/test_results"
+        dotnet test --no-build --configuration DebugOpt Content.IntegrationTests/Content.IntegrationTests.csproj --filter "$env:TEST_FILTER" --logger "console;verbosity=normal" -- NUnit.ConsoleOut=0 NUnit.MapWarningTo=Failed NUnit.TestOutputXml="logs" NUnit.WorkDirectory="$(pwd)/test_results"
     # LuaM-end
 
     - name: Archive NUnit3 test results.
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: nunit3-results-${{ matrix.os }}
+        name: nunit3-results-${{ matrix.os }}-${{ matrix.group }} # LuaM
         path: test_results/*
         retention-days: 7
         compression-level: 9
