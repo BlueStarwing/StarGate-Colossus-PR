@@ -4,6 +4,8 @@
  * See AGPLv3.txt for details.
  */
 
+#nullable enable // LuaM
+
 using Content.Server._LuaM.Nebula;
 using Content.Server.NodeContainer.EntitySystems;
 using Content.Server.NodeContainer.NodeGroups;
