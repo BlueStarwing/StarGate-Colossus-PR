@@ -1,0 +1,36 @@
+name: RobustToolbox Tests
+
+on:
+  pull_request:
+    types: [ opened, reopened, synchronize, ready_for_review ]
+    paths:
+      - RobustToolbox
+  push:
+    branches: [ main, staging, stable ]
+    paths:
+      - RobustToolbox
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test RobustToolbox
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
+      - run: git submodule update --init --recursive RobustToolbox
+      - uses: actions/setup-dotnet@v4.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Run engine tests
+        working-directory: RobustToolbox
+        run: dotnet test RobustToolbox.slnx -- NUnit.ConsoleOut=0

@@ -5,16 +5,10 @@ concurrency:
   cancel-in-progress: true
 
 on:
-  push:
-    branches: [ main, staging, stable ]
-  merge_group:
-  pull_request:
-    types: [ opened, reopened, synchronize, ready_for_review ]
-    branches: [ main, staging, stable ]
+  workflow_dispatch:
 
 jobs:
   build:
-    if: github.event.pull_request.draft == false
     strategy:
       # SCM-start
       fail-fast: false

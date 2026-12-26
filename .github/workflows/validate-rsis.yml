@@ -5,8 +5,7 @@ on:
     branches: [ main, staging, stable ]
   merge_group:
   pull_request:
-    paths:
-      - '**.rsi/**'
+    types: [ opened, reopened, synchronize, ready_for_review ]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -15,6 +14,7 @@ concurrency:
 jobs:
   validate_rsis:
     name: Validate RSIs
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4.2.2
