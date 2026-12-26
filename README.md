@@ -2,7 +2,7 @@
 
 SectorColoss — русскоязычная сборка Space Station 14 на основе [Monolith](https://github.com/Monolith-Station/Monolith).
 
-[История и авторы до импорта](https://github.com/Covral/Monolith-DS/commits/f6ba30c315671232b0e2583ef7202f1dea7db6d5/) · [Исходный код SectorColoss](https://github.com/SS14SCM/SectorColoss) · [Движок RobustToolbox](https://github.com/CQuarian-dev/RobustToolbox/tree/d50e9ab12019cbca11bb2e8d7a960c9c62ad6577)
+[История и авторы до импорта](https://github.com/Covral/Monolith-DS/commits/f6ba30c315671232b0e2583ef7202f1dea7db6d5/) · [Исходный код SectorColoss](https://github.com/SS14SCM/SectorColoss) · [Движок RobustToolbox](https://github.com/SS14SCM/RobustToolbox/tree/aaa3993447cc38c1d090d508dc2f62b91cb84f78)
 
 ## Ссылки
 
@@ -79,7 +79,7 @@ SectorColoss — русскоязычная сборка Space Station 14 на �
 | `_Harmony` | Harmony | https://github.com/ss14-harmony/ss14-harmony | AGPL 3.0 |
 | `_Impstation` | Impstation | https://github.com/impstation/imp-station-14 | AGPL 3.0 |
 | `_Lua` | LuaCorp | https://github.com/Lua-Frontier/sector-frontier-14 | AGPL 3.0 |
-| `_LuaM` | Monolith DS | https://github.com/Lua-Frontier/Monolith-DS | AGPL 3.0 |
+| `_SCM` | Monolith DS | https://github.com/Lua-Frontier/Monolith-DS | AGPL 3.0 |
 | `_Moffstation` | Moff Station | https://github.com/moff-station/moff-station-14 | MIT |
 | `_Mono` | Monolith | https://github.com/Monolith-Station/Monolith | AGPL 3.0 |
 | `_NF` | Frontier Station | https://github.com/new-frontiers-14/frontier-station-14 | AGPL 3.0 |

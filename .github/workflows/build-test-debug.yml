@@ -16,19 +16,19 @@ jobs:
   build:
     if: github.event.pull_request.draft == false
     strategy:
-      # LuaM-start
+      # SCM-start
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        group: [vehicles, LuaM, other]
+        group: [vehicles, SCM, other]
         include:
           - group: vehicles
-            filter: 'FullyQualifiedName~._LuaM.&(FullyQualifiedName~HumveeTests|FullyQualifiedName~VehicleClientTests)'
-          - group: LuaM
-            filter: 'FullyQualifiedName~._LuaM.&FullyQualifiedName!~HumveeTests&FullyQualifiedName!~VehicleClientTests'
+            filter: 'FullyQualifiedName~._SCM.&(FullyQualifiedName~HumveeTests|FullyQualifiedName~VehicleClientTests)'
+          - group: SCM
+            filter: 'FullyQualifiedName~._SCM.&FullyQualifiedName!~HumveeTests&FullyQualifiedName!~VehicleClientTests'
           - group: other
-            filter: 'FullyQualifiedName!~._LuaM.'
-      # LuaM-end
+            filter: 'FullyQualifiedName!~._SCM.'
+      # SCM-end
 
     runs-on: ${{ matrix.os }}
 
@@ -36,7 +36,7 @@ jobs:
     - name: Checkout Master
       uses: actions/checkout@v4.2.2
       with:
-        persist-credentials: false # LuaM: the CI token makes cloning the engine submodule fail with 403
+        persist-credentials: false # SCM: the CI token makes cloning the engine submodule fail with 403
 
     - name: Setup Submodule
       run: |
@@ -61,17 +61,17 @@ jobs:
     - name: Build Project
       run: dotnet build --configuration DebugOpt --no-restore /p:WarningsAsErrors=nullable /m
 
-    # LuaM-start
+    # SCM-start
     - name: Release build servers before tests
       run: dotnet build-server shutdown
-    # LuaM-end
+    # SCM-end
 
     - name: Run Content.Tests
-      if: matrix.group == 'other' # LuaM
+      if: matrix.group == 'other' # SCM
       shell: pwsh
       run: dotnet test --no-build --configuration DebugOpt Content.Tests/Content.Tests.csproj -- NUnit.ConsoleOut=0 NUnit.TestOutputXml="logs" NUnit.WorkDirectory="$(pwd)/test_results"
 
-    # LuaM-start
+    # SCM-start
     - name: Run Content.IntegrationTests (${{ matrix.group }})
       shell: pwsh
       env:
@@ -80,13 +80,13 @@ jobs:
         TEST_FILTER: 'FullyQualifiedName!~ShipyardTest&(${{ matrix.filter }})'
       run: |
         dotnet test --no-build --configuration DebugOpt Content.IntegrationTests/Content.IntegrationTests.csproj --filter "$env:TEST_FILTER" --logger "console;verbosity=normal" -- NUnit.NumberOfTestWorkers=$env:TEST_WORKERS NUnit.ConsoleOut=0 NUnit.MapWarningTo=Failed NUnit.TestOutputXml="logs" NUnit.WorkDirectory="$(pwd)/test_results"
-    # LuaM-end
+    # SCM-end
 
     - name: Archive NUnit3 test results.
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: nunit3-results-${{ matrix.os }}-${{ matrix.group }} # LuaM
+        name: nunit3-results-${{ matrix.os }}-${{ matrix.group }} # SCM
         path: test_results/*
         retention-days: 7
         compression-level: 9

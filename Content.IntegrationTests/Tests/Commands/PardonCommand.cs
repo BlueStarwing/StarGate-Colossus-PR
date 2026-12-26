@@ -15,7 +15,7 @@ namespace Content.IntegrationTests.Tests.Commands
         [Test]
         public async Task PardonTest()
         {
-            await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Fresh = true, Dirty = true }); // LuaM: requires an empty ban table
+            await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Fresh = true, Dirty = true }); // SCM: requires an empty ban table
             var server = pair.Server;
             var client = pair.Client;
 

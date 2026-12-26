@@ -1,4 +1,4 @@
 [submodule "RobustToolbox"]
 	path = RobustToolbox
-	url = https://github.com/CQuarian-dev/RobustToolbox.git
-	branch = master
+	url = https://github.com/SS14SCM/RobustToolbox.git
+	branch = scm-migration
