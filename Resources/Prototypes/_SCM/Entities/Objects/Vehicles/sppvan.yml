@@ -137,6 +137,7 @@
   - type: ContainerContainer
     containers:
       turret: !type:ContainerSlot
+      storagebase: !type:Container # SCM
       wheel: !type:ContainerSlot
   - type: VehicleTurret
     rotationSpeedDegrees: 180

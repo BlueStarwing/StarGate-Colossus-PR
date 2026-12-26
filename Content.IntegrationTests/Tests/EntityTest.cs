@@ -147,7 +147,7 @@ namespace Content.IntegrationTests.Tests
         ///     all components on every entity.
         /// </summary>
         [Test]
-        public async Task SpawnAndDirtyAllEntities()
+        public async Task SpawnAndDirtyAllEntities([Range(0, 3)] int batch)
         {
             // This test dirties the pair as it simply deletes ALL entities when done. Overhead of restarting the round
             // is minimal relative to the rest of the test.
@@ -171,6 +171,10 @@ namespace Content.IntegrationTests.Tests
                 .Where(p => !p.Components.ContainsKey("MapGrid")) // This will smash stuff otherwise.
                 .Where(p => p.Categories.All(x => x.ID != SpawnerCategory)) // mono
                 .Select(p => p.ID)
+                // SCM-start: bound the number of maps replicated to a single test client.
+                .OrderBy(id => id, System.StringComparer.Ordinal)
+                .Where((_, index) => index % 4 == batch)
+                // SCM-end
                 .ToList();
 
             await server.WaitPost(() =>

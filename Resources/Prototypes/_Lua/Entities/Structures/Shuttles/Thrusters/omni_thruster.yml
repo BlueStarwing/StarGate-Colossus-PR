@@ -9,6 +9,10 @@
   - type: Tag
     tags:
     - OmniBurnAlwaysOn
+  - type: ContainerContainer # SCM
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
   - type: Machine
     board: OmnidirectionalThrusterMachineCircuitboard
     sealed: true # SCM

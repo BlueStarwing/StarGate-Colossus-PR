@@ -7,6 +7,10 @@
   parent: [ SCMVehicleBase, SCMVehicleRadio ] # SCM
   id: SCMVehicleSportsCarBase
   components:
+  - type: ContainerContainer # SCM
+    containers:
+      storagebase: !type:Container # SCM
+      music_chip: !type:ContainerSlot # SCM
   - type: SCMWaterVehicle
   - type: VehicleCrewProtection
     explosionDamageCoefficient: 0.75

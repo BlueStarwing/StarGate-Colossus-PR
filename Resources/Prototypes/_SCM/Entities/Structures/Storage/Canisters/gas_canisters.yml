@@ -16,6 +16,8 @@
   - type: Construction
     graph: AdvancedStorageCanister
     node: plastitanium
+  - type: StaticPrice # SCM
+    price: 1800
 
 - type: entity
   parent: StorageCanister
@@ -35,6 +37,8 @@
   - type: Construction
     graph: AdvancedStorageCanister
     node: bluespace
+  - type: StaticPrice # SCM
+    price: 1800
 
 - type: entity
   parent: StorageCanister
@@ -54,3 +58,5 @@
   - type: Construction
     graph: AdvancedStorageCanister
     node: bluespaceIridite
+  - type: StaticPrice # SCM
+    price: 1800

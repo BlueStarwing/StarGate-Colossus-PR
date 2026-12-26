@@ -112,6 +112,8 @@
   - type: ContainerContainer
     containers:
       turret: !type:ContainerSlot
+      storagebase: !type:Container # SCM
+      music_chip: !type:ContainerSlot # SCM
       roof: !type:ContainerSlot
       front: !type:ContainerSlot
       wheel: !type:ContainerSlot

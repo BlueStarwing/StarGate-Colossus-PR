@@ -87,6 +87,10 @@
         occludes: False
         ent: null
       back: !type:ContainerSlot
+      finger: !type:ContainerSlot # SCM
+      necklace: !type:ContainerSlot # SCM
+      hairpin: !type:ContainerSlot # SCM
+      watches: !type:ContainerSlot # SCM
         showEnts: False
         occludes: False
         ent: null
