@@ -472,8 +472,14 @@ namespace Content.Server.Shuttles.Systems
             if (TryComp<DoorBoltComponent>(dockUid, out var airlock) && airlock.BoltsDown) // SCM
                 _doorSystem.SetBoltsDown((dockUid, airlock), false); // SCM
 
-            if (TryComp(dockUid, out DoorComponent? door) && _doorSystem.TryClose(dockUid, door))
+            // SCM-start
+            if (TryComp(dockUid, out DoorComponent? door))
+            {
+                // Docking disables airtight updates even when an unpowered door stays closed.
                 door.ChangeAirtight = true;
+                _doorSystem.TryClose(dockUid, door);
+            }
+            // SCM-end
         }
 
         private void OnRequestUndock(EntityUid uid, ShuttleConsoleComponent component, UndockRequestMessage args)
