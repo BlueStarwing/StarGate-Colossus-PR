@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace Content.Client._SCM.UserInterface.Hud;
 
 public enum HudAccent : byte
@@ -148,7 +150,7 @@ public static class HudAccents
         ("stationadmin", HudAccent.Cargo),
     };
 
-    private static readonly Dictionary<string, HudAccent?> EntityCache = new();
+    private static readonly ConcurrentDictionary<string, HudAccent?> EntityCache = new();
 
     public static HudAccent? ForPrototype(string? id, Robust.Shared.Prototypes.IPrototypeManager protos)
     {
@@ -275,7 +277,7 @@ public static class HudAccents
 
     };
 
-    private static readonly Dictionary<Type, HudAccent> Cache = new();
+    private static readonly ConcurrentDictionary<Type, HudAccent> Cache = new();
 
     public static HudAccent For(Type type)
     {

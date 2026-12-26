@@ -20,14 +20,18 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        group: [vehicles, SCM, other]
+        group: [vehicles, vehicle-client, SCM, entities, other]
         include:
           - group: vehicles
-            filter: 'FullyQualifiedName~._SCM.&(FullyQualifiedName~HumveeTests|FullyQualifiedName~VehicleClientTests)'
+            filter: 'FullyQualifiedName~._SCM.&FullyQualifiedName~HumveeTests'
+          - group: vehicle-client
+            filter: 'FullyQualifiedName~._SCM.&FullyQualifiedName~VehicleClientTests&FullyQualifiedName!~HumveeTests'
           - group: SCM
             filter: 'FullyQualifiedName~._SCM.&FullyQualifiedName!~HumveeTests&FullyQualifiedName!~VehicleClientTests'
+          - group: entities
+            filter: 'FullyQualifiedName~Content.IntegrationTests.Tests.EntityTest.'
           - group: other
-            filter: 'FullyQualifiedName!~._SCM.'
+            filter: 'FullyQualifiedName!~._SCM.&FullyQualifiedName!~Content.IntegrationTests.Tests.EntityTest.'
       # SCM-end
 
     runs-on: ${{ matrix.os }}
@@ -76,7 +80,8 @@ jobs:
       shell: pwsh
       env:
         DOTNET_gcServer: '0'
-        TEST_WORKERS: ${{ matrix.group == 'other' && '1' || '2' }}
+        DOTNET_GCConserveMemory: '7'
+        TEST_WORKERS: ${{ matrix.group == 'SCM' && '2' || '1' }}
         TEST_FILTER: 'FullyQualifiedName!~ShipyardTest&(${{ matrix.filter }})'
       run: |
         dotnet test --no-build --configuration DebugOpt Content.IntegrationTests/Content.IntegrationTests.csproj --filter "$env:TEST_FILTER" --logger "console;verbosity=normal" -- NUnit.NumberOfTestWorkers=$env:TEST_WORKERS NUnit.ConsoleOut=0 NUnit.MapWarningTo=Failed NUnit.TestOutputXml="logs" NUnit.WorkDirectory="$(pwd)/test_results"
