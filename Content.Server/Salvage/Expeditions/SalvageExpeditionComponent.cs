@@ -28,6 +28,13 @@ public sealed partial class SalvageExpeditionComponent : SharedSalvageExpedition
     [AutoPausedField]
     public TimeSpan EndTime;
 
+    // SCM-start
+    public EntityUid? ArrivedShuttle;
+    public TimeSpan NextReturnAttempt;
+    public int ReturnAttempts;
+    public bool CheckDeparture;
+    // SCM-end
+
     /// <summary>
     /// Station whose mission this is.
     /// </summary>

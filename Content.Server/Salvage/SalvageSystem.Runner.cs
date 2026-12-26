@@ -13,6 +13,11 @@ using Robust.Shared.Map;
 using Content.Shared.Shuttles.Components;
 using Content.Shared.Localizations;
 using Content.Shared.Station.Components;
+// SCM-start
+using Content.Server.Shuttles.Systems;
+using Content.Shared.Mind.Components;
+using Content.Shared.Shuttles.Systems;
+// SCM-end
 using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
 using Robust.Shared.Utility;
@@ -32,11 +37,13 @@ public sealed partial class SalvageSystem
     [Dependency] private GameTicker _gameTicker = default!;
     [Dependency] private ExpeditionHudSystem _expeditionHud = default!; // SCM
     [Dependency] private GradualMapDeletionSystem _gradualMapDeletion = default!; // SCM
+    [Dependency] private DockingSystem _docking = default!; // SCM
     private void InitializeRunner()
     {
         SubscribeLocalEvent<FTLRequestEvent>(OnFTLRequest);
         SubscribeLocalEvent<FTLStartedEvent>(OnFTLStarted);
         SubscribeLocalEvent<FTLCompletedEvent>(OnFTLCompleted);
+        SubscribeLocalEvent<FTLComponent, ComponentRemove>(OnReturnFtlRemoved); // SCM
         SubscribeLocalEvent<ConsoleFTLAttemptEvent>(OnConsoleFTLAttempt);
     }
 
@@ -107,6 +114,12 @@ public sealed partial class SalvageSystem
         if (!TryComp<SalvageExpeditionComponent>(args.MapUid, out var component))
             return;
 
+        // SCM-start: retain the arriving vessel even if its station is later disbanded.
+        component.ArrivedShuttle = args.Entity;
+        component.NextReturnAttempt = TimeSpan.Zero;
+        component.ReturnAttempts = 0;
+        // SCM-end
+
         // Frontier
         if (TryComp<SalvageExpeditionDataComponent>(component.Station, out var data))
         {
@@ -143,32 +156,167 @@ public sealed partial class SalvageSystem
             mining.ExemptEntities = ents;
         }
 
-        if (!TryComp<SalvageExpeditionComponent>(ev.FromMapUid, out var expedition) ||
-            !TryComp<SalvageExpeditionDataComponent>(expedition.Station, out var station))
-        {
+        // SCM-start
+        if (!TryComp<SalvageExpeditionComponent>(ev.FromMapUid, out var expedition))
             return;
-        }
 
-        station.CanFinish = false; // Frontier
+        if (TryComp<SalvageExpeditionDataComponent>(expedition.Station, out var station))
+            station.CanFinish = false;
 
-        // Check if any shuttles remain.
-        var query = EntityQueryEnumerator<ShuttleComponent, TransformComponent>();
-
-        while (query.MoveNext(out _, out var xform))
-        {
-            if (xform.MapUid == ev.FromMapUid)
-                return;
-        }
-
-        // Last shuttle has left so finish the mission.
-        DeleteExpeditionMap(ev.FromMapUid.Value); // SCM
+        // Instant drives raise this event before moving. Check once after the transfer.
+        expedition.CheckDeparture = true;
+        expedition.NextReturnAttempt = TimeSpan.Zero;
     }
 
-    // SCM-start
+    private void OnReturnFtlRemoved(Entity<FTLComponent> ent, ref ComponentRemove args)
+    {
+        // A cancelled startup has no FTLStarted event. Recheck on the next update.
+        if (ent.Comp.State != FTLState.Cooldown &&
+            _xformQuery.TryGetComponent(ent.Owner, out var xform) &&
+            TryComp<SalvageExpeditionComponent>(xform.MapUid, out var expedition))
+            expedition.NextReturnAttempt = TimeSpan.Zero;
+    }
+
     private void DeleteExpeditionMap(EntityUid map)
     {
         RemCompDeferred<SalvageExpeditionComponent>(map);
         _gradualMapDeletion.QueueDelete(map);
+    }
+
+    private const int MaxReturnAttempts = 3;
+
+    private HashSet<EntityUid> GetReturnShuttles(EntityUid map, SalvageExpeditionComponent expedition)
+    {
+        var ships = new HashSet<EntityUid>();
+        if (expedition.ArrivedShuttle is { } arrived)
+            ships.Add(arrived);
+
+        if (TryComp<StationDataComponent>(expedition.Station, out var station))
+            ships.UnionWith(station.Grids);
+
+        // A detached section with a living player must not be deleted with the wreckage.
+        var crew = AllEntityQuery<MindContainerComponent, MobStateComponent, TransformComponent>();
+        while (crew.MoveNext(out var mob, out var mind, out var state, out var xform))
+        {
+            if (xform.MapUid == map && xform.GridUid is { } grid && grid != map &&
+                mind.HasMind && !_mobState.IsDead(mob, state))
+                ships.Add(grid);
+        }
+
+        return ships;
+    }
+
+    internal void UpdateExpeditionReturn(EntityUid map, SalvageExpeditionComponent expedition, MapId destination)
+    {
+        var now = _timing.CurTime;
+        if (now < expedition.NextReturnAttempt)
+            return;
+
+        var checkDeparture = expedition.CheckDeparture;
+        expedition.CheckDeparture = false;
+        var remaining = expedition.EndTime - now;
+        var returning = remaining.TotalSeconds <= _shuttle.DefaultStartupTime + 0.5f;
+        var startup = Math.Clamp((float) remaining.TotalSeconds - 0.5f, 0f, _shuttle.DefaultStartupTime);
+        var occupied = false;
+        var attempted = false;
+        var blocked = false;
+        List<Vector2>? gridCoords = null;
+        foreach (var uid in GetReturnShuttles(map, expedition))
+        {
+            if (uid == map || !TryComp<ShuttleComponent>(uid, out var shuttle) ||
+                !_xformQuery.TryGetComponent(uid, out var xform) || xform.MapUid != map)
+                continue;
+
+            occupied = true;
+            if (!returning || expedition.ReturnAttempts >= MaxReturnAttempts ||
+                TryComp<FTLComponent>(uid, out var ftl) && ftl.State != FTLState.Cooldown)
+                continue;
+
+            attempted = true;
+            if (!_mapSystem.TryGetMap(destination, out var target) || target == map ||
+                _shuttle.WgRefusesFtlDeparture(uid))
+            {
+                blocked = true;
+                continue;
+            }
+
+            // Share one destination scan across ships departing together.
+            if (gridCoords == null)
+            {
+                gridCoords = new List<Vector2>();
+                var grids = AllEntityQuery<MapGridComponent, TransformComponent>();
+                while (grids.MoveNext(out _, out _, out var grid))
+                {
+                    if (grid.MapID == destination)
+                        gridCoords.Add(_transform.GetWorldPosition(grid));
+                }
+            }
+
+            // CanFTL refuses linked ships on expeditions. Leave empty wrecks behind.
+            _docking.UndockDocks(uid);
+            if (ftl != null)
+                RemComp<FTLComponent>(uid);
+
+            var drop = PickReturnLocation(gridCoords);
+            _shuttle.FTLToCoordinates(uid, shuttle, new EntityCoordinates(target.Value, drop), 0f, startup, 50f);
+            if (HasComp<FTLComponent>(uid))
+                gridCoords.Add(drop);
+            else
+                blocked = true;
+        }
+
+        if (!occupied)
+        {
+            if (checkDeparture || remaining <= TimeSpan.Zero)
+                DeleteExpeditionMap(map);
+            else
+                expedition.NextReturnAttempt = expedition.EndTime;
+            return;
+        }
+
+        if (!returning)
+            return;
+
+        // A jump already in progress consumes no attempts. Wake on departure or cancellation.
+        if (attempted)
+            expedition.ReturnAttempts++;
+
+        if (expedition.CheckDeparture)
+            return;
+
+        if (!blocked || expedition.ReturnAttempts >= MaxReturnAttempts)
+        {
+            expedition.NextReturnAttempt = TimeSpan.MaxValue;
+            if (blocked)
+                Log.Warning($"Expedition {map} could not return after {MaxReturnAttempts} attempts. Keeping the map and its crew.");
+            return;
+        }
+
+        expedition.NextReturnAttempt = now + TimeSpan.FromSeconds(expedition.ReturnAttempts);
+    }
+
+    private Vector2 PickReturnLocation(List<Vector2> positions)
+    {
+        const float minDistance = 200f;
+        var drop = Vector2.Zero;
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            drop = _random.NextVector2(750f, 3500f);
+            var clear = true;
+            foreach (var position in positions)
+            {
+                if (Vector2.DistanceSquared(position, drop) >= minDistance * minDistance)
+                    continue;
+
+                clear = false;
+                break;
+            }
+
+            if (clear)
+                break;
+        }
+
+        return drop;
     }
     // SCM-end
 
@@ -181,6 +329,10 @@ public sealed partial class SalvageSystem
         // Run the basic mission timers (e.g. announcements, auto-FTL, completion, etc)
         while (query.MoveNext(out var uid, out var comp))
         {
+            // SCM-start
+            if (_timing.CurTime < comp.NextReturnAttempt)
+                continue;
+            // SCM-end
             var remaining = comp.EndTime - _timing.CurTime;
             var audioLength = _audio.GetAudioLength(comp.SelectedSong);
 
@@ -205,84 +357,10 @@ public sealed partial class SalvageSystem
                 Dirty(uid, comp);
                 Announce(uid, Loc.GetString("salvage-expedition-announcement-countdown-minutes", ("duration", TimeSpan.FromMinutes(5).Minutes)));
             }
-            // Auto-FTL out any shuttles
-            else if (remaining < TimeSpan.FromSeconds(_shuttle.DefaultStartupTime) + TimeSpan.FromSeconds(0.5))
-            {
-                var ftlTime = (float) remaining.TotalSeconds;
-
-                if (remaining < TimeSpan.FromSeconds(_shuttle.DefaultStartupTime))
-                {
-                    ftlTime = MathF.Max(0, (float) remaining.TotalSeconds - 0.5f);
-                }
-
-                ftlTime = MathF.Min(ftlTime, _shuttle.DefaultStartupTime);
-                var shuttleQuery = AllEntityQuery<ShuttleComponent, TransformComponent>();
-
-                if (TryComp<StationDataComponent>(comp.Station, out var data))
-                {
-                    foreach (var member in data.Grids)
-                    {
-                        while (shuttleQuery.MoveNext(out var shuttleUid, out var shuttle, out var shuttleXform))
-                        {
-                            if (shuttleXform.MapUid != uid || HasComp<FTLComponent>(shuttleUid))
-                                continue;
-
-                            // Frontier: try to find a potential destination for ship that doesn't collide with other grids.
-                            var mapId = _gameTicker.DefaultMap;
-                            if (!_mapSystem.TryGetMap(mapId, out var mapUid))
-                            {
-                                Log.Error($"Could not get DefaultMap EntityUID, shuttle {shuttleUid} may be stuck on expedition.");
-                                continue;
-                            }
-
-                            // Destination generator parameters (move to CVAR?)
-                            int numRetries = 20; // Maximum number of retries
-                            float minDistance = 200f; // Minimum distance from another object, in meters
-                            float minRange = 750f; // Minimum distance from sector centre, in meters
-                            float maxRange = 3500f; // Maximum distance from sector centre, in meters
-
-                            // Get a list of all grid positions on the destination map
-                            List<Vector2> gridCoords = new();
-                            var gridQuery = AllEntityQuery<MapGridComponent, TransformComponent>();
-                            while (gridQuery.MoveNext(out var _, out _, out var xform))
-                            {
-                                if (xform.MapID == mapId)
-                                    gridCoords.Add(_transform.GetWorldPosition(xform));
-                            }
-
-                            Vector2 dropLocation = _random.NextVector2(minRange, maxRange);
-                            for (int i = 0; i < numRetries; i++)
-                            {
-                                bool positionIsValid = true;
-                                foreach (var station in gridCoords)
-                                {
-                                    if (Vector2.Distance(station, dropLocation) < minDistance)
-                                    {
-                                        positionIsValid = false;
-                                        break;
-                                    }
-                                }
-
-                                if (positionIsValid)
-                                    break;
-
-                                // No good position yet, pick another random position.
-                                dropLocation = _random.NextVector2(minRange, maxRange);
-                            }
-
-                            _shuttle.FTLToCoordinates(shuttleUid, shuttle, new EntityCoordinates(mapUid.Value, dropLocation), 0f, 5.5f, 50f);
-                            // End Frontier:  try to find a potential destination for ship that doesn't collide with other grids.
-                        }
-
-                        break;
-                    }
-                }
-            }
-
-            if (remaining < TimeSpan.Zero)
-            {
-                DeleteExpeditionMap(uid); // SCM
-            }
+            // SCM-start
+            if (comp.CheckDeparture || remaining.TotalSeconds <= _shuttle.DefaultStartupTime + 0.5f)
+                UpdateExpeditionReturn(uid, comp, _gameTicker.DefaultMap);
+            // SCM-end
         }
 
         // Mining missions: NOOP since it's handled after ftling
