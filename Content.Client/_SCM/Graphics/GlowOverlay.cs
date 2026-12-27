@@ -54,6 +54,14 @@ public sealed partial class GlowOverlay : Overlay
     private IRenderTexture? _mask;
     private Vector2i _levelsFor;
 
+    // SCM-start
+    private readonly WorldRect[] _maskRects = new WorldRect[MaxMaskSources];
+    private readonly Action _drawMask;
+    private DrawingHandleWorld? _maskWorld;
+    private Matrix3x2 _worldToMask;
+    private int _maskCount;
+    // SCM-end
+
     private readonly Action _drawPass;
     private DrawingHandleScreen? _passScreen;
     private ShaderInstance? _passShader;
@@ -79,6 +87,7 @@ public sealed partial class GlowOverlay : Overlay
     {
         IoCManager.InjectDependencies(this);
         _drawPass = DrawPass;
+        _drawMask = DrawMaskBatch; // SCM
         _transforms = _entities.System<SharedTransformSystem>();
         _sprites = _entities.System<SpriteSystem>();
         _lightTree = _entities.System<LightTreeSystem>(); // SCM
@@ -95,7 +104,11 @@ public sealed partial class GlowOverlay : Overlay
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
-        return Intensity > 0f && args.Viewport.Eye != null && args.Viewport.Eye == _eye.CurrentEye;
+        // SCM-start
+        var viewport = args.Viewport;
+        return Intensity > 0f && viewport.Eye != null && viewport.Eye == _eye.CurrentEye &&
+            viewport.Size.X >= MinLevelSize * 2 && viewport.Size.Y >= MinLevelSize * 2;
+        // SCM-end
     }
 
     protected override void Draw(in OverlayDrawArgs args)
@@ -108,12 +121,12 @@ public sealed partial class GlowOverlay : Overlay
         if (_levels.Count == 0 || _mask == null)
             return;
 
-        DrawMask(args.WorldHandle, viewport.GetWorldToLocalMatrix(), viewport.Size, args.MapId, args.WorldAABB.Enlarged(1f));
+        var mask = DrawMask(args.WorldHandle, viewport, args.MapId, args.WorldAABB.Enlarged(1f)); // SCM
 
         var screen = args.RenderHandle.DrawingHandleScreen;
         _prefilter.SetParameter("sceneTexture", ScreenTexture);
         _prefilter.SetParameter("lightTexture", viewport.LightRenderTarget.Texture);
-        _prefilter.SetParameter("maskTexture", _mask.Texture);
+        _prefilter.SetParameter("maskTexture", mask); // SCM
         _prefilter.SetParameter("sceneTexel", Vector2.One / (Vector2) viewport.Size);
         _prefilter.SetParameter("useLight", LightingDrawn(args) ? 1f : 0f);
         Pass(screen, _levels[0], _prefilter, true);
@@ -148,73 +161,97 @@ public sealed partial class GlowOverlay : Overlay
     }
 
     // -- Пиксели вокруг включённых источников света светятся и на освещённом фоне, где их не отличить по яркости
-    private void DrawMask(DrawingHandleWorld world, Matrix3x2 worldToLocal, Vector2i viewportSize, MapId mapId, Box2 bounds)
+    // SCM-start
+    private Texture DrawMask(DrawingHandleWorld world, IClydeViewport viewport, MapId mapId, Box2 bounds)
     {
-        var mask = _mask!;
-        var worldToMask = worldToLocal * Matrix3x2.CreateScale(
-            mask.Size.X / (float) viewportSize.X,
-            mask.Size.Y / (float) viewportSize.Y);
-        var entities = _entities;
-        var transforms = _transforms;
-        var shader = _maskSource;
-        var sprites = _sprites;
-        _lightTree.QueryAabb(_lights, mapId, bounds); // SCM
-        world.RenderInRenderTarget(mask, () =>
+        _maskCount = 0;
+        try
         {
-            world.SetTransform(worldToMask);
-            world.UseShader(shader);
-            var drawn = 0;
-            // SCM-start
-            foreach (var (uid, light, xform) in _lights)
-            {
-                if (drawn >= MaxMaskSources)
-                    break;
+            CollectMask(mapId, bounds);
+        }
+        finally
+        {
+            _lights.Clear();
+        }
 
-                if (!light.Enabled || light.ContainerOccluded || light.Energy <= 0f ||
-                    !entities.TryGetComponent(uid, out SpriteComponent? sprite) || !sprite.AddToTree || sprite.Color.A <= 0f ||
-                    entities.HasComponent<ProjectileComponent>(uid))
-                    continue;
+        // A black texel has exactly the same red channel as an empty R8 mask.
+        if (_maskCount == 0)
+            return Texture.Black;
 
-                var (origin, angle) = transforms.GetWorldPositionRotation(xform);
-                var position = origin + angle.RotateVec(light.Offset);
-                if (!bounds.Contains(position))
-                    continue;
-
-                var strength = Math.Clamp(light.Energy, 0.35f, 1f);
-                world.DrawTextureRect(Texture.White,
-                    Box2.CenteredAround(position, new Vector2(MaskSourceSize)),
-                    new Color(strength, strength, strength));
-                drawn++;
-            }
-            // SCM-end
-
-            // -- Факелы двигателей: у них нет своего источника света, а без маски на светлом фоне они не светятся
-            foreach (var (uid, xform) in _effects.Thrusters(mapId))
-            {
-                if (drawn >= MaxMaskSources)
-                    break;
-
-                if (!entities.TryGetComponent(uid, out SpriteComponent? sprite) || !sprite.Visible || sprite.ContainerOccluded
-                    || !sprites.LayerMapTryGet((uid, sprite), ThrusterVisualLayers.ThrustingUnshaded, out var plumeIndex, false)
-                    || sprite[plumeIndex] is not SpriteComponent.Layer { Visible: true } plume)
-                {
-                    continue;
-                }
-
-                var (position, rotation) = transforms.GetWorldPositionRotation(xform);
-                if (!bounds.Contains(position))
-                    continue;
-
-                var center = position + rotation.RotateVec((sprite.Offset + plume.Offset) * sprite.Scale);
-                world.DrawTextureRect(Texture.White, Box2.CenteredAround(center, new Vector2(MaskSourceSize)), Color.White);
-                drawn++;
-            }
-
-            world.UseShader(null);
-            world.SetTransform(Matrix3x2.Identity);
-        }, Color.Black);
-        _lights.Clear(); // SCM
+        var mask = _mask!;
+        _worldToMask = viewport.GetWorldToLocalMatrix() * Matrix3x2.CreateScale((Vector2) mask.Size / viewport.Size);
+        _maskWorld = world;
+        try
+        {
+            world.RenderInRenderTarget(mask, _drawMask, Color.Black);
+        }
+        finally
+        {
+            _maskWorld = null;
+        }
+        return mask.Texture;
     }
+
+    private void DrawMaskBatch()
+    {
+        var world = _maskWorld!;
+        world.SetTransform(_worldToMask);
+        world.UseShader(_maskSource);
+        world.DrawRects(_maskRects.AsSpan(0, _maskCount));
+        world.UseShader(null);
+        world.SetTransform(Matrix3x2.Identity);
+    }
+
+    private void CollectMask(MapId mapId, Box2 bounds)
+    {
+        _lightTree.QueryAabb(_lights, mapId, bounds);
+        foreach (var (uid, light, xform) in _lights)
+        {
+            if (_maskCount >= MaxMaskSources)
+                break;
+
+            if (!light.Enabled || light.ContainerOccluded || light.Energy <= 0f ||
+                !_entities.TryGetComponent(uid, out SpriteComponent? sprite) || !sprite.AddToTree || sprite.Color.A <= 0f ||
+                _entities.HasComponent<ProjectileComponent>(uid))
+                continue;
+
+            var (origin, angle) = _transforms.GetWorldPositionRotation(xform);
+            var position = origin + angle.RotateVec(light.Offset);
+            if (!bounds.Contains(position))
+                continue;
+
+            var strength = Math.Clamp(light.Energy, 0.35f, 1f);
+            _maskRects[_maskCount++] = new WorldRect(
+                Box2.CenteredAround(position, new Vector2(MaskSourceSize)),
+                new Color(strength, strength, strength));
+        }
+
+        if (_maskCount == MaxMaskSources)
+            return;
+
+        // -- Факелы двигателей: у них нет своего источника света, а без маски на светлом фоне они не светятся
+        foreach (var (uid, xform) in _effects.Thrusters(mapId))
+        {
+            if (_maskCount >= MaxMaskSources)
+                break;
+
+            if (!_entities.TryGetComponent(uid, out SpriteComponent? sprite) || !sprite.Visible || sprite.ContainerOccluded
+                || !_sprites.LayerMapTryGet((uid, sprite), ThrusterVisualLayers.ThrustingUnshaded, out var plumeIndex, false)
+                || sprite[plumeIndex] is not SpriteComponent.Layer { Visible: true } plume)
+            {
+                continue;
+            }
+
+            var (position, rotation) = _transforms.GetWorldPositionRotation(xform);
+            if (!bounds.Contains(position))
+                continue;
+
+            var center = position + rotation.RotateVec((sprite.Offset + plume.Offset) * sprite.Scale);
+            _maskRects[_maskCount++] = new WorldRect(
+                Box2.CenteredAround(center, new Vector2(MaskSourceSize)), Color.White);
+        }
+    }
+    // SCM-end
 
     private Texture? DrawStreaks(DrawingHandleScreen screen)
     {

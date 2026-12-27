@@ -1,7 +1,5 @@
 light_mode unshaded;
 
-uniform lowp float pixelSize;
-
 //
 // https://gamedev.stackexchange.com/a/59808
 //
@@ -27,27 +25,39 @@ highp vec3 hsv2rgb(highp vec3 c) {
 }
 
 
-highp float getNeighbor(highp vec2 uv, lowp int x, lowp int y) {
-    lowp float xdif = float(x) / pixelSize;
-    lowp float ydif = float(y) / pixelSize;
-    highp vec2 res = vec2(uv.x + xdif, uv.y + ydif);
-    if (res.x < 0.0 || res.x > 1.0 || res.y < 0.0 || res.y > 1.0)
-        return 0.0;
-
-    return zTexture(res).a;
-}
-
+// SCM-start
 void fragment() {
-	highp vec4 sprite = zTexture(UV);
-	if (sprite.a == 0.0) {
-		discard;
-	}
-    highp float s = 0.0;
-    for(int y = -2; y <= 2; y++) {
-        for(int x = -2; x <= 2; x++) {
-            s = s + getNeighbor(UV, x, y) * 0.4;
+    highp vec2 frameSize = vec2(0.0);
+    highp vec2 pixel = vec2(0.0);
+    highp vec2 uv = UV;
+#ifdef FRAGMENT_SHADER
+#ifdef HAS_DFDX
+    // UV spans the atlas region, UV2 spans the frame. Measure both before discard.
+    highp vec2 span = fwidth(UV) / max(fwidth(UV2), vec2(0.000001));
+    frameSize = max(floor(span / TEXTURE_PIXEL_SIZE + 0.5), vec2(1.0));
+    highp vec2 origin = floor(UV / TEXTURE_PIXEL_SIZE - UV2 * frameSize + 0.5);
+    pixel = clamp(floor(UV2 * frameSize), vec2(0.0), frameSize - 1.0);
+    uv = (origin + pixel + 0.5) * TEXTURE_PIXEL_SIZE;
+#endif
+#endif
+    highp vec4 sprite = zTexture(uv);
+    if (sprite.a == 0.0)
+        discard;
+
+    // Without frame bounds use the center alpha for all 25 taps.
+    highp float s = sprite.a * 10.0;
+    if (frameSize.x > 0.0) {
+        s = 0.0;
+        for (int y = -2; y <= 2; y++) {
+            for (int x = -2; x <= 2; x++) {
+                highp vec2 offset = vec2(float(x), float(y));
+                highp vec2 p = pixel + offset;
+                if (p.x >= 0.0 && p.y >= 0.0 && p.x < frameSize.x && p.y < frameSize.y)
+                    s += zTexture(uv + offset * TEXTURE_PIXEL_SIZE).a * 0.4;
+            }
         }
     }
+    // SCM-end
     highp vec3 hsv = rgb2hsv(sprite.xyz);
     sprite.rgb = hsv2rgb(vec3(pow(hsv.z, 0.5), s, 1.0));
     // sprite.rgb = sprite.rgb * vec3(1.0, 1.0, 0.5);

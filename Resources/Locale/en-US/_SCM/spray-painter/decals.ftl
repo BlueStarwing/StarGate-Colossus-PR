@@ -1,4 +1,4 @@
-spray-painter-tab-styles = Airlocks and pipes
+﻿spray-painter-tab-styles = Airlocks
 spray-painter-tab-category-decals = Decals
 
 spray-painter-verb-toggle-decals = Toggle decal painting
@@ -19,3 +19,9 @@ spray-painter-angle-rotation-90-add = +90°
 spray-painter-decal-mode-hint = Alt-click the painter to switch between adding, removing and off.
 
 spray-painter-interact-no-charges = Not enough paint left.
+
+spray-painter-stencils = Stencils
+spray-painter-stencil-name = Stencil “{ $glyph }”
+spray-painter-draw = Draw
+spray-painter-decal-sampling = Click a marking to copy its color, shape and rotation.
+spray-painter-decal-miss = No usable marking here.

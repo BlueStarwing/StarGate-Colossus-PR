@@ -1,0 +1,28 @@
+light_mode unshaded;
+blend_mode add;
+
+// xy is the phase difference in UV, zw the size of one tile in world units.
+uniform highp vec4 starTile;
+varying highp vec4 starUV;
+
+void vertex() {
+    // Undo Clyde's vertex snapping in texture space. Project both axes so the sky
+    // stays continuous across tile edges even when the camera rotates.
+    highp mat3 clip = projectionMatrix * viewMatrix * modelMatrix;
+    highp vec2 pixel = (VERTEX + 1.0) / (SCREEN_PIXEL_SIZE * 2.0);
+    highp vec2 delta = (floor(pixel + 0.5) - pixel) * (SCREEN_PIXEL_SIZE * 2.0);
+    highp vec2 x = clip[0].xy * starTile.z;
+    highp vec2 y = clip[1].xy * starTile.w;
+    highp float det = x.x * y.y - x.y * y.x;
+    highp vec2 uv = tCoord2;
+    if (abs(det) > 0.00000001) {
+        uv += vec2(delta.x * y.y - delta.y * y.x, delta.y * x.x - delta.x * x.y) / det;
+    }
+    starUV = vec4(uv, uv + starTile.xy);
+}
+
+void fragment() {
+    highp vec3 distant = zTexture(starUV.xy).rgb * 0.25;
+    highp float nearby = zTexture(starUV.zw).a;
+    COLOR = vec4(distant + nearby * vec3(0.84, 0.92, 1.0), 1.0);
+}

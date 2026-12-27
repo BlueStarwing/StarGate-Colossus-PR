@@ -52,6 +52,7 @@ public sealed partial class PathfindingSystem
         SubscribeLocalEvent<GridRemovalEvent>(OnGridRemoved);
         SubscribeLocalEvent<GridPathfindingComponent, ComponentShutdown>(OnGridPathShutdown);
         SubscribeLocalEvent<CollisionChangeEvent>(OnCollisionChange);
+        SubscribeLocalEvent<FixturesComponent, EntityTerminatingEvent>(OnObstacleTerminating); // SCM
         SubscribeLocalEvent<CollisionLayerChangeEvent>(OnCollisionLayerChange);
         SubscribeLocalEvent<PhysicsBodyTypeChangedEvent>(OnBodyTypeChange);
         SubscribeLocalEvent<TileChangedEvent>(OnTileChange);
@@ -330,6 +331,24 @@ public sealed partial class PathfindingSystem
         return false;
     }
 
+    // SCM-start
+    // Detaching a deleted obstacle can remove it from the grid without a collision change.
+    private void OnObstacleTerminating(EntityUid uid, FixturesComponent fixtures, ref EntityTerminatingEvent args)
+    {
+        if (!IsBodyRelevant(fixtures) ||
+            !_xformQuery.TryGetComponent(uid, out var xform) ||
+            xform.GridUid is not { } grid ||
+            xform.ParentUid != grid ||
+            TerminatingOrDeleted(grid))
+        {
+            return;
+        }
+
+        if (TryQueueGridUpdate(grid, out var chunks))
+            chunks.Add(GetOrigin(xform.LocalPosition));
+    }
+    // SCM-end
+
     private void OnCollisionChange(ref CollisionChangeEvent ev)
     {
         var xform = Transform(ev.BodyUid);
@@ -423,38 +442,34 @@ public sealed partial class PathfindingSystem
         RemComp<GridPathfindingComponent>(ev.EntityUid);
     }
 
-    /// <summary>
-    /// Queues the entire relevant chunk to be re-built in the next update.
-    /// </summary>
-    private void DirtyChunk(EntityUid gridUid, EntityCoordinates coordinates)
+    // SCM-start
+    private bool TryQueueGridUpdate(EntityUid gridUid, [NotNullWhen(true)] out HashSet<Vector2i>? chunks)
     {
+        chunks = null;
         if (!TryComp<GridPathfindingComponent>(gridUid, out var comp))
-            return;
+            return false;
 
+        // A new change must not postpone an overdue batch. NextUpdate is adjusted on unpause.
+        chunks = comp.DirtyChunks;
         var currentTime = _timing.CurTime;
-
-        if (comp.NextUpdate < currentTime && !MetaData(gridUid).EntityPaused)
+        if (chunks.Count == 0 && comp.NextUpdate < currentTime && !MetaData(gridUid).EntityPaused)
             comp.NextUpdate = currentTime + UpdateCooldown;
 
-        var chunks = comp.DirtyChunks;
-        // TODO: Change these args around.
-        chunks.Add(GetOrigin(coordinates, gridUid));
+        return true;
+    }
+
+    private void DirtyChunk(EntityUid gridUid, EntityCoordinates coordinates)
+    {
+        if (TryQueueGridUpdate(gridUid, out var chunks))
+            chunks.Add(GetOrigin(coordinates, gridUid));
     }
 
     private void DirtyChunkArea(EntityUid gridUid, Box2 aabb)
     {
-        if (!TryComp<GridPathfindingComponent>(gridUid, out var comp))
+        if (!TryQueueGridUpdate(gridUid, out var chunks))
             return;
 
-        var currentTime = _timing.CurTime;
-
-        if (comp.NextUpdate < currentTime)
-            comp.NextUpdate = currentTime + UpdateCooldown;
-
-        var chunks = comp.DirtyChunks;
-
         // This assumes you never have bounds equal to or larger than 2 * ChunkSize.
-        // SCM-start
         var left = (int) Math.Floor(aabb.Left / ChunkSize);
         var right = (int) Math.Floor(aabb.Right / ChunkSize);
         var bottom = (int) Math.Floor(aabb.Bottom / ChunkSize);
@@ -463,8 +478,8 @@ public sealed partial class PathfindingSystem
         chunks.Add(new Vector2i(right, top));
         chunks.Add(new Vector2i(right, bottom));
         chunks.Add(new Vector2i(left, top));
-        // SCM-end
     }
+    // SCM-end
 
     private GridPathfindingChunk GetChunk(Vector2i origin, EntityUid uid, GridPathfindingComponent? component = null)
     {
@@ -506,255 +521,231 @@ public sealed partial class PathfindingSystem
         return new Vector2i((int) Math.Floor(localPos.X / ChunkSize), (int) Math.Floor(localPos.Y / ChunkSize));
     }
 
+    // SCM-start
+    [System.Runtime.CompilerServices.InlineArray(SubStep * SubStep)]
+    private struct TileSamples
+    {
+        private PathfindingData _first;
+    }
+
     private void BuildBreadcrumbs(GridPathfindingChunk chunk, Entity<MapGridComponent> grid)
     {
-        // var sw = new Stopwatch(); // Mono - these are unused
-        // sw.Start();
         var points = chunk.Points;
         var gridOrigin = chunk.Origin * ChunkSize;
-        // SCM-start: wizden#44340
-        var tileEntities = new ValueList<Entity<FixturesComponent>>();
-        var fixtureList = new ValueList<(EntityUid, TransformComponent, ValueList<Fixture>)>();
-        // SCM-end
-        var available = new HashSet<EntityUid>(); // SCM
-        var chunkPolys = chunk.BufferPolygons;
-
-        chunkPolys.Clear(); // SCM
-
+        var available = new HashSet<EntityUid>();
+        var fixtures = new ValueList<Fixture>();
         var tilePolys = new ValueList<Box2i>(SubStep);
+        var chunkPolys = chunk.BufferPolygons;
+        chunkPolys.Clear();
 
-        // Need to get the relevant polygons in each tile.
-        // If we wanted to create a larger navmesh we could triangulate these points but in our case we're just going
-        // to treat them as tile-based.
+        var samples = new TileSamples();
         for (var x = 0; x < ChunkSize; x++)
         {
             for (var y = 0; y < ChunkSize; y++)
             {
-                // Tile
-                var tilePos = new Vector2i(x, y) + gridOrigin;
-                tilePolys.Clear();
-
-                var tile = _maps.GetTileRef(grid.Owner, grid.Comp, tilePos);
-                var flags = tile.Tile.IsEmpty ? PathfindingBreadcrumbFlag.Space : PathfindingBreadcrumbFlag.None;
-                // var isBorder = x < 0 || y < 0 || x == ChunkSize - 1 || y == ChunkSize - 1;
-
-                tileEntities.Clear();
-                // SCM-start
-                available.Clear();
-                _lookup.GetLocalEntitiesIntersecting(grid.Owner, tilePos, available, flags: LookupFlags.Dynamic | LookupFlags.Static, gridComp: grid.Comp);
-                // SCM-end
-
-                foreach (var ent in available)
-                {
-                    // Irrelevant for pathfinding
-                    if (!_fixturesQuery.TryGetComponent(ent, out var fixtures) ||
-                        !IsBodyRelevant(fixtures))
-                    {
-                        continue;
-                    }
-
-                    var xform = _xformQuery.GetComponent(ent);
-
-                    if (xform.ParentUid != grid.Owner ||
-                        _maps.LocalToTile(grid.Owner, grid.Comp, xform.Coordinates) != tilePos)
-                    {
-                        continue;
-                    }
-
-                    tileEntities.Add((ent, fixtures)); // SCM
-                }
-
-                // SCM-start: wizden#44340
-                fixtureList.Clear();
-                foreach (var ent in tileEntities)
-                {
-                    if (!_xformQuery.TryGetComponent(ent, out var entXform))
-                        continue;
-
-                    var entFixtures = new ValueList<Fixture>();
-                    foreach (var fixture in ent.Comp.Fixtures.Values)
-                    {
-                        if (fixture.Hard)
-                            entFixtures.Add(fixture);
-                    }
-
-                    fixtureList.Add((ent.Owner, entXform, entFixtures));
-                }
-                // SCM-end
-
-                for (var subX = 0; subX < SubStep; subX++)
-                {
-                    for (var subY = 0; subY < SubStep; subY++)
-                    {
-                        var xOffset = x * SubStep + subX;
-                        var yOffset = y * SubStep + subY;
-
-                        // Subtile
-                        var localPos = new Vector2(StepOffset + gridOrigin.X + x + (float) subX / SubStep, StepOffset + gridOrigin.Y + y + (float) subY / SubStep);
-                        var collisionMask = 0x0;
-                        var collisionLayer = 0x0;
-                        var damage = 0f;
-
-                        foreach (var (ent, xform, fixtures) in fixtureList) // SCM: wizden#44340
-                        {
-                            var colliding = false;
-
-                            foreach (var fixture in fixtures) // SCM: wizden#44340
-                            {
-                                // Don't need to re-do it.
-                                if ((collisionMask & fixture.CollisionMask) == fixture.CollisionMask && // SCM: hard fixtures only, filtered above
-                                    (collisionLayer & fixture.CollisionLayer) == fixture.CollisionLayer)
-                                {
-                                    continue;
-                                }
-
-                                // Do an AABB check first as it's probably faster, then do an actual point check.
-                                var intersects = false;
-
-                                foreach (var proxy in fixture.Proxies)
-                                {
-                                    if (!proxy.AABB.Contains(localPos))
-                                        continue;
-
-                                    intersects = true;
-                                    break; // SCM
-                                }
-
-                                if (!intersects) // SCM
-                                {
-                                    continue;
-                                }
-
-                                if (!_fixtures.TestPoint(fixture.Shape, new Transform(xform.LocalPosition, xform.LocalRotation), localPos))
-                                {
-                                    continue;
-                                }
-
-                                collisionLayer |= fixture.CollisionLayer;
-                                collisionMask |= fixture.CollisionMask;
-                                colliding = true;
-                            }
-
-                            // If entity doesn't intersect this node (e.g. thindows) then ignore it.
-                            if (!colliding)
-                                continue;
-
-                            if (_accessQuery.HasComponent(ent))
-                            {
-                                flags |= PathfindingBreadcrumbFlag.Access;
-                            }
-
-                            if (_doorQuery.HasComponent(ent))
-                            {
-                                flags |= PathfindingBreadcrumbFlag.Door;
-                            }
-
-                            if (_climbableQuery.HasComponent(ent))
-                            {
-                                flags |= PathfindingBreadcrumbFlag.Climb;
-                            }
-
-                            if (_destructibleQuery.TryGetComponent(ent, out var damageable))
-                            {
-                                damage += _destructible.DestroyedAt(ent, damageable).Float();
-                            }
-                        }
-
-                        /*This is causing too many issues and I'd rather just ignore it until pathfinder refactor
-                          to just get tiles at runtime.
-                        if ((flags & PathfindingBreadcrumbFlag.Space) != 0x0)
-                        {
-                            // DebugTools.Assert(tileEntities.Count == 0);
-                        }
-                        */
-
-                        var crumb = new PathfindingBreadcrumb()
-                        {
-                            Coordinates = new Vector2i(xOffset, yOffset),
-                            Data = new PathfindingData(flags, collisionLayer, collisionMask, damage),
-                        };
-
-                        points[xOffset, yOffset] = crumb;
-                    }
-                }
-
-                // Now we got tile data and we can get the polys
-                var data = points[x * SubStep, y * SubStep].Data;
-                var start = Vector2i.Zero;
-
-                for (var i = 0; i < SubStep * SubStep; i++)
-                {
-                    var ix = i / SubStep;
-                    var iy = i % SubStep;
-
-                    var nextX = (i + 1) / SubStep;
-                    var nextY = (i + 1) % SubStep;
-
-                    // End point
-                    if (iy == SubStep - 1 ||
-                        !points[x * SubStep + nextX, y * SubStep + nextY].Data.Equals(data))
-                    {
-                        tilePolys.Add(new Box2i(start, new Vector2i(ix, iy)));
-
-                        if (i < (SubStep * SubStep) - 1)
-                        {
-                            start = new Vector2i(nextX, nextY);
-                            data = points[x * SubStep + nextX, y * SubStep + nextY].Data;
-                        }
-                    }
-                }
-
-                // Now combine the lines
-                var anyCombined = true;
-
-                while (anyCombined)
-                {
-                    anyCombined = false;
-
-                    for (var i = 0; i < tilePolys.Count; i++)
-                    {
-                        var poly = tilePolys[i];
-                        data = points[x * SubStep + poly.Left, y * SubStep + poly.Bottom].Data;
-
-                        for (var j = i + 1; j < tilePolys.Count; j++)
-                        {
-                            var nextPoly = tilePolys[j];
-                            var nextData = points[x * SubStep + nextPoly.Left, y * SubStep + nextPoly.Bottom].Data;
-
-                            // Oh no, Combine
-                            if (poly.Bottom == nextPoly.Bottom &&
-                                poly.Top == nextPoly.Top &&
-                                poly.Right + 1 == nextPoly.Left &&
-                                data.Equals(nextData))
-                            {
-                                tilePolys.RemoveAt(j);
-                                j--;
-                                poly = new Box2i(poly.Left, poly.Bottom, poly.Right + 1, poly.Top);
-                                anyCombined = true;
-                            }
-                        }
-
-                        tilePolys[i] = poly;
-                    }
-                }
-
-                var tileIndex = GetIndex(x, y); // SCM
-                var polyOffset = gridOrigin + new Vector2(x, y);
-
-                foreach (var poly in tilePolys)
-                {
-                    var box = new Box2((Vector2) poly.BottomLeft / SubStep + polyOffset,
-                        (Vector2) (poly.TopRight + Vector2i.One) / SubStep + polyOffset);
-                    var polyData = points[x * SubStep + poly.Left, y * SubStep + poly.Bottom].Data;
-
-                    chunkPolys.Add((tileIndex, box, polyData)); // SCM
-                }
+                BuildTile(x, y, samples);
             }
         }
 
-        // Log.Debug($"Built breadcrumbs in {sw.Elapsed.TotalMilliseconds}ms");
         SendBreadcrumbs(chunk, grid);
+
+        void BuildTile(int x, int y, Span<PathfindingData> dataPoints)
+        {
+            var tilePos = new Vector2i(x, y) + gridOrigin;
+            var tile = _maps.GetTileRef(grid.Owner, grid.Comp, tilePos);
+            var flags = tile.Tile.IsEmpty ? PathfindingBreadcrumbFlag.Space : PathfindingBreadcrumbFlag.None;
+            var firstPoint = new Vector2(StepOffset + gridOrigin.X + x, StepOffset + gridOrigin.Y + y);
+            dataPoints.Clear();
+            available.Clear();
+            _lookup.GetLocalEntitiesIntersecting(grid.Owner, tilePos, available,
+                flags: LookupFlags.Dynamic | LookupFlags.Static, gridComp: grid.Comp);
+
+            // Keep the lookup order. Earlier bodies can already cover a fixture's layer and mask.
+            foreach (var ent in available)
+            {
+                if (!_fixturesQuery.TryGetComponent(ent, out var body) || !IsBodyRelevant(body))
+                    continue;
+
+                var xform = _xformQuery.GetComponent(ent);
+                if (xform.ParentUid != grid.Owner ||
+                    _maps.LocalToTile(grid.Owner, grid.Comp, xform.Coordinates) != tilePos)
+                {
+                    continue;
+                }
+
+                // Reuse the hard fixture list across bodies (wizden#44340).
+                fixtures.Clear();
+                foreach (var fixture in body.Fixtures.Values)
+                {
+                    if (fixture.Hard)
+                        fixtures.Add(fixture);
+                }
+
+                SampleBody(ent, new Transform(xform.LocalPosition, xform.LocalRotation), fixtures.Span, firstPoint, dataPoints);
+            }
+
+            // Flags accumulate in scan order within a tile. Masks and damage are per point.
+            var uniform = true;
+            for (var subX = 0; subX < SubStep; subX++)
+            {
+                for (var subY = 0; subY < SubStep; subY++)
+                {
+                    var xOffset = x * SubStep + subX;
+                    var yOffset = y * SubStep + subY;
+                    ref var sample = ref dataPoints[subX * SubStep + subY];
+                    flags |= sample.Flags;
+                    sample.Flags = flags;
+                    uniform &= sample.Equals(dataPoints[0]);
+                    points[xOffset, yOffset] = new PathfindingBreadcrumb
+                    {
+                        Coordinates = new Vector2i(xOffset, yOffset),
+                        Data = sample,
+                    };
+                }
+            }
+
+            var tileIndex = GetIndex(x, y);
+            var polyOffset = gridOrigin + new Vector2(x, y);
+            if (uniform)
+            {
+                chunkPolys.Add((tileIndex, new Box2(polyOffset, polyOffset + Vector2.One), dataPoints[0]));
+                return;
+            }
+
+            // Split each column into runs, then combine adjacent runs of the same height.
+            tilePolys.Clear();
+            var data = dataPoints[0];
+            var start = Vector2i.Zero;
+
+            for (var i = 0; i < SubStep * SubStep; i++)
+            {
+                var ix = i / SubStep;
+                var iy = i % SubStep;
+
+                var nextX = (i + 1) / SubStep;
+                var nextY = (i + 1) % SubStep;
+
+                // End point
+                if (iy == SubStep - 1 ||
+                    !dataPoints[i + 1].Equals(data))
+                {
+                    tilePolys.Add(new Box2i(start, new Vector2i(ix, iy)));
+
+                    if (i < (SubStep * SubStep) - 1)
+                    {
+                        start = new Vector2i(nextX, nextY);
+                        data = dataPoints[i + 1];
+                    }
+                }
+            }
+
+            // Now combine the lines
+            var anyCombined = true;
+
+            while (anyCombined)
+            {
+                anyCombined = false;
+
+                for (var i = 0; i < tilePolys.Count; i++)
+                {
+                    var poly = tilePolys[i];
+                    data = dataPoints[poly.Left * SubStep + poly.Bottom];
+
+                    for (var j = i + 1; j < tilePolys.Count; j++)
+                    {
+                        var nextPoly = tilePolys[j];
+                        var nextData = dataPoints[nextPoly.Left * SubStep + nextPoly.Bottom];
+
+                        if (poly.Bottom == nextPoly.Bottom &&
+                            poly.Top == nextPoly.Top &&
+                            poly.Right + 1 == nextPoly.Left &&
+                            data.Equals(nextData))
+                        {
+                            tilePolys.RemoveAt(j);
+                            j--;
+                            poly = new Box2i(poly.Left, poly.Bottom, poly.Right + 1, poly.Top);
+                            anyCombined = true;
+                        }
+                    }
+
+                    tilePolys[i] = poly;
+                }
+            }
+
+            foreach (var poly in tilePolys)
+            {
+                var box = new Box2((Vector2) poly.BottomLeft / SubStep + polyOffset,
+                    (Vector2) (poly.TopRight + Vector2i.One) / SubStep + polyOffset);
+                var polyData = dataPoints[poly.Left * SubStep + poly.Bottom];
+
+                chunkPolys.Add((tileIndex, box, polyData));
+            }
+        }
     }
+
+    private void SampleBody(EntityUid ent, Transform transform, ReadOnlySpan<Fixture> fixtures,
+        Vector2 firstPoint, Span<PathfindingData> samples)
+    {
+        var resolved = false;
+        var flags = PathfindingBreadcrumbFlag.None;
+        var damage = 0f;
+        for (var x = 0; x < SubStep; x++)
+        {
+            for (var y = 0; y < SubStep; y++)
+            {
+                var point = firstPoint + new Vector2((float) x / SubStep, (float) y / SubStep);
+                ref var sample = ref samples[x * SubStep + y];
+                var colliding = false;
+                foreach (var fixture in fixtures)
+                {
+                    if ((sample.CollisionMask & fixture.CollisionMask) == fixture.CollisionMask &&
+                        (sample.CollisionLayer & fixture.CollisionLayer) == fixture.CollisionLayer)
+                    {
+                        continue;
+                    }
+
+                    var intersects = false;
+                    foreach (var proxy in fixture.Proxies)
+                    {
+                        if (!proxy.AABB.Contains(point))
+                            continue;
+
+                        intersects = true;
+                        break;
+                    }
+
+                    if (!intersects || !_fixtures.TestPoint(fixture.Shape, transform, point))
+                        continue;
+
+                    sample.CollisionLayer |= fixture.CollisionLayer;
+                    sample.CollisionMask |= fixture.CollisionMask;
+                    colliding = true;
+                }
+
+                if (!colliding)
+                    continue;
+
+                // Only query metadata on the first hit. A body can have several hard fixtures.
+                if (!resolved)
+                {
+                    if (_accessQuery.HasComponent(ent))
+                        flags |= PathfindingBreadcrumbFlag.Access;
+                    if (_doorQuery.HasComponent(ent))
+                        flags |= PathfindingBreadcrumbFlag.Door;
+                    if (_climbableQuery.HasComponent(ent))
+                        flags |= PathfindingBreadcrumbFlag.Climb;
+                    if (_destructibleQuery.TryGetComponent(ent, out var destructible))
+                        damage = _destructible.DestroyedAt(ent, destructible).Float();
+
+                    resolved = true;
+                }
+
+                sample.Flags |= flags;
+                sample.Damage += damage;
+            }
+        }
+    }
+    // SCM-end
 
     /// <summary>
     /// Clears all of the polygons on a tile.
@@ -823,6 +814,7 @@ public sealed partial class PathfindingSystem
     }
     // SCM-end
 
+    // SCM-start
     private void BuildNavmesh(GridPathfindingChunk chunk, Entity<GridPathfindingComponent> pathfinding)
     {
         var chunkPolys = chunk.Polygons; // SCM: timing is already collected by UpdateGrid
@@ -840,103 +832,48 @@ public sealed partial class PathfindingSystem
                 var index = GetIndex(x, y);
                 var tile = chunkPolys[index];
 
-                for (byte i = 0; i < tile.Count; i++)
+                // Internal links are bidirectional. On a partial rebuild we still need all four borders.
+                var left = x == 0 ? leftChunk?.Polygons[GetIndex(ChunkSize - 1, y)] : null;
+                var bottom = y == 0 ? bottomChunk?.Polygons[GetIndex(x, ChunkSize - 1)] : null;
+                var top = y + 1 < ChunkSize ? chunkPolys[GetIndex(x, y + 1)] : topChunk?.Polygons[GetIndex(x, 0)];
+                var right = x + 1 < ChunkSize ? chunkPolys[GetIndex(x + 1, y)] : rightChunk?.Polygons[GetIndex(0, y)];
+
+                for (var i = 0; i < tile.Count; i++)
                 {
                     var poly = tile[i];
                     var enlarged = poly.Box.Enlarged(StepOffset);
 
-                    // Shouldn't need to wraparound as previous neighbors would've handled us.
-                    for (var j = (byte) (i + 1); j < tile.Count; j++)
-                    {
-                        var neighbor = tile[j];
-                        var enlargedNeighbor = neighbor.Box.Enlarged(StepOffset);
-                        var overlap = Box2.Area(enlarged.Intersect(enlargedNeighbor));
-
-                        // Need to ensure they intersect by at least 2 tiles.
-                        if (overlap <= 0.5f / SubStep)
-                            continue;
-
-                        AddNeighbors(poly, neighbor);
-                    }
-
-                    // SCM: same-tile pairs were linked above. Internal pairs are bidirectional,
-                    // but all four chunk borders must work when only this chunk is rebuilt.
-                    for (var ix = -1; ix <= 1; ix++)
-                    {
-                        for (var iy = -1; iy <= 1; iy++)
-                        {
-                            // SCM-start
-                            if ((ix == 0 && iy == 0) || (ix != 0 && iy != 0)
-                                || (ix == -1 && x != 0) || (iy == -1 && y != 0))
-                                continue;
-                            // SCM-end
-
-                            var neighborX = x + ix;
-                            var neighborY = y + iy;
-                            var neighborIndex = GetIndex(neighborX, neighborY);
-                            List<PathPoly> neighborTile;
-
-                            if (neighborX < 0)
-                            {
-                                if (leftChunk == null)
-                                    continue;
-
-                                neighborX = ChunkSize - 1;
-                                neighborIndex = GetIndex(neighborX, neighborY);
-                                neighborTile = leftChunk.Polygons[neighborIndex];
-                            }
-                            else if (neighborY < 0)
-                            {
-                                if (bottomChunk == null)
-                                    continue;
-
-                                neighborY = ChunkSize - 1;
-                                neighborIndex = GetIndex(neighborX, neighborY);
-                                neighborTile = bottomChunk.Polygons[neighborIndex];
-                            }
-                            else if (neighborX >= ChunkSize)
-                            {
-                                if (rightChunk == null)
-                                    continue;
-
-                                neighborX = 0;
-                                neighborIndex = GetIndex(neighborX, neighborY);
-                                neighborTile = rightChunk.Polygons[neighborIndex];
-                            }
-                            else if (neighborY >= ChunkSize)
-                            {
-                                if (topChunk == null)
-                                    continue;
-
-                                neighborY = 0;
-                                neighborIndex = GetIndex(neighborX, neighborY);
-                                neighborTile = topChunk.Polygons[neighborIndex];
-                            }
-                            else
-                            {
-                                neighborTile = chunkPolys[neighborIndex];
-                            }
-
-                            for (byte j = 0; j < neighborTile.Count; j++)
-                            {
-                                var neighbor = neighborTile[j];
-                                var enlargedNeighbor = neighbor.Box.Enlarged(StepOffset);
-                                var overlap = Box2.Area(enlarged.Intersect(enlargedNeighbor));
-
-                                // Need to ensure they intersect by at least 2 tiles.
-                                if (overlap <= 0.5f / SubStep)
-                                    continue;
-
-                                AddNeighbors(poly, neighbor);
-                            }
-                        }
-                    }
+                    // Preserve insertion order for paths with equal costs.
+                    if (i + 1 < tile.Count)
+                        LinkNeighbors(poly, enlarged, tile, i + 1);
+                    if (left != null)
+                        LinkNeighbors(poly, enlarged, left);
+                    if (bottom != null)
+                        LinkNeighbors(poly, enlarged, bottom);
+                    if (top != null)
+                        LinkNeighbors(poly, enlarged, top);
+                    if (right != null)
+                        LinkNeighbors(poly, enlarged, right);
                 }
             }
         }
 
         SendPolys(chunk, pathfinding, chunkPolys);
     }
+
+    private void LinkNeighbors(PathPoly poly, Box2 enlarged, List<PathPoly> tile, int start = 0)
+    {
+        for (var i = start; i < tile.Count; i++)
+        {
+            var neighbor = tile[i];
+            var overlap = Box2.Area(enlarged.Intersect(neighbor.Box.Enlarged(StepOffset)));
+            if (overlap <= 0.5f / SubStep)
+                continue;
+
+            AddNeighbors(poly, neighbor);
+        }
+    }
+    // SCM-end
 
     private void AddNeighbors(PathPoly polyA, PathPoly polyB)
     {

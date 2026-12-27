@@ -23,13 +23,11 @@ public sealed class ShipShieldOverlay : Overlay
     private readonly IGameTiming _timing; // SCM
     // SCM-start
     private readonly ShipShieldImpactSystem _impacts;
-    private readonly Vector2[] _impactPositions = new Vector2[ShipShieldImpactSystem.MaxImpacts];
-    private readonly float[] _impactAges = new float[ShipShieldImpactSystem.MaxImpacts];
-    private readonly float[] _impactStrengths = new float[ShipShieldImpactSystem.MaxImpacts];
-    // SCM-end
     private readonly ShaderInstance _baseShader;
-    private readonly Dictionary<EntityUid, ShaderInstance> _shaders = new();
+    private readonly Dictionary<EntityUid, ShieldShader> _shaders = new();
+    // SCM-end
     private readonly HashSet<EntityUid> _seen = new();
+    private readonly List<EntityUid> _expired = new(); // SCM
 
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowWorld;
 
@@ -47,8 +45,10 @@ public sealed class ShipShieldOverlay : Overlay
     protected override void DisposeBehavior()
     {
         base.DisposeBehavior();
-        foreach (var shader in _shaders.Values)
-            shader.Dispose();
+        // SCM-start
+        foreach (var state in _shaders.Values)
+            state.Shader.Dispose();
+        // SCM-end
         _shaders.Clear();
         _baseShader.Dispose();
     }
@@ -88,7 +88,10 @@ public sealed class ShipShieldOverlay : Overlay
             if (color.A >= 1f)
                 color = color.WithAlpha(0.92f);
 
-            var shader = GetShader(uid);
+            // SCM-start
+            var state = GetShader(uid);
+            var shader = state.Shader;
+            // SCM-end
             _seen.Add(uid);
             shader.SetParameter("progress", ShipShieldVisualsProgress.GetShaderProgress(visuals, _timing.CurTime)); // SCM
             shader.SetParameter("skin_color", color);
@@ -104,13 +107,13 @@ public sealed class ShipShieldOverlay : Overlay
             shader.SetParameter("half_size", size / 2f);
             shader.SetParameter("edge_depth", visuals.EdgeDepth);
             // SCM-start
-            var impactCount = _impacts.Fill(uid, _impactPositions, _impactAges, _impactStrengths);
+            var impactCount = _impacts.Fill(uid, state.Positions, state.Ages, state.Strengths);
             shader.SetParameter("impact_count", impactCount);
             if (impactCount > 0)
             {
-                shader.SetParameter("impact_pos", _impactPositions);
-                shader.SetParameter("impact_age", _impactAges);
-                shader.SetParameter("impact_strength", _impactStrengths);
+                shader.SetParameter("impact_pos", state.Positions);
+                shader.SetParameter("impact_age", state.Ages);
+                shader.SetParameter("impact_strength", state.Strengths);
             }
             // SCM-end
 
@@ -124,34 +127,42 @@ public sealed class ShipShieldOverlay : Overlay
         handle.UseShader(null);
     }
 
-    private ShaderInstance GetShader(EntityUid uid)
+    // SCM-start
+    private ShieldShader GetShader(EntityUid uid)
     {
         if (_shaders.TryGetValue(uid, out var existing))
             return existing;
-        var shader = _baseShader.Duplicate();
-        _shaders[uid] = shader;
-        return shader;
+        var state = new ShieldShader(_baseShader.Duplicate());
+        _shaders[uid] = state;
+        return state;
     }
 
     private void PruneShaders()
     {
-        List<EntityUid>? remove = null;
+        _expired.Clear();
         foreach (var uid in _shaders.Keys)
         {
-            if (_seen.Contains(uid))
-                continue;
-            remove ??= new List<EntityUid>();
-            remove.Add(uid);
+            if (!_seen.Contains(uid))
+                _expired.Add(uid);
         }
 
-        if (remove == null)
-            return;
-        foreach (var uid in remove)
+        foreach (var uid in _expired)
         {
-            _shaders[uid].Dispose();
+            _shaders[uid].Shader.Dispose();
             _shaders.Remove(uid);
         }
     }
+
+    // Clyde reads the arrays when it flushes the draw queue, after other shields have been submitted.
+    private sealed class ShieldShader(ShaderInstance shader)
+    {
+        public readonly ShaderInstance Shader = shader;
+        public readonly Vector2[] Positions = new Vector2[ShipShieldImpactSystem.MaxImpacts];
+        public readonly float[] Ages = new float[ShipShieldImpactSystem.MaxImpacts];
+        public readonly float[] Strengths = new float[ShipShieldImpactSystem.MaxImpacts];
+    }
+
+    // SCM-end
 
     private static bool TryGetChainLocalBounds(ChainShape chain, out Box2 localBounds)
     {

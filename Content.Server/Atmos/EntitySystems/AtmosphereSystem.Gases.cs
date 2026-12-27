@@ -136,6 +136,7 @@ namespace Content.Server.Atmos.EntitySystems
         [Dependency] private IPrototypeManager _protoMan = default!;
 
         private GasReactionPrototype[] _gasReactions = Array.Empty<GasReactionPrototype>();
+        private int[] _firstRequiredGas = Array.Empty<int>(); // SCM
         private float[] _gasSpecificHeats = new float[Atmospherics.TotalNumberOfGases];
 
         /// <summary>
@@ -152,6 +153,15 @@ namespace Content.Server.Atmos.EntitySystems
         {
             _gasReactions = _protoMan.EnumeratePrototypes<GasReactionPrototype>().ToArray();
             Array.Sort(_gasReactions, (a, b) => b.Priority.CompareTo(a.Priority));
+
+            // SCM-start: Ordinary air often lacks a required gas near the end of the array.
+            _firstRequiredGas = new int[_gasReactions.Length];
+            for (var i = 0; i < _gasReactions.Length; i++)
+            {
+                _firstRequiredGas[i] = Array.FindLastIndex(_gasReactions[i].MinimumRequirements,
+                    Atmospherics.TotalNumberOfGases - 1, static amount => amount > 0f);
+            }
+            // SCM-end
 
             Array.Resize(ref _gasSpecificHeats, MathHelper.NextMultipleOf(Atmospherics.TotalNumberOfGases, 4));
 
@@ -570,12 +580,19 @@ namespace Content.Server.Atmos.EntitySystems
             var temperature = mixture.Temperature;
             var energy = GetThermalEnergy(mixture);
 
-            foreach (var prototype in GasReactions)
+            for (var index = 0; index < _gasReactions.Length; index++) // SCM
             {
+                var prototype = _gasReactions[index]; // SCM
                 if (energy < prototype.MinimumEnergyRequirement ||
                     temperature < prototype.MinimumTemperatureRequirement ||
                     temperature > prototype.MaximumTemperatureRequirement)
                     continue;
+
+                // SCM-start: Only the index is cached. Earlier reactions may have changed the mixture.
+                var first = _firstRequiredGas[index];
+                if (first >= 0 && mixture.GetMoles(first) < prototype.MinimumRequirements[first])
+                    continue;
+                // SCM-end
 
                 var doReaction = true;
                 for (var i = 0; i < Atmospherics.TotalNumberOfGases; i++)

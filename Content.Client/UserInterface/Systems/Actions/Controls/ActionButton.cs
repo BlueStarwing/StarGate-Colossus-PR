@@ -1,6 +1,5 @@
 using System.Numerics;
 using Content.Client.Actions;
-using Content.Client.Actions.UI;
 using Content.Client.Cooldown;
 using Content.Client.Stylesheets;
 using Content.Shared._SCM.Clothing.ModsuitModules; // SCM
@@ -210,13 +209,12 @@ public sealed class ActionButton : Control, IEntityControl
         var name = FormattedMessage.FromMarkupPermissive(Loc.GetString(metadata.EntityName));
         var decr = FormattedMessage.FromMarkupPermissive(Loc.GetString(metadata.EntityDescription));
 
-        if (_action is { Charges: not null })
-        {
-            var charges = FormattedMessage.FromMarkupPermissive(Loc.GetString($"Charges: {_action.Charges.Value.ToString()}/{_action.MaxCharges.ToString()}"));
-            return new ActionAlertTooltip(name, decr, charges: charges);
-        }
-
-        return new ActionAlertTooltip(name, decr);
+        // SCM-start
+        var tooltip = new ActionTooltip();
+        tooltip.SetContent(name, decr);
+        tooltip.UpdateCharges(_action?.Charges, _action?.MaxCharges);
+        return tooltip;
+        // SCM-end
     }
 
     protected override void ControlFocusExited()
@@ -376,9 +374,29 @@ public sealed class ActionButton : Control, IEntityControl
         return true;
     }
 
+    // SCM-start
+    private void SetActionId(EntityUid? actionId)
+    {
+        if (ActionId == actionId)
+            return;
+
+        _controller?.CancelActionPress(this);
+        if (_beingHovered)
+            HideTooltip();
+
+        ActionId = actionId;
+    }
+
+    protected override void ExitedTree()
+    {
+        _controller?.CancelActionPress(this);
+        base.ExitedTree();
+    }
+    // SCM-end
+
     public void UpdateData(EntityUid? actionId, ActionsSystem system)
     {
-        ActionId = actionId;
+        SetActionId(actionId); // SCM
         system.TryGetActionData(actionId, out _action);
         Label.Visible = actionId != null;
         UpdateIcons();
@@ -386,7 +404,7 @@ public sealed class ActionButton : Control, IEntityControl
 
     public void ClearData()
     {
-        ActionId = null;
+        SetActionId(null); // SCM
         _action = null;
         Cooldown.Visible = false;
         Cooldown.Progress = 1;
@@ -399,6 +417,11 @@ public sealed class ActionButton : Control, IEntityControl
         base.FrameUpdate(args);
 
         UpdateBackground();
+
+        // SCM-start
+        if (_beingHovered && SuppliedTooltip is ActionTooltip tooltip)
+            tooltip.UpdateCharges(_action?.Charges, _action?.MaxCharges);
+        // SCM-end
 
         Cooldown.Visible = _action != null && _action.Cooldown != null;
         if (_action == null)

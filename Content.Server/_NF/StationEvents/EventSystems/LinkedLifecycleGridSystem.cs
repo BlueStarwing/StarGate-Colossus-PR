@@ -95,17 +95,18 @@ public sealed partial class LinkedLifecycleGridSystem : EntitySystem
     public List<(Entity<TransformComponent> Entity, EntityUid MapUid, Vector2 MapPosition)> GetEntitiesToReparent(EntityUid grid)
     {
         List<(Entity<TransformComponent> Entity, EntityUid MapUid, Vector2 MapPosition)> reparentEntities = new();
-        HashSet<EntityUid> handledMindContainers = new();
+        HashSet<EntityUid>? handledMindContainers = null; // SCM
 
         // Get player characters
         var mobQuery = AllEntityQuery<HumanoidAppearanceComponent, BankAccountComponent, TransformComponent>();
         while (mobQuery.MoveNext(out var mobUid, out _, out _, out var xform))
         {
-            handledMindContainers.Add(mobUid);
-
-            if (xform.GridUid == null || xform.MapUid == null || xform.GridUid != grid)
+            // SCM-start
+            if (xform.GridUid != grid || xform.MapUid == null)
                 continue;
 
+            (handledMindContainers ??= new()).Add(mobUid);
+            // SCM-end
             var (targetUid, targetXform) = GetParentToReparent(mobUid, xform);
 
             reparentEntities.Add(((targetUid, targetXform), targetXform.MapUid!.Value, _transform.GetWorldPosition(targetXform)));
@@ -117,11 +118,12 @@ public sealed partial class LinkedLifecycleGridSystem : EntitySystem
         var borgQuery = AllEntityQuery<BorgChassisComponent, ActorComponent, TransformComponent>();
         while (borgQuery.MoveNext(out var borgUid, out _, out _, out var xform))
         {
-            handledMindContainers.Add(borgUid);
-
-            if (xform.GridUid == null || xform.MapUid == null || xform.GridUid != grid)
+            // SCM-start
+            if (xform.GridUid != grid || xform.MapUid == null)
                 continue;
 
+            (handledMindContainers ??= new()).Add(borgUid);
+            // SCM-end
             var (targetUid, targetXform) = GetParentToReparent(borgUid, xform);
 
             reparentEntities.Add(((targetUid, targetXform), targetXform.MapUid!.Value, _transform.GetWorldPosition(targetXform)));
@@ -133,7 +135,7 @@ public sealed partial class LinkedLifecycleGridSystem : EntitySystem
         var mindQuery = AllEntityQuery<MindContainerComponent, TransformComponent>();
         while (mindQuery.MoveNext(out var mobUid, out var mindContainer, out var xform))
         {
-            if (xform.GridUid == null || xform.MapUid == null || xform.GridUid != grid)
+            if (xform.GridUid != grid || xform.MapUid == null) // SCM
                 continue;
 
             // Not player-controlled, little to lose
@@ -141,7 +143,7 @@ public sealed partial class LinkedLifecycleGridSystem : EntitySystem
                 continue;
 
             // All humans and borgs should have mind containers - if we've handled them already, no need.
-            if (handledMindContainers.Contains(mobUid))
+            if (handledMindContainers?.Contains(mobUid) == true) // SCM
                 continue;
 
             var (targetUid, targetXform) = GetParentToReparent(mobUid, xform);

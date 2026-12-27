@@ -1,0 +1,41 @@
+<ui:FancyWindow xmlns="https://spacestation14.io"
+                xmlns:ui="clr-namespace:Content.Client.UserInterface.Controls"
+                Title="{Loc 'scm-bitrun-ui-title'}" SetSize="424 350" MinSize="340 278">
+    <BoxContainer Orientation="Vertical" Margin="6 4 6 6" SeparationOverride="8">
+        <PanelContainer StyleClasses="SCMConsoleInset">
+            <BoxContainer Orientation="Vertical" Margin="10 8" SeparationOverride="5">
+                <BoxContainer SeparationOverride="8">
+                    <Label Text="{Loc 'scm-bitrun-ui-mission'}" StyleClasses="SCMConsoleHeaderLabel" HorizontalExpand="True"/>
+                    <Label Name="Crew" StyleClasses="SCMConsoleValue"/>
+                </BoxContainer>
+                <BoxContainer SeparationOverride="8">
+                    <Label Name="PhaseLabel" StyleClasses="SCMConsoleReadoutUnit" HorizontalExpand="True"
+                           Text="{Loc 'scm-bitrun-ui-waiting'}"/>
+                    <Label Name="Clock" StyleClasses="SCMConsoleReadoutUnit" Visible="False"/>
+                </BoxContainer>
+            </BoxContainer>
+        </PanelContainer>
+
+        <ScrollContainer VerticalExpand="True" HScrollEnabled="False">
+            <BoxContainer Orientation="Vertical" SeparationOverride="8" Margin="4 0">
+                <BoxContainer SeparationOverride="10">
+                    <Label Text="01" StyleClasses="SCMConsoleReadoutUnit" VerticalAlignment="Top"/>
+                    <RichTextLabel Text="{Loc 'scm-bitrun-ui-retrieve'}" HorizontalExpand="True"/>
+                </BoxContainer>
+                <BoxContainer SeparationOverride="10">
+                    <Label Text="02" StyleClasses="SCMConsoleReadoutUnit" VerticalAlignment="Top"/>
+                    <RichTextLabel Text="{Loc 'scm-bitrun-ui-deliver'}" HorizontalExpand="True"/>
+                </BoxContainer>
+                <BoxContainer SeparationOverride="10">
+                    <Label Text="03" StyleClasses="SCMConsoleReadoutUnit" VerticalAlignment="Top"/>
+                    <RichTextLabel Text="{Loc 'scm-bitrun-ui-exit'}" HorizontalExpand="True"/>
+                </BoxContainer>
+            </BoxContainer>
+        </ScrollContainer>
+
+        <PanelContainer StyleClasses="SCMConsoleSection">
+            <RichTextLabel Name="Hint" Margin="7 4"/>
+        </PanelContainer>
+        <Button Name="ActionButton" Disabled="True" TextAlign="Center" MinHeight="35" StyleClasses="SCMLampBlue"/>
+    </BoxContainer>
+</ui:FancyWindow>

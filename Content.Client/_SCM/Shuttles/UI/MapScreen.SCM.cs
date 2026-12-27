@@ -37,6 +37,7 @@ public sealed partial class MapScreen
         _state = Content.Shared.Shuttles.Systems.FTLState.Available;
         SetConsole(console);
         SetShuttle(grid);
+        LeftDisplayMap.Visible = false; // SCM
         RightDisplayMap.Visible = false;
         Visible = true;
         SetMap(coords.MapId, coords.Position);
@@ -44,8 +45,69 @@ public sealed partial class MapScreen
     }
     // SCM-end
 
+    // SCM-start
+    internal bool CourseBlocked => IsFTLBlocked();
+    internal BoxContainer BookmarkHost => MapBookmarks;
+    internal event Action<int>? BookmarkClicked;
+
+    internal void SetBookmarks(IReadOnlyList<ShuttleConsoleWindow.Bookmark> bookmarks, int selected)
+    {
+        MapFitBookmarks.Disabled = bookmarks.Count == 0;
+        MapRadar.SetBookmarks(bookmarks, selected);
+    }
+
+    internal void SelectBookmark(int index) => MapRadar.SelectedBookmark = index;
+
+    internal Vector2? BookmarkPosition => ShuttleMarkerAutopilot.Parse(MapTargetX.Text, MapTargetY.Text);
+
+    internal void LoadBookmark(Vector2 position)
+    {
+        MapTargetX.Text = position.X.ToString("F1");
+        MapTargetY.Text = position.Y.ToString("F1");
+        _mapTargetModified = true;
+    }
+
+    private void PlotCourse(MapCoordinates point, Angle? heading = null)
+    {
+        if (!Visible || !LeftDisplayMap.Visible || IsFTLBlocked() ||
+            !ShuttleMarkerAutopilot.TryGetDestination(_entManager, _shuttleEntity, point.Position, out var destination, out var angle)
+            || destination.MapId != point.MapId)
+            return;
+
+        LoadBookmark(point.Position);
+        RequestAutopilot?.Invoke(destination, heading ?? angle);
+    }
+
+    public event Action? OnAutopilotStop;
+    // SCM-end
+
     private void InitializeMapTarget()
     {
+        // SCM-start
+        MapRadar.BookmarkClicked += index =>
+        {
+            BookmarkClicked?.Invoke(index);
+            MapSettingsScroll.VScrollTarget = MapRoutePage.Position.Y + MapRoutePage.Height;
+        };
+        MapBookmarksButton.OnToggled += args => MapRadar.ShowBookmarks = args.Pressed;
+        MapFitBookmarks.OnPressed += _ =>
+        {
+            SetTargeting(false, false);
+            MapBookmarksButton.Pressed = MapRadar.ShowBookmarks = true;
+            MapRadar.FitBookmarks();
+        };
+        MapRadar.OnPlotCourse += point =>
+        {
+            if (MapRadar.FtlMode)
+                SetTargeting(false, false);
+            PlotCourse(point);
+        };
+        MapPilotStop.OnPressed += _ =>
+        {
+            SetTargeting(false, false);
+            OnAutopilotStop?.Invoke();
+        };
+        // SCM-end
         MapTargetSet.AddChild(new MapTargetIcon());
         MapTargetX.OnTextChanged += _ => _mapTargetModified = true;
         MapTargetY.OnTextChanged += _ => _mapTargetModified = true;
@@ -59,7 +121,14 @@ public sealed partial class MapScreen
 
     private void InitializeMapSearch()
     {
-        MapObjectSearch.OnTextChanged += args => SetMapSearch(args.Text);
+        // SCM-start
+        MapObjectSearch.OnTextChanged += args =>
+        {
+            MapSearchClear.Disabled = args.Text.Length == 0;
+            SetMapSearch(args.Text);
+        };
+        MapSearchClear.OnPressed += _ => MapObjectSearch.SetText(string.Empty, invokeEvent: true);
+        // SCM-end
     }
 
     private void SetMapSearch(string text)
@@ -93,32 +162,17 @@ public sealed partial class MapScreen
         foreach (var contents in _mapHeadings.Values)
         {
             var anyVisible = false;
-            Control? header = null;
-            var headerVisible = false;
-            foreach (var row in contents.Children)
+            // SCM-start
+            foreach (var child in contents.Children)
             {
-                if (!_mapObjectControls.TryGetValue(row, out var key))
+                if (!_mapListRows.TryGetValue(child, out var row))
                     continue;
 
-                // -- подпись группы видна, пока видна хоть одна её строка
-                if (key.Header)
-                {
-                    if (header != null)
-                        header.Visible = headerVisible;
-
-                    header = row;
-                    headerVisible = false;
-                    continue;
-                }
-
-                var visible = MapRowVisible(row, key);
-                row.Visible = visible;
+                var visible = MapRowVisible(row);
+                child.Visible = visible;
                 anyVisible |= visible;
-                headerVisible |= visible;
             }
-
-            if (header != null)
-                header.Visible = headerVisible;
+            // SCM-end
 
             if (contents.Parent?.Parent is not Collapsible collapsible)
                 continue;
@@ -165,6 +219,13 @@ public sealed partial class MapScreen
     /// </summary>
     public void UpdateMapTarget(NavInterfaceState state)
     {
+        // SCM-start
+        if (string.IsNullOrEmpty(MapPilotStatus.Text) || MapPilotStop.Disabled == state.Autopilot)
+        {
+            MapPilotStatus.Text = Loc.GetString(state.Autopilot ? "shuttle-console-pilot-on" : "shuttle-console-pilot-off");
+            MapPilotStop.Disabled = !state.Autopilot;
+        }
+        // SCM-end
         MapRadar.SetMapTarget(state.Target, state.TargetEntity, state.HideTarget);
         MapTargetHide.Pressed = !state.HideTarget;
 
@@ -176,31 +237,28 @@ public sealed partial class MapScreen
         MapTargetY.Text = target.Y.ToString("F1");
     }
 
-    private Vector2 SetMapTarget()
+    private void SetMapTarget()
     {
-        if (!float.TryParse(MapTargetX.Text, out var x))
-            x = 0f;
+        if (BookmarkPosition is not { } target) // SCM
+            return;
 
-        if (!float.TryParse(MapTargetY.Text, out var y))
-            y = 0f;
-
-        var target = new Vector2(x, y);
         MapRadar.SetMapTarget(target, NetEntity.Invalid, false);
         MapTargetHide.Pressed = true;
         _mapTargetModified = false;
 
         OnSetTargetCoordinates?.Invoke(GetShuttleNetEntity(), target);
-        return target;
     }
 
     private void AutopilotToMapTarget()
     {
-        // Sets the marker from the fields first, so the pilot sees where the shuttle goes.
-        var target = SetMapTarget();
-
-        if (!ShuttleMarkerAutopilot.TryGetDestination(_entManager, _shuttleEntity, target, out var destination, out var angle))
+        // SCM-start
+        if (CourseBlocked || BookmarkPosition is not { } target ||
+            !ShuttleMarkerAutopilot.TryGetDestination(_entManager, _shuttleEntity, target, out var destination, out var angle))
             return;
 
+        SetTargeting(false, false);
+        SetMapTarget();
+        // SCM-end
         RequestAutopilot?.Invoke(destination, angle);
     }
 
@@ -246,13 +304,7 @@ public sealed partial class MapScreen
         var hadHeadings = _mapHeadings.Count > 0;
         var expanded = GetExpandedHeadings();
 
-        RebuildMapObjects();
-
-        foreach (var (mapId, mapObj) in _pendingMapObjects)
-        {
-            AddMapObject(mapId, mapObj);
-        }
-        _pendingMapObjects.Clear();
+        RebuildMapObjects(); // SCM
 
         if (hadHeadings)
             SetExpandedHeadings(expanded);

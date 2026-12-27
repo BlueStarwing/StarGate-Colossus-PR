@@ -1,5 +1,7 @@
+using Content.Shared.SprayPainter.Components; // SCM
 using Content.Shared.Doors.Components;
 using Content.Shared.Doors.Systems;
+using Robust.Shared.GameStates; // SCM
 using Robust.Client.Animations;
 using Robust.Client.GameObjects;
 using Robust.Client.ResourceManagement;
@@ -17,7 +19,27 @@ public sealed partial class DoorSystem : SharedDoorSystem
     {
         base.Initialize();
         SubscribeLocalEvent<DoorComponent, AppearanceChangeEvent>(OnAppearanceChange);
+        // SCM-start
+        SubscribeLocalEvent<PaintableAirlockComponent, ComponentStartup>(OnPaintStartup);
+        SubscribeLocalEvent<PaintableAirlockComponent, AfterAutoHandleStateEvent>(OnPaintState);
     }
+
+    private void OnPaintStartup(Entity<PaintableAirlockComponent> ent, ref ComponentStartup args)
+        => ApplyTint(ent);
+
+    private void OnPaintState(Entity<PaintableAirlockComponent> ent, ref AfterAutoHandleStateEvent args)
+        => ApplyTint(ent);
+
+    private void ApplyTint(Entity<PaintableAirlockComponent> ent)
+    {
+        if (TryComp<SpriteComponent>(ent, out var sprite)
+            && _sprite.TryGetLayer((ent.Owner, sprite), DoorVisualLayers.Base, out var layer, false))
+        {
+            var original = ent.Comp.OriginalBaseColor ??= layer.Color;
+            _sprite.LayerSetColor(layer, original * ent.Comp.PaintColor);
+        }
+    }
+    // SCM-end
 
     protected override void OnComponentInit(Entity<DoorComponent> ent, ref ComponentInit args)
     {
@@ -85,8 +107,20 @@ public sealed partial class DoorSystem : SharedDoorSystem
         if (!AppearanceSystem.TryGetData<DoorState>(entity, DoorVisuals.State, out var state, args.Component))
             state = DoorState.Closed;
 
+        // SCM-start
         if (AppearanceSystem.TryGetData<string>(entity, DoorVisuals.BaseRSI, out var baseRsi, args.Component))
+        {
+            if (TryComp<PaintableAirlockComponent>(entity, out var paint))
+                paint.OriginalRsi ??= args.Sprite.BaseRSI?.Path;
             UpdateSpriteLayers((entity.Owner, args.Sprite), baseRsi);
+        }
+        else if (TryComp<PaintableAirlockComponent>(entity, out var restored)
+            && restored.OriginalRsi is { } original && _resourceCache.TryGetResource<RSIResource>(original, out var res))
+        {
+            _sprite.SetBaseRsi((entity.Owner, args.Sprite), res.RSI);
+            restored.OriginalRsi = null;
+        }
+        // SCM-end
 
         if (_animationSystem.HasRunningAnimation(entity, DoorComponent.AnimationKey))
             _animationSystem.Stop(entity.Owner, DoorComponent.AnimationKey);

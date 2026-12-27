@@ -1,0 +1,710 @@
+- type: decal
+  id: StencilNumber0
+  tags: [station, markings, stencil]
+  stencil: "0"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: number0
+
+- type: decal
+  id: StencilNumber1
+  tags: [station, markings, stencil]
+  stencil: "1"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: number1
+
+- type: decal
+  id: StencilNumber2
+  tags: [station, markings, stencil]
+  stencil: "2"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: number2
+
+- type: decal
+  id: StencilNumber3
+  tags: [station, markings, stencil]
+  stencil: "3"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: number3
+
+- type: decal
+  id: StencilNumber4
+  tags: [station, markings, stencil]
+  stencil: "4"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: number4
+
+- type: decal
+  id: StencilNumber5
+  tags: [station, markings, stencil]
+  stencil: "5"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: number5
+
+- type: decal
+  id: StencilNumber6
+  tags: [station, markings, stencil]
+  stencil: "6"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: number6
+
+- type: decal
+  id: StencilNumber7
+  tags: [station, markings, stencil]
+  stencil: "7"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: number7
+
+- type: decal
+  id: StencilNumber8
+  tags: [station, markings, stencil]
+  stencil: "8"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: number8
+
+- type: decal
+  id: StencilNumber9
+  tags: [station, markings, stencil]
+  stencil: "9"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: number9
+
+- type: decal
+  id: StencilLetterA
+  tags: [station, markings, stencil]
+  stencil: "A"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: lettera
+
+- type: decal
+  id: StencilLetterB
+  tags: [station, markings, stencil]
+  stencil: "B"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterb
+
+- type: decal
+  id: StencilLetterC
+  tags: [station, markings, stencil]
+  stencil: "C"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterc
+
+- type: decal
+  id: StencilLetterD
+  tags: [station, markings, stencil]
+  stencil: "D"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterd
+
+- type: decal
+  id: StencilLetterE
+  tags: [station, markings, stencil]
+  stencil: "E"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: lettere
+
+- type: decal
+  id: StencilLetterF
+  tags: [station, markings, stencil]
+  stencil: "F"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterf
+
+- type: decal
+  id: StencilLetterG
+  tags: [station, markings, stencil]
+  stencil: "G"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterg
+
+- type: decal
+  id: StencilLetterH
+  tags: [station, markings, stencil]
+  stencil: "H"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterh
+
+- type: decal
+  id: StencilLetterI
+  tags: [station, markings, stencil]
+  stencil: "I"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letteri
+
+- type: decal
+  id: StencilLetterJ
+  tags: [station, markings, stencil]
+  stencil: "J"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterj
+
+- type: decal
+  id: StencilLetterK
+  tags: [station, markings, stencil]
+  stencil: "K"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterk
+
+- type: decal
+  id: StencilLetterL
+  tags: [station, markings, stencil]
+  stencil: "L"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterl
+
+- type: decal
+  id: StencilLetterM
+  tags: [station, markings, stencil]
+  stencil: "M"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterm
+
+- type: decal
+  id: StencilLetterN
+  tags: [station, markings, stencil]
+  stencil: "N"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: lettern
+
+- type: decal
+  id: StencilLetterO
+  tags: [station, markings, stencil]
+  stencil: "O"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: lettero
+
+- type: decal
+  id: StencilLetterP
+  tags: [station, markings, stencil]
+  stencil: "P"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterp
+
+- type: decal
+  id: StencilLetterQ
+  tags: [station, markings, stencil]
+  stencil: "Q"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterq
+
+- type: decal
+  id: StencilLetterR
+  tags: [station, markings, stencil]
+  stencil: "R"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterr
+
+- type: decal
+  id: StencilLetterS
+  tags: [station, markings, stencil]
+  stencil: "S"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letters
+
+- type: decal
+  id: StencilLetterT
+  tags: [station, markings, stencil]
+  stencil: "T"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: lettert
+
+- type: decal
+  id: StencilLetterU
+  tags: [station, markings, stencil]
+  stencil: "U"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letteru
+
+- type: decal
+  id: StencilLetterV
+  tags: [station, markings, stencil]
+  stencil: "V"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterv
+
+- type: decal
+  id: StencilLetterW
+  tags: [station, markings, stencil]
+  stencil: "W"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterw
+
+- type: decal
+  id: StencilLetterX
+  tags: [station, markings, stencil]
+  stencil: "X"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterx
+
+- type: decal
+  id: StencilLetterY
+  tags: [station, markings, stencil]
+  stencil: "Y"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: lettery
+
+- type: decal
+  id: StencilLetterZ
+  tags: [station, markings, stencil]
+  stencil: "Z"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterz
+
+- type: decal
+  id: StencilSymbolAmpersand
+  tags: [station, markings, stencil]
+  stencil: "&"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: symbolampersand
+
+- type: decal
+  id: StencilSymbolAsterix
+  tags: [station, markings, stencil]
+  stencil: "*"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: symbolasterix
+
+- type: decal
+  id: StencilSymbolDash
+  tags: [station, markings, stencil]
+  stencil: "-"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: symboldash
+
+- type: decal
+  id: StencilSymbolEquals
+  tags: [station, markings, stencil]
+  stencil: "="
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: symbolequals
+
+- type: decal
+  id: StencilSymbolExclaim
+  tags: [station, markings, stencil]
+  stencil: "!"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: symbolexclaim
+
+- type: decal
+  id: StencilSymbolHash
+  tags: [station, markings, stencil]
+  stencil: "#"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: symbolhash
+
+- type: decal
+  id: StencilSymbolSpeso
+  tags: [station, markings, stencil]
+  stencil: "₷"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: symbolspeso
+
+- type: decal
+  id: StencilSymbolMultiocular
+  tags: [station, markings, stencil]
+  stencil: "ꙮ"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: symbolmultiocular
+
+- type: decal
+  id: StencilSymbolPlus
+  tags: [station, markings, stencil]
+  stencil: "+"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: symbolplus
+
+- type: decal
+  id: StencilSymbolQuestion
+  tags: [station, markings, stencil]
+  stencil: "?"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: symbolquestion
+
+- type: decal
+  id: StencilCyrillic01
+  tags: [station, markings, stencil]
+  stencil: "А"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: lettera
+
+- type: decal
+  id: StencilCyrillic02
+  tags: [station, markings, stencil]
+  stencil: "Б"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic02
+
+- type: decal
+  id: StencilCyrillic03
+  tags: [station, markings, stencil]
+  stencil: "В"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterb
+
+- type: decal
+  id: StencilCyrillic04
+  tags: [station, markings, stencil]
+  stencil: "Г"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic04
+
+- type: decal
+  id: StencilCyrillic05
+  tags: [station, markings, stencil]
+  stencil: "Д"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic05
+
+- type: decal
+  id: StencilCyrillic06
+  tags: [station, markings, stencil]
+  stencil: "Е"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: lettere
+
+- type: decal
+  id: StencilCyrillic07
+  tags: [station, markings, stencil]
+  stencil: "Ё"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic07
+
+- type: decal
+  id: StencilCyrillic08
+  tags: [station, markings, stencil]
+  stencil: "Ж"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic08
+
+- type: decal
+  id: StencilCyrillic09
+  tags: [station, markings, stencil]
+  stencil: "З"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic09
+
+- type: decal
+  id: StencilCyrillic10
+  tags: [station, markings, stencil]
+  stencil: "И"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic10
+
+- type: decal
+  id: StencilCyrillic11
+  tags: [station, markings, stencil]
+  stencil: "Й"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic11
+
+- type: decal
+  id: StencilCyrillic12
+  tags: [station, markings, stencil]
+  stencil: "К"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterk
+
+- type: decal
+  id: StencilCyrillic13
+  tags: [station, markings, stencil]
+  stencil: "Л"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic13
+
+- type: decal
+  id: StencilCyrillic14
+  tags: [station, markings, stencil]
+  stencil: "М"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterm
+
+- type: decal
+  id: StencilCyrillic15
+  tags: [station, markings, stencil]
+  stencil: "Н"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterh
+
+- type: decal
+  id: StencilCyrillic16
+  tags: [station, markings, stencil]
+  stencil: "О"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: lettero
+
+- type: decal
+  id: StencilCyrillic17
+  tags: [station, markings, stencil]
+  stencil: "П"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic17
+
+- type: decal
+  id: StencilCyrillic18
+  tags: [station, markings, stencil]
+  stencil: "Р"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterp
+
+- type: decal
+  id: StencilCyrillic19
+  tags: [station, markings, stencil]
+  stencil: "С"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterc
+
+- type: decal
+  id: StencilCyrillic20
+  tags: [station, markings, stencil]
+  stencil: "Т"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: lettert
+
+- type: decal
+  id: StencilCyrillic21
+  tags: [station, markings, stencil]
+  stencil: "У"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic21
+
+- type: decal
+  id: StencilCyrillic22
+  tags: [station, markings, stencil]
+  stencil: "Ф"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic22
+
+- type: decal
+  id: StencilCyrillic23
+  tags: [station, markings, stencil]
+  stencil: "Х"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: letterx
+
+- type: decal
+  id: StencilCyrillic24
+  tags: [station, markings, stencil]
+  stencil: "Ц"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic24
+
+- type: decal
+  id: StencilCyrillic25
+  tags: [station, markings, stencil]
+  stencil: "Ч"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic25
+
+- type: decal
+  id: StencilCyrillic26
+  tags: [station, markings, stencil]
+  stencil: "Ш"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic26
+
+- type: decal
+  id: StencilCyrillic27
+  tags: [station, markings, stencil]
+  stencil: "Щ"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic27
+
+- type: decal
+  id: StencilCyrillic28
+  tags: [station, markings, stencil]
+  stencil: "Ъ"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic28
+
+- type: decal
+  id: StencilCyrillic29
+  tags: [station, markings, stencil]
+  stencil: "Ы"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic29
+
+- type: decal
+  id: StencilCyrillic30
+  tags: [station, markings, stencil]
+  stencil: "Ь"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic30
+
+- type: decal
+  id: StencilCyrillic31
+  tags: [station, markings, stencil]
+  stencil: "Э"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic31
+
+- type: decal
+  id: StencilCyrillic32
+  tags: [station, markings, stencil]
+  stencil: "Ю"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic32
+
+- type: decal
+  id: StencilCyrillic33
+  tags: [station, markings, stencil]
+  stencil: "Я"
+  defaultCustomColor: true
+  sprite:
+    sprite: _SCM/Decals/stencils.rsi
+    state: cyrillic33

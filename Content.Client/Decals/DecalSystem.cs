@@ -3,6 +3,7 @@ using Content.Shared.Decals;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Shared.GameStates;
+using Robust.Shared.Prototypes; // SCM
 using Robust.Shared.Timing; // SCM
 using Robust.Shared.Utility;
 using static Content.Shared.Decals.DecalGridComponent;
@@ -34,7 +35,16 @@ namespace Content.Client.Decals
 
             SubscribeLocalEvent<DecalGridComponent, ComponentHandleState>(OnHandleState);
             SubscribeNetworkEvent<DecalChunkUpdateEvent>(OnChunkUpdate);
+            SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnDecalReload); // SCM
         }
+
+        // SCM-start
+        private void OnDecalReload(PrototypesReloadedEventArgs args)
+        {
+            if (args.WasModified<DecalPrototype>())
+                _overlay?.ClearTextureCache();
+        }
+        // SCM-end
 
         public void ToggleOverlay()
         {

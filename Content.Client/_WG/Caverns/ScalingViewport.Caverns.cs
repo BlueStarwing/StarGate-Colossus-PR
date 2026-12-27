@@ -26,8 +26,8 @@ public sealed partial class ScalingViewport
         occludeBelowDepth = depth;
     }
 
-    /// <summary>The world box a pass at this depth shows, plus a tile.</summary>
-    private Box2 WgLevelView(EntityUid ground, float depth, float ownDepth)
+    // SCM-start: only the projection by depth changes between passes.
+    private Box2 WgScreenBounds()
     {
         var drawBox = GetDrawBox();
         var bottomLeft = _eyeManager.ScreenToMap(drawBox.BottomLeft).Position;
@@ -38,7 +38,13 @@ public sealed partial class ScalingViewport
         // The screen's corners on the map; a turned eye turns them, so take the box round all four.
         var min = Vector2.Min(Vector2.Min(bottomLeft, bottomRight), Vector2.Min(topLeft, topRight));
         var max = Vector2.Max(Vector2.Max(bottomLeft, bottomRight), Vector2.Max(topLeft, topRight));
-        var view = new Box2(min, max);
+        return new Box2(min, max);
+    }
+
+    private Box2 WgLevelView(EntityUid ground, float depth, float ownDepth, Box2? screenBounds = null)
+    {
+        var view = screenBounds ?? WgScreenBounds();
+        // SCM-end
 
         var rotation = _fallbackEye?.Rotation ?? Angle.Zero;
         return WGCavernViewSystem.LevelViewBox(view, rotation, depth, ownDepth, WGPlanetView.Shrink(_entityManager, ground, _player.LocalEntity)).Enlarged(1f);

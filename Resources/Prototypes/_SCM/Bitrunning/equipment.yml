@@ -1,0 +1,126 @@
+- type: entity
+  abstract: true
+  parent: BaseMachinePowered
+  id: SCMBaseBitrunMachine
+  components:
+  - type: Appearance
+  - type: ActivatableUIRequiresPower
+  - type: ActivatableUI
+    key: enum.BitrunUiKey.Key
+    blockSpectators: true
+  - type: UserInterface
+    interfaces:
+      enum.BitrunUiKey.Key:
+        type: BitrunBoundUserInterface
+
+- type: entity
+  parent: SCMBaseBitrunMachine
+  id: SCMBitrunConsole
+  name: bitrunning terminal
+  description: Opens sign-up for a virtual mission and dispenses the reward on success.
+  components:
+  - type: BitrunConsole
+  - type: Sprite
+    sprite: Structures/Machines/computers.rsi
+    layers:
+    - state: computer
+    - state: generic_keyboard
+    - state: holocontrol
+      map: ["screen"]
+      shader: unshaded
+      visible: false
+    - state: generic_keys
+      map: ["keys"]
+  - type: GenericVisualizer
+    visuals:
+      enum.PowerDeviceVisuals.Powered:
+        screen:
+          True: { visible: true }
+          False: { visible: false }
+        keys:
+          True: { shader: unshaded }
+          False: { shader: shaded }
+
+- type: entity
+  parent: SCMBaseBitrunMachine
+  id: SCMBitrunPod
+  name: bitrunning pod
+  description: Connects you to a virtual avatar. Your body and equipment stay inside the pod.
+  components:
+  - type: BitrunPod
+  - type: ApcPowerReceiver
+    powerLoad: 200
+  - type: ContainerContainer
+    containers:
+      bitrun-body: !type:ContainerSlot {}
+  - type: ShipyardSellCondition
+    blockSale: false
+    reason: scm-bitrun-shipyard-pod-occupied
+  - type: Sprite
+    sprite: _NF/Structures/Machines/cryopod.rsi
+    layers:
+    - state: open
+      map: ["pod"]
+  - type: GenericVisualizer
+    visuals:
+      enum.BitrunVisuals.Occupied:
+        pod:
+          True: { state: closed }
+          False: { state: open }
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 100
+      behaviors:
+      - !type:EmptyAllContainersBehaviour
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalGlassBreak
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+
+- type: entity
+  parent: BaseNFFlatpack
+  id: SCMBitrunConsoleFlatpack
+  name: bitrunning terminal flatpack
+  description: A flatpack for installing a bitrunning terminal.
+  components:
+  - type: Flatpack
+    entity: SCMBitrunConsole
+  - type: Sprite
+    layers:
+    - state: science_console
+
+- type: entity
+  parent: BaseNFFlatpack
+  id: SCMBitrunPodFlatpack
+  name: bitrunning pod flatpack
+  description: A flatpack for installing a bitrunning pod.
+  components:
+  - type: Flatpack
+    entity: SCMBitrunPod
+  - type: Sprite
+    layers:
+    - state: science_anomaly_vessel
+
+- type: entity
+  id: ActionSCMBitrunDisconnect
+  name: Disconnect from simulation
+  description: Leave the virtual mission and return to your body in the pod.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    itemIconStyle: NoItem
+    checkCanInteract: false
+    checkConsciousness: false
+    icon:
+      sprite: Interface/Actions/actions_mecha.rsi
+      state: mech_eject
+    event: !type:BitrunDisconnectEvent
+
+- type: startingGear
+  id: SCMBitrunGear
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitColorTeal
+    shoes: ClothingShoesColorBlack

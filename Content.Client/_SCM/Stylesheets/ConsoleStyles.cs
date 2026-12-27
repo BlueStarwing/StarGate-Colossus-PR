@@ -16,6 +16,8 @@ public static class ConsoleStyles
     public const string Inset = "SCMConsoleInset";
     public const string Header = "SCMConsoleHeader";
     public const string HeaderLabel = "SCMConsoleHeaderLabel";
+    public const string MapContact = "SCMMapContact"; // SCM
+    public const string MapTrack = "SCMMapTrack"; // SCM
     public const string Button = "SCMConsoleButton";
     public const string Input = "SCMConsoleInput";
     public const string Thin = "SCMConsoleThin";
@@ -69,6 +71,18 @@ public static class ConsoleStyles
         header.SetContentMarginOverride(StyleBox.Margin.Vertical, 5);
         header.SetContentMarginOverride(StyleBox.Margin.Horizontal, 8);
 
+        // SCM-start
+        var flightHeading = HudThemeStyles.Header(null, true);
+        flightHeading.Inset = 0;
+        flightHeading.LineColor = HudPalette.Fg;
+        var listHeading = new StyleBoxFlat
+        {
+            BackgroundColor = StyleBoxLamp.Mix(HudPalette.Fg, HudPalette.Panel, 0.06f),
+            BorderColor = StyleBoxLamp.Mix(HudPalette.Fg, HudPalette.LineDim, 0.18f),
+            BorderThickness = new Thickness(0, 0, 0, 1),
+        };
+        // SCM-end
+
         var input = HudThemeStyles.Flat(HudPalette.Background, HudPalette.Border);
         input.SetContentMarginOverride(StyleBox.Margin.Vertical, 4);
         input.SetContentMarginOverride(StyleBox.Margin.Horizontal, 7);
@@ -84,6 +98,14 @@ public static class ConsoleStyles
                 .Prop(PanelContainer.StylePropertyPanel, inset),
             Element<PanelContainer>().Class(Header)
                 .Prop(PanelContainer.StylePropertyPanel, header),
+            // SCM-start
+            Element<PanelContainer>().Class("SCMFlightHeading")
+                .Prop(PanelContainer.StylePropertyPanel, flightHeading),
+            Element<PanelContainer>().Class("SCMMapListFrame")
+                .Prop(PanelContainer.StylePropertyPanel, HudThemeStyles.Flat(HudPalette.Background, HudPalette.Border)),
+            Element<PanelContainer>().Class("SCMMapListHeading")
+                .Prop(PanelContainer.StylePropertyPanel, listHeading),
+            // SCM-end
             Element<Label>().Class(HeaderLabel)
                 .Prop(Label.StylePropertyFont, LobbyHudStyles.UiFont(resCache, 9))
                 .Prop(Label.StylePropertyFontColor, HudPalette.Fg),
@@ -134,6 +156,49 @@ public static class ConsoleStyles
         {
             AddLamp(rules, cls, color, StyleBoxLamp.Mix(color, HudPalette.Text, 0.6f), font, 2);
         }
+
+        // SCM-start
+        foreach (var (pseudo, fill, border) in new[]
+                 {
+                     (ContainerButton.StylePseudoClassNormal, Color.Transparent, HudPalette.Border),
+                     (ContainerButton.StylePseudoClassHover, HudPalette.PanelHover, HudPalette.BorderBright),
+                     (ContainerButton.StylePseudoClassPressed, HudPalette.FgFaint, HudPalette.Fg),
+                 })
+        {
+            StyleBox name = fill == Color.Transparent ? new StyleBoxEmpty() : new StyleBoxFlat(fill);
+            rules.Add(Element<ContainerButton>().Class(ContainerButton.StyleClassButton).Class(MapContact).Pseudo(pseudo)
+                .Prop(ContainerButton.StylePropertyStyleBox, name)
+                .Prop(Control.StylePropertyModulateSelf, Color.White));
+            rules.Add(Element<ContainerButton>().Class(ContainerButton.StyleClassButton).Class(MapTrack).Pseudo(pseudo)
+                .Prop(ContainerButton.StylePropertyStyleBox, HudThemeStyles.Flat(fill, border))
+                .Prop(Control.StylePropertyModulateSelf, Color.White));
+        }
+
+        var tabFont = LobbyHudStyles.UiFont(resCache, 11, "Medium");
+        foreach (var (pseudo, fill, border, ink) in new[]
+                 {
+                     (ContainerButton.StylePseudoClassNormal, HudPalette.Background, HudPalette.Border, HudPalette.Text),
+                     (ContainerButton.StylePseudoClassHover, HudPalette.PanelHover, HudPalette.BorderBright, HudPalette.Cream),
+                     (ContainerButton.StylePseudoClassPressed, StyleBoxLamp.Mix(HudPalette.Fg, HudPalette.Background, 0.15f), HudPalette.Fg, HudPalette.Cream),
+                 })
+        {
+            var tab = new StyleBoxFlat
+            {
+                BackgroundColor = fill,
+                BorderColor = border,
+                BorderThickness = new Thickness(1, 1, 1, pseudo == ContainerButton.StylePseudoClassPressed ? 3 : 1),
+            };
+            tab.SetContentMarginOverride(StyleBox.Margin.Horizontal, 12);
+            tab.SetContentMarginOverride(StyleBox.Margin.Vertical, 4);
+            rules.Add(Element<ContainerButton>().Class(ContainerButton.StyleClassButton).Class("SCMFlightTab").Pseudo(pseudo)
+                .Prop(ContainerButton.StylePropertyStyleBox, tab)
+                .Prop(Control.StylePropertyModulateSelf, Color.White));
+            rules.Add(new StyleRule(new SelectorChild(
+                    new SelectorElement(typeof(ContainerButton), new[] { "SCMFlightTab" }, null, new[] { pseudo }),
+                    new SelectorElement(typeof(Label), new[] { ContainerButton.StyleClassButton }, null, null)),
+                new[] { new StyleProperty(Label.StylePropertyFontColor, ink), new StyleProperty(Label.StylePropertyFont, tabFont) }));
+        }
+        // SCM-end
 
         var thin = LobbyHudStyles.MonoFont(resCache, 11);
         AddThin(rules, Thin, HudPalette.Fg, thin, false);

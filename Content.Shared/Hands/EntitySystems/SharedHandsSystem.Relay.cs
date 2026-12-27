@@ -9,13 +9,28 @@ public abstract partial class SharedHandsSystem
 {
     private void InitializeRelay()
     {
-        SubscribeLocalEvent<HandsComponent, GetEyeOffsetRelayedEvent>(RelayEvent);
+        SubscribeLocalEvent<HandsComponent, GetEyeOffsetRelayedEvent>(RelayEyeOffset); // SCM
         SubscribeLocalEvent<HandsComponent, GetEyePvsScaleRelayedEvent>(RelayEvent);
         SubscribeLocalEvent<HandsComponent, RefreshMovementSpeedModifiersEvent>(RelayEvent);
 
         // By-ref events.
         SubscribeLocalEvent<HandsComponent, ExtinguishEvent>(RefRelayEvent);
     }
+
+    // SCM-start
+    private void RelayEyeOffset(Entity<HandsComponent> entity, ref GetEyeOffsetRelayedEvent args)
+    {
+        // Empty hands need neither a relay object nor the held-item iterator.
+        foreach (var hand in entity.Comp.Hands.Values)
+        {
+            if (hand.IsEmpty)
+                continue;
+
+            RefRelayEvent(entity, ref args);
+            return;
+        }
+    }
+    // SCM-end
 
     private void RelayEvent<T>(Entity<HandsComponent> entity, ref T args) where T : EntityEventArgs
     {

@@ -6,6 +6,4 @@
 - type: shader # Goobstation port, thermal vision
   id: ThermalVision
   kind: source
-  path: "/Textures/_Goobstation/Shaders/thermal.swsl"
-  params:
-    pixelSize: 32.0
+  path: "/Textures/_Goobstation/Shaders/thermal.swsl" # SCM

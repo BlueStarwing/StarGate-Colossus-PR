@@ -17,6 +17,7 @@ using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Replays;
 using Robust.Shared.Timing;
+using Robust.Shared.Utility; // SCM
 
 namespace Content.Client.Popups
 {
@@ -122,11 +123,31 @@ namespace Content.Client.Popups
                     ? "#C62828"
                     : "#AEABC4";
 
-                var wrappedMessage = $"[font size={fontsize}][color={fontcolor}]{message}[/color][/font]";
-                var chatMsg = new ChatMessage(ChatChannel.Emotes, message, wrappedMessage, GetNetEntity(EntityUid.Invalid), null);
+                // SCM-start
+                var text = message;
+                var markup = message;
+                if (type == PopupType.SiloSummary)
+                {
+                    text = Loc.GetString("scm-ore-silo-summary", ("items", message));
+                    markup = FormattedMessage.EscapeText(text);
+                }
+
+                var wrappedMessage = $"[font size={fontsize}][color={fontcolor}]{markup}[/color][/font]";
+                var chatMsg = new ChatMessage(ChatChannel.Emotes, text, wrappedMessage, GetNetEntity(EntityUid.Invalid), null);
+                // SCM-end
                 _uiManager.GetUIController<ChatUIController>().ProcessChatMessage(chatMsg);
             }
             // WD EDIT END
+
+            // SCM-start
+            if (type == PopupType.SiloSummary && entity != null)
+            {
+                // A silo has one active report, even if its contents or position change.
+                var key = new WorldPopupData(string.Empty, type, default, entity);
+                _aliveWorldLabels[key] = new WorldPopupLabel(coordinates) { Text = message, Type = type };
+                return;
+            }
+            // SCM-end
 
             var popupData = new WorldPopupData(message, type, coordinates, entity);
             if (_aliveWorldLabels.TryGetValue(popupData, out var existingLabel))

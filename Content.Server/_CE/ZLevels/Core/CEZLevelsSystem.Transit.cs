@@ -694,7 +694,7 @@ public sealed partial class CEZLevelsSystem
             else
                 QueueDel(uid);
 
-            QueueAllViewerUpdates();
+            QueueMapViewerUpdates(transit.LowerMap ?? transit.UpperMap); // SCM
         }
     }
     // SCM-end
@@ -875,11 +875,12 @@ public sealed partial class CEZLevelsSystem
             old.TransitBelow = null;
             old.ConvoyLead = false;
 
+            QueueMapViewerUpdates(old.LowerMap ?? old.UpperMap); // SCM
             QueueDel(oldMap);
             prevNew = newTransitMap;
         }
 
-        QueueAllViewerUpdates();
+        // SCM: CreateTransitMap already queued the destination networks.
         trackedMap = tracked;
         return true;
     }
@@ -955,10 +956,10 @@ public sealed partial class CEZLevelsSystem
             }
 
             // The set has left; a transit map only ever hosts one set.
+            QueueMapViewerUpdates(destination); // SCM
             QueueDel(convoyMap);
         }
 
-        QueueAllViewerUpdates();
         return true;
     }
 
@@ -992,7 +993,7 @@ public sealed partial class CEZLevelsSystem
 
         _meta.SetEntityName(mapUid, $"Z-Transit above {MetaData(lowerMap).EntityName}");
 
-        QueueAllViewerUpdates();
+        QueueMapViewerUpdates(lowerMap); // SCM
 
         return mapUid;
     }

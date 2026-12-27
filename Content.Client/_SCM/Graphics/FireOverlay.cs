@@ -90,29 +90,23 @@ public sealed partial class FireOverlay : Overlay
 
         var world = args.WorldHandle;
         var drawn = 0;
-        var time = (float) (now % TimePeriod);
-        if (Effects.Gas)
-            _fire.SetParameter("time", time);
-        if (Effects.Puddles)
-            _puddle.SetParameter("time", time);
+        var prepared = false; // SCM
         ShaderInstance? active = null;
         foreach (var grid in _grids)
         {
             if (!_entities.TryGetComponent(grid.Owner, out GasTileOverlayComponent? gas))
                 continue;
 
-            if (!_fires.TryGetValue(grid.Owner, out var fires))
-            {
-                fires = new GridFire();
-                _fires[grid.Owner] = fires;
-            }
+            // SCM-start
+            _fires.TryGetValue(grid.Owner, out var fires);
+            if (gas.Chunks.Count == 0 && (fires == null || fires.Tiles.Count == 0))
+                continue;
+            // SCM-end
 
-            fires.Seen = now;
             var local = _transforms.GetInvWorldMatrix(grid.Owner).TransformBox(args.WorldBounds).Enlarged(1f);
             var tileSize = grid.Comp.TileSize;
             var tracked = local.Enlarged(TrackMargin * tileSize);
             var chunkSpan = SharedGasTileOverlaySystem.ChunkSize * tileSize;
-            world.SetTransform(_transforms.GetWorldMatrix(grid.Owner));
 
             foreach (var chunk in gas.Chunks.Values)
             {
@@ -120,23 +114,28 @@ public sealed partial class FireOverlay : Overlay
                 if (!tracked.Intersects(new Box2(chunkOrigin, chunkOrigin + new Vector2(chunkSpan))))
                     continue;
 
-                var enumerator = new GasChunkEnumerator(chunk);
-                while (enumerator.MoveNext(out var data))
+                // SCM-start
+                // Neither opacity nor temperature determines whether a tile burns.
+                var tiles = chunk.TileData;
+                for (var i = 0; i < tiles.Length; i++)
                 {
+                    ref readonly var data = ref tiles[i];
                     if (data.FireState == 0)
                         continue;
 
-                    var tile = chunk.Origin + new Vector2i(enumerator.X, enumerator.Y);
+                    var tile = TilePosition(chunk, i);
+                    // SCM-end
                     if (!tracked.Contains(((Vector2) tile + new Vector2(0.5f)) * tileSize))
                         continue;
 
                     if (!Effects.UsesShader(data.FireType))
                     {
                         // This tile is drawn by the RSI overlay, including a change of fuel mid-fire.
-                        fires.Tiles.Remove(tile);
+                        fires?.Tiles.Remove(tile); // SCM
                         continue;
                     }
 
+                    fires ??= _fires[grid.Owner] = new GridFire(); // SCM
                     if (!fires.Tiles.TryGetValue(tile, out var fire))
                     {
                         fire = new FireTile { Ignited = now, Out = -1, Flare = true };
@@ -149,7 +148,10 @@ public sealed partial class FireOverlay : Overlay
                         fire.Start = MathF.Min(Brightness(fire, now), 1f);
                         fire.Ignited = now;
                         fire.Out = -1;
-                        fire.Flare = false;
+                        // SCM-start
+                        // A fully faded tile may still be tracked after a long frame or a return to the grid.
+                        fire.Flare = fire.Start <= 0f;
+                        // SCM-end
                     }
 
                     fire.Frame = _frame;
@@ -159,6 +161,23 @@ public sealed partial class FireOverlay : Overlay
                 }
             }
 
+            // SCM-start
+            if (fires == null || fires.Tiles.Count == 0)
+                continue;
+
+            fires.Seen = now;
+            if (!prepared)
+            {
+                var time = (float) (now % TimePeriod);
+                if (Effects.Gas)
+                    _fire.SetParameter("time", time);
+                if (Effects.Puddles)
+                    _puddle.SetParameter("time", time);
+                prepared = true;
+            }
+
+            world.SetTransform(_transforms.GetWorldMatrix(grid.Owner));
+            // SCM-end
             _outTiles.Clear();
             foreach (var (tile, fire) in fires.Tiles)
             {
@@ -191,9 +210,22 @@ public sealed partial class FireOverlay : Overlay
                 fires.Tiles.Remove(tile);
         }
 
-        world.SetTransform(Matrix3x2.Identity);
-        world.UseShader(null);
+        // SCM-start
+        if (prepared)
+        {
+            world.SetTransform(Matrix3x2.Identity);
+            world.UseShader(null);
+        }
+        // SCM-end
     }
+
+    // SCM-start
+    internal static Vector2i TilePosition(GasOverlayChunk chunk, int index)
+    {
+        const int size = SharedGasTileOverlaySystem.ChunkSize;
+        return chunk.Origin + new Vector2i(index % size, index / size);
+    }
+    // SCM-end
 
     private bool DrawTile(DrawingHandleWorld world, Vector2i tile, float tileSize, Box2 local, FireTile fire, float brightness,
         ref ShaderInstance? active)

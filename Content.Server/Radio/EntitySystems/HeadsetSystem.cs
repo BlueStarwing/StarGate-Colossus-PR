@@ -153,10 +153,7 @@ public sealed partial class HeadsetSystem : SharedHeadsetSystem
             }
             // SCM-end
 
-            var msg = new MsgChatMessage
-            {
-                Message = chatMsg // SCM: canUnderstand ? args.OriginalChatMsg : args.LanguageObfuscatedChatMsg
-            };
+            var msg = args.GetPacket(chatMsg); // SCM
             _netMan.ServerSendMessage(msg, actor.PlayerSession.Channel);
 
             // Einstein Engines - Language end

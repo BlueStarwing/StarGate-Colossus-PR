@@ -1,13 +1,13 @@
+using System.Numerics; // SCM
 using Content.Server.Administration.Logs;
 using Content.Server.Decals;
 using Content.Server.Popups;
 using Content.Shared._SCM.SprayPainter;
-using Content.Shared.Coordinates.Helpers;
 using Content.Shared.Database;
 using Content.Shared.Decals;
 using Content.Shared.Interaction;
 using Content.Shared.SprayPainter.Components;
-using Robust.Server.GameObjects;
+using Robust.Shared.Map.Enumerators; // SCM
 
 namespace Content.Server.SprayPainter;
 
@@ -18,7 +18,6 @@ public sealed partial class SprayPainterSystem
 {
     [Dependency] private DecalSystem _decals = default!;
     [Dependency] private PopupSystem _popup = default!;
-    [Dependency] private TransformSystem _transform = default!;
     [Dependency] private IAdminLogManager _adminLog = default!;
 
     private void OnFloorAfterInteract(Entity<SprayPainterComponent> ent, ref AfterInteractEvent args)
@@ -34,14 +33,14 @@ public sealed partial class SprayPainterSystem
         if (!HasPaint(ent, ent.Comp.DecalChargeCost, args.User, predicted: false))
             return;
 
-        var position = args.ClickLocation;
-        if (ent.Comp.SnapDecals)
-            position = position.SnapToGrid(EntityManager);
+        // SCM-start
+        if (Hands.GetActiveItem(args.User) != ent.Owner)
+            return;
 
         if (ent.Comp.DecalMode == DecalPaintMode.Add)
         {
-            // decals are anchored by their bottom left corner
-            position = position.Offset(new(-0.5f));
+            if (!TryPaintPosition(args.User, ent.Comp, args.ClickLocation, out var position))
+                return;
 
             if (!_decals.TryAddDecal(ent.Comp.SelectedDecal, position, out _, ent.Comp.SelectedDecalColor, Angle.FromDegrees(ent.Comp.SelectedDecalAngle), 0, false))
                 return;
@@ -50,23 +49,26 @@ public sealed partial class SprayPainterSystem
         }
         else
         {
-            if (_transform.GetGrid(args.ClickLocation) is not { } grid || !TryComp<DecalGridComponent>(grid, out var decalGrid))
+            if (!TryFloor(args.ClickLocation, ent.Comp.SnapDecals, out var position)
+                || !TryComp<DecalGridComponent>(position.EntityId, out var decalGrid))
             {
                 _popup.PopupEntity(Loc.GetString("spray-painter-interact-nothing-to-remove"), args.User, args.User);
                 return;
             }
 
-            var decals = _decals.GetDecalsInRange(grid, position.Position, validDelegate: IsDecalRemovable);
+            var grid = position.EntityId;
+            var decals = GetRemovableDecals(decalGrid, position.Position);
+            // SCM-end
             if (decals.Count == 0)
             {
                 _popup.PopupEntity(Loc.GetString("spray-painter-interact-nothing-to-remove"), args.User, args.User);
                 return;
             }
 
-            foreach (var decal in decals)
-            {
-                _decals.RemoveDecal(grid, decal.Index, decalGrid);
-            }
+            // SCM-start
+            foreach (var id in decals)
+                _decals.RemoveDecal(grid, id, decalGrid);
+            // SCM-end
 
             _adminLog.Add(LogType.CrayonDraw, LogImpact.Low, $"{ToPrettyString(args.User):user} removed {decals.Count} decals at {position}");
         }
@@ -74,6 +76,30 @@ public sealed partial class SprayPainterSystem
         TryUsePaint(ent, ent.Comp.DecalChargeCost);
         Audio.PlayPvs(ent.Comp.SpraySound, ent);
     }
+
+    // SCM-start
+    private List<uint> GetRemovableDecals(DecalGridComponent grid, Vector2 center)
+    {
+        // Decals are indexed by their lower-left corner, which can be across a chunk boundary.
+        const float radius = 0.75f;
+        var origin = center - new Vector2(0.5f);
+        var chunks = new ChunkIndicesEnumerator(origin, radius, SharedDecalSystem.ChunkSize);
+        var ids = new List<uint>();
+        while (chunks.MoveNext(out var index))
+        {
+            if (!grid.ChunkCollection.ChunkCollection.TryGetValue(index.Value, out var chunk))
+                continue;
+
+            foreach (var (id, decal) in chunk.Decals)
+            {
+                if (Vector2.DistanceSquared(origin, decal.Coordinates) <= radius * radius && IsDecalRemovable(decal))
+                    ids.Add(id);
+            }
+        }
+
+        return ids;
+    }
+    // SCM-end
 
     /// <summary>
     /// Only the decals the painter can draw can be scrubbed off with it.

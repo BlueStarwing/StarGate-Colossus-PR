@@ -47,7 +47,32 @@ public sealed class PopupUIController : UIController, IOnStateEntered<GameplaySt
         _popupControl = null;
     }
 
-    public void DrawPopup(PopupSystem.PopupLabel popup, DrawingHandleScreen handle, Vector2 position, float scale)
+    // SCM-start
+    private void DrawSiloSummary(DrawingHandleScreen handle, string text, Vector2 anchor, float scale, Color color, UIBox2i bounds)
+    {
+        var padding = new Vector2(3f);
+        var available = (Vector2) bounds.Size - 2f * padding;
+        if (available.X <= 0 || available.Y <= 0)
+            return;
+
+        // Measure the whole list once. Keep its bottom row level with normal popups.
+        var size = handle.GetDimensions(_smallFont, text, scale);
+        var fit = MathF.Min(1f, MathF.Min(available.X / size.X, available.Y / size.Y));
+        var offset = new Vector2(size.X / 2f, size.Y - _smallFont.GetLineHeight(scale) / 2f);
+        var position = Vector2.Clamp(anchor - offset * fit,
+            (Vector2) bounds.TopLeft + padding, (Vector2) bounds.BottomRight - padding - size * fit);
+
+        if (fit < 1f)
+            handle.SetTransform(Matrix3x2.CreateScale(fit, position));
+
+        handle.DrawString(_smallFont, position, text, scale, color);
+
+        if (fit < 1f)
+            handle.SetTransform(Matrix3x2.Identity);
+    }
+    // SCM-end
+
+    public void DrawPopup(PopupSystem.PopupLabel popup, DrawingHandleScreen handle, Vector2 position, float scale, UIBox2i? viewport = null) // SCM
     {
         var lifetime = PopupSystem.GetPopupLifetime(popup);
 
@@ -60,6 +85,11 @@ public sealed class PopupUIController : UIController, IOnStateEntered<GameplaySt
 
         switch (popup.Type)
         {
+            // SCM-start
+            case PopupType.SiloSummary when viewport is { } bounds:
+                DrawSiloSummary(handle, popup.Text, updatedPosition, scale * 0.9f, color, bounds);
+                return;
+            // SCM-end
             case PopupType.SmallCaution:
                 color = Color.Red;
                 break;

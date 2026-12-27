@@ -92,13 +92,17 @@ public sealed partial class SCMFireLightSystem : EntitySystem
                 if (!local.Intersects(new Box2(chunkOrigin, chunkOrigin + new Vector2(chunkSpan))))
                     continue;
 
-                var enumerator = new GasChunkEnumerator(chunk);
-                while (enumerator.MoveNext(out var data))
+                // SCM-start
+                var tiles = chunk.TileData;
+                for (var i = 0; i < tiles.Length; i++)
                 {
+                    ref readonly var data = ref tiles[i];
                     if (data.FireState == 0 || !_effects.UsesShader(data.FireType))
                         continue;
 
-                    var tile = chunk.Origin + new Vector2i(enumerator.X, enumerator.Y);
+                    var tile = FireOverlay.TilePosition(chunk, i);
+                    // SCM-end
+
                     var cell = new Vector2i(
                         (int) MathF.Floor(tile.X / (float) CellTiles),
                         (int) MathF.Floor(tile.Y / (float) CellTiles));

@@ -167,6 +167,7 @@ public sealed partial class ScalingViewport
         // their render pass (see the transit cull below).
         float? occludeBelowDepth = null;
         var occludeBand = 0f;
+        Box2 screenBounds; // SCM
 
         // Standing on such a layer caps the whole view below the observer at once.
         if (_entityManager.HasComponent<CEZCloudLayerComponent>(playerMap))
@@ -181,7 +182,7 @@ public sealed partial class ScalingViewport
         }
         // Otherwise walk downward while there are empty tiles to see through. A cloud or
         // ground layer ends the walk: nothing beneath it is visible.
-        else if (HasViewOpening(_mapManager, _tile, playerMap, WgLevelView(playerMap, ownDepth, ownDepth))) // SCM
+        else if (HasViewOpening(_mapManager, _tile, playerMap, WgLevelView(playerMap, ownDepth, ownDepth, screenBounds = WgScreenBounds()))) // SCM
         {
             var current = belowChainStart;
             var depthCursor = belowChainStartDepth;
@@ -189,8 +190,8 @@ public sealed partial class ScalingViewport
             {
                 // WOLFGATE(Planets) START: an empty air layer under orbit is skipped, each pass being a whole render
                 // SCM-start: use the same projected bounds for content and occlusion.
-                var view = WgLevelView(current.Value, depthCursor, ownDepth);
-                var empty = WgNothingInView(_entityManager, current.Value, view);
+                var view = WgLevelView(current.Value, depthCursor, ownDepth, screenBounds);
+                var empty = WgNothingInView(_entityManager, current.Value, view, _wgLooseEntities);
                 if (!empty)
                     _zPasses.Add((current.Value, depthCursor, false, false));
                 // SCM-end

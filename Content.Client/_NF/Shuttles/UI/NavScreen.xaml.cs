@@ -179,12 +179,8 @@ namespace Content.Client.Shuttles.UI
 
         private void SetTargetCoords()
         {
-            Vector2 outputVector;
-            if (!float.TryParse(TargetX.Text, out outputVector.X))
-                outputVector.X = 0.0f;
-
-            if (!float.TryParse(TargetY.Text, out outputVector.Y))
-                outputVector.Y = 0.0f;
+            if (BookmarkPosition is not { } outputVector) // SCM
+                return;
 
             NavRadar.Target = outputVector;
             NavRadar.TargetEntity = NetEntity.Invalid;

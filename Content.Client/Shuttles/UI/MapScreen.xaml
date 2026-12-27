@@ -8,8 +8,40 @@
     <!-- SCM: Dead Space 14 menu colors (SCMConsole* style classes) -->
     <controls:PanelContainer HorizontalExpand="True" VerticalExpand="True"> <!-- SCM: no own background, the window shell shows through -->
         <controls:BoxContainer Orientation="Vertical" SeparationOverride="7" VerticalExpand="True">
-            <controls:BoxContainer Orientation="Horizontal" VerticalExpand="True" SeparationOverride="9">
-                <ui:ShuttleMapControl Name="MapRadar"
+            <controls:BoxContainer Orientation="Horizontal" VerticalExpand="True" SeparationOverride="6">
+                <!-- SCM-start -->
+                <controls:BoxContainer Name="LeftDisplayMap" Orientation="Vertical" MinWidth="280" MaxWidth="280" SeparationOverride="4">
+                    <ui:ConsoleFold Name="MapObjectsPage" Foldable="False" VerticalExpand="True" Title="{controls:Loc 'shuttle-console-map-objects'}">
+                        <controls:BoxContainer Orientation="Vertical" SeparationOverride="4" VerticalExpand="True">
+                            <controls:BoxContainer SeparationOverride="4">
+                                <controls:LineEdit Name="MapObjectSearch" StyleClasses="SCMConsoleInput"
+                                                   PlaceHolder="{controls:Loc 'shuttle-console-map-search'}"
+                                                   HorizontalExpand="True"/>
+                                <controls:Button Name="MapSearchClear" StyleClasses="SCMConsoleThin" Text="×"
+                                                 MinWidth="32" Disabled="True" ToolTip="{controls:Loc 'shuttle-console-search-clear'}"/>
+                            </controls:BoxContainer>
+                            <ui:ConsoleSlider Name="MapCategorySlider" MinHeight="28"/>
+                            <controls:PanelContainer Name="MapListFrame" StyleClasses="SCMMapListFrame" VerticalExpand="True">
+                                <controls:BoxContainer Orientation="Vertical" SeparationOverride="0">
+                                    <controls:PanelContainer StyleClasses="SCMMapListHeading" MinHeight="25">
+                                        <controls:BoxContainer SeparationOverride="6" Margin="7 0">
+                                            <controls:Label Name="MapListCaption" StyleClasses="SCMConsoleHeaderLabel"
+                                                            VerticalAlignment="Center" HorizontalExpand="True" ClipText="True"/>
+                                            <controls:Label StyleClasses="SCMConsoleCaption" VerticalAlignment="Center"
+                                                            Text="{controls:Loc 'shuttle-map-list-sort-distance'}"/>
+                                        </controls:BoxContainer>
+                                    </controls:PanelContainer>
+                                    <controls:ScrollContainer Name="MapObjectsScroll" Margin="3" VerticalExpand="True"
+                                                              HScrollEnabled="False" ReserveScrollbarSpace="True">
+                                        <controls:BoxContainer Name="HyperspaceDestinations" Orientation="Vertical" SeparationOverride="3"/>
+                                    </controls:ScrollContainer>
+                                </controls:BoxContainer>
+                            </controls:PanelContainer>
+                        </controls:BoxContainer>
+                    </ui:ConsoleFold>
+                </controls:BoxContainer>
+                <!-- SCM-end -->
+                <ui:ShuttleMapControl Name="MapRadar" MinSize="320 320"
                                       MouseFilter="Stop"
                                       HorizontalExpand="True"
                                       VerticalExpand="True"
@@ -17,127 +49,139 @@
                 <controls:BoxContainer Name="RightDisplayMap"
                                        VerticalAlignment="Stretch"
                                        HorizontalAlignment="Right"
-                                       MinWidth="292"
-                                       MaxWidth="292"
+                                       MinWidth="310"
+                                       MaxWidth="310"
                                        Orientation="Vertical"
                                        SeparationOverride="5"
                                        VerticalExpand="True">
-                    <!-- SCM-start: «Навигатор»: выбранный объект всегда сверху, под ним слайдер Объекты / Маршрут / БСС -->
-                    <ui:ContactTargetBlock Name="MapTargetBlock" Caption="{controls:Loc 'shuttle-console-object-header'}" EmptyText="{controls:Loc 'shuttle-console-object-none'}"/>
-                    <ui:ConsoleSlider Name="MapTabs"/>
-                    <ui:ConsoleFold Name="MapObjectsPage" Foldable="False" VerticalExpand="True" Title="{controls:Loc 'shuttle-console-map-objects'}">
-                        <controls:BoxContainer Orientation="Vertical" SeparationOverride="4" VerticalExpand="True">
-                            <controls:LineEdit Name="MapObjectSearch" StyleClasses="SCMConsoleInput"
-                                               PlaceHolder="{controls:Loc 'shuttle-console-map-search'}"
-                                               HorizontalExpand="True"/>
-                            <ui:ConsoleSlider Name="MapCategorySlider"/>
-                            <controls:Label Name="MapListCaption" StyleClasses="SCMConsoleCaption" Margin="0 2 0 0"/>
-                            <controls:ScrollContainer VerticalExpand="True" HScrollEnabled="False" VScrollEnabled="True">
-                                <controls:BoxContainer Name="HyperspaceDestinations"
-                                                       Orientation="Vertical"
-                                                       SeparationOverride="3"/>
-                            </controls:ScrollContainer>
-                        </controls:BoxContainer>
-                    </ui:ConsoleFold>
-                    <ui:ConsoleFold Name="MapRoutePage" Foldable="False" Visible="False" Title="{controls:Loc 'shuttle-console-map-target'}">
-                        <controls:BoxContainer Orientation="Vertical" HorizontalExpand="True" SeparationOverride="3">
-                            <controls:BoxContainer Orientation="Horizontal" SeparationOverride="3">
-                                <ui:CoordinateMarqueeInput Name="MapTargetX" HorizontalExpand="True" MinWidth="72"/>
-                                <ui:CoordinateMarqueeInput Name="MapTargetY" HorizontalExpand="True" MinWidth="72"/>
-                                <controls:Button Name="MapTargetSet" StyleClasses="SCMConsoleThin"
-                                                 MinHeight="22"
-                                                 MinWidth="26"
-                                                 MaxWidth="26"
-                                                 ToolTip="{controls:Loc 'shuttle-console-set-target-description'}"
-                                                 TextAlign="Center"/>
-                            </controls:BoxContainer>
-                            <controls:BoxContainer Orientation="Horizontal" SeparationOverride="3">
-                                <controls:Button Name="MapTargetHide" StyleClasses="SCMConsoleStickToggle"
-                                                 ToggleMode="True"
-                                                 MinHeight="22"
-                                                 HorizontalExpand="True"
-                                                 Text="{controls:Loc 'shuttle-console-hide-target'}"
-                                                 ToolTip="{controls:Loc 'shuttle-console-hide-target-description'}"/>
-                                <controls:Button Name="MapTargetClear" StyleClasses="SCMConsoleStick SCMLampRed"
-                                                 MinHeight="22"
-                                                 HorizontalExpand="True"
-                                                 Text="{controls:Loc 'shuttle-console-clear-target'}"
-                                                 ToolTip="{controls:Loc 'shuttle-console-clear-target-description'}"/>
-                            </controls:BoxContainer>
-                            <controls:Button Name="MapTargetAutopilot" StyleClasses="SCMConsoleStick SCMLampGreen"
-                                             MinHeight="22"
-                                             HorizontalExpand="True"
-                                             Text="{controls:Loc 'shuttle-console-map-target-autopilot'}"
-                                             ToolTip="{controls:Loc 'shuttle-console-target-autopilot-description'}"/>
-                            <controls:Label Text="{controls:Loc 'shuttle-console-map-display'}" StyleClasses="SCMConsoleCaption" Margin="0 4 0 0"/>
-                            <controls:GridContainer Columns="2" HSeparationOverride="3" VSeparationOverride="3">
-                                <!-- SCM: the scan button is gone, the map refreshes by itself -->
-                                <controls:Button Name="MapBeaconsButton" StyleClasses="SCMConsoleStickToggle"
-                                                 ToggleMode="True"
-                                                 Pressed="True"
-                                                 MinHeight="22"
-                                                 HorizontalExpand="True"
-                                                 Text="{controls:Loc 'shuttle-console-map-show-beacons'}"/>
-                                <controls:Button Name="MapZonesButton" StyleClasses="SCMConsoleStickToggle"
-                                                 ToggleMode="True"
-                                                 Pressed="True"
-                                                 MinHeight="22"
-                                                 HorizontalExpand="True"
-                                                 Text="{controls:Loc 'shuttle-console-map-zones'}"/>
-                                <controls:Button Name="MapRingsButton" StyleClasses="SCMConsoleStickToggle"
-                                                 ToggleMode="True"
-                                                 Pressed="True"
-                                                 MinHeight="22"
-                                                 HorizontalExpand="True"
-                                                 Text="{controls:Loc 'shuttle-console-map-rings'}"/>
-                                <controls:Button Name="MapNebulaeButton" StyleClasses="SCMConsoleStickToggle"
-                                                 ToggleMode="True"
-                                                 Pressed="True"
-                                                 MinHeight="22"
-                                                 HorizontalExpand="True"
-                                                 Text="{controls:Loc 'shuttle-console-map-nebulae'}"/>
-                            </controls:GridContainer>
-                            <!-- SCM: zoom lives on the map buttons, the slider stays for the zoom code -->
-                            <controls:Slider Name="MapZoomSlider" MinValue="0" MaxValue="1" Value="0" HorizontalExpand="True" MinWidth="92" Visible="False"/>
-                        </controls:BoxContainer>
-                    </ui:ConsoleFold>
-                    <ui:ConsoleFold Name="MapBssPage" Foldable="False" Visible="False" Title="{controls:Loc 'shuttle-console-ftl-label'}">
-                        <controls:BoxContainer Orientation="Vertical" HorizontalExpand="True" SeparationOverride="3">
+                    <!-- SCM-start -->
+                    <controls:PanelContainer StyleClasses="SCMConsoleInset">
+                        <controls:BoxContainer Orientation="Vertical" Margin="6" SeparationOverride="4">
                             <controls:BoxContainer Orientation="Horizontal" HorizontalExpand="True" SeparationOverride="6">
+                                <controls:Label Text="{controls:Loc 'shuttle-console-tab-bss'}" StyleClasses="SCMConsoleKey" VerticalAlignment="Center"/>
                                 <lua:ShuttleBssProgressBar Name="FTLBar" HorizontalExpand="True" MinHeight="14" VerticalAlignment="Center"/>
                                 <controls:Label Name="MapFTLState"
                                                 Text="{controls:Loc 'shuttle-console-ftl-state-Available'}"
                                                 StyleClasses="SCMConsoleValue"
                                                 HorizontalAlignment="Right"/>
                             </controls:BoxContainer>
-                            <controls:GridContainer Columns="2" HSeparationOverride="6" VSeparationOverride="2" Margin="0 2 0 2">
-                                <controls:Label Text="{controls:Loc 'shuttle-console-bss-distance'}" StyleClasses="SCMConsoleKey" HorizontalExpand="True"/>
-                                <controls:Label Name="MapBssDistance" StyleClasses="SCMConsoleValue" HorizontalAlignment="Right"/>
-                                <controls:Label Text="{controls:Loc 'shuttle-console-bss-jump'}" StyleClasses="SCMConsoleKey" HorizontalExpand="True"/>
-                                <controls:Label Name="MapBssJump" StyleClasses="SCMConsoleValue" HorizontalAlignment="Right"/>
-                                <controls:Label Text="{controls:Loc 'shuttle-console-bss-cooldown'}" StyleClasses="SCMConsoleKey" HorizontalExpand="True"/>
-                                <controls:Label Name="MapBssCooldown" StyleClasses="SCMConsoleValue" HorizontalAlignment="Right"/>
-                            </controls:GridContainer>
-                            <controls:Button Name="MapJumpTarget" StyleClasses="SCMConsoleStick SCMLampYellow"
-                                             MinHeight="22"
-                                             HorizontalExpand="True"
-                                             Text="{controls:Loc 'shuttle-console-bss-jump-target'}"
-                                             ToolTip="{controls:Loc 'shuttle-console-bss-jump-target-description'}"/>
-                            <controls:GridContainer Columns="1" HSeparationOverride="3" VSeparationOverride="3">
+                            <controls:BoxContainer SeparationOverride="4">
+                                <controls:Label Name="MapPilotStatus" HorizontalExpand="True" StyleClasses="SCMConsoleValue" VerticalAlignment="Center"/>
+                                <controls:Button Name="MapPilotStop" StyleClasses="SCMConsoleStick SCMLampRed" Disabled="True"
+                                                 MinHeight="26" Text="{controls:Loc 'shuttle-console-autopilot-stop'}"
+                                                 ToolTip="{controls:Loc 'shuttle-console-autopilot-stop-description'}"/>
+                            </controls:BoxContainer>
+                            <controls:GridContainer Columns="2" HSeparationOverride="3" VSeparationOverride="3">
                                 <controls:Button Name="MapFTLButton" StyleClasses="SCMConsoleStickToggle SCMLampBlue"
                                                  ToggleMode="True"
-                                                 MinHeight="22"
+                                                 MinHeight="30"
                                                  HorizontalExpand="True"
-                                                 Text="{controls:Loc 'shuttle-console-bss-aim'}"/>
+                                                 Text="{controls:Loc 'shuttle-console-bss-aim'}" ToolTip="{controls:Loc 'shuttle-console-aim-tip'}"/>
                                 <!-- Mono - Autopilot -->
                                 <controls:Button Name="MapAutopilotButton" StyleClasses="SCMConsoleStickToggle SCMLampGreen"
                                                  ToggleMode="True"
-                                                 MinHeight="22"
+                                                 MinHeight="30"
                                                  HorizontalExpand="True"
-                                                 Text="{controls:Loc 'shuttle-console-bss-autopilot-aim'}"/>
+                                                 Text="{controls:Loc 'shuttle-console-aim-course'}" ToolTip="{controls:Loc 'shuttle-console-bss-autopilot-aim'}"/>
                             </controls:GridContainer>
                         </controls:BoxContainer>
-                    </ui:ConsoleFold>
+                    </controls:PanelContainer>
+                    <ui:ContactTargetBlock Name="MapTargetBlock" Caption="{controls:Loc 'shuttle-console-object-header'}" EmptyText="{controls:Loc 'shuttle-console-object-none'}"/>
+                    <controls:ScrollContainer Name="MapSettingsScroll" HScrollEnabled="False" VerticalExpand="True" ReserveScrollbarSpace="True">
+                        <controls:BoxContainer Orientation="Vertical" HorizontalExpand="True" Margin="0 0 10 0" SeparationOverride="5">
+                            <ui:ConsoleFold Name="MapBssPage" Foldable="False" Title="{controls:Loc 'shuttle-console-ftl-label'}">
+                                <controls:BoxContainer Orientation="Vertical" HorizontalExpand="True" SeparationOverride="3">
+                                    <controls:GridContainer Columns="2" HSeparationOverride="6" VSeparationOverride="2" Margin="0 2 0 2">
+                                        <controls:Label Text="{controls:Loc 'shuttle-console-bss-distance'}" StyleClasses="SCMConsoleKey" HorizontalExpand="True"/>
+                                        <controls:Label Name="MapBssDistance" StyleClasses="SCMConsoleValue" HorizontalAlignment="Right"/>
+                                        <controls:Label Text="{controls:Loc 'shuttle-console-bss-jump'}" StyleClasses="SCMConsoleKey" HorizontalExpand="True"/>
+                                        <controls:Label Name="MapBssJump" StyleClasses="SCMConsoleValue" HorizontalAlignment="Right"/>
+                                        <controls:Label Text="{controls:Loc 'shuttle-console-bss-cooldown'}" StyleClasses="SCMConsoleKey" HorizontalExpand="True"/>
+                                        <controls:Label Name="MapBssCooldown" StyleClasses="SCMConsoleValue" HorizontalAlignment="Right"/>
+                                    </controls:GridContainer>
+                                    <controls:Button Name="MapJumpTarget" Disabled="True" StyleClasses="SCMConsoleStick SCMLampYellow"
+                                                     MinHeight="28"
+                                                     HorizontalExpand="True"
+                                                     Text="{controls:Loc 'shuttle-console-bss-jump-target'}"
+                                                     ToolTip="{controls:Loc 'shuttle-console-bss-jump-target-description'}"/>
+                                </controls:BoxContainer>
+                            </ui:ConsoleFold>
+                            <ui:ConsoleFold Foldable="False" Title="{controls:Loc 'shuttle-console-map-display'}">
+                                <controls:GridContainer Columns="2" HSeparationOverride="3" VSeparationOverride="3">
+                                    <!-- SCM: the scan button is gone, the map refreshes by itself -->
+                                    <controls:Button Name="MapBeaconsButton" StyleClasses="SCMConsoleStickToggle"
+                                                     ToggleMode="True"
+                                                     Pressed="True"
+                                                     MinHeight="28"
+                                                     HorizontalExpand="True"
+                                                     Text="{controls:Loc 'shuttle-console-map-show-beacons'}"/>
+                                    <controls:Button Name="MapZonesButton" StyleClasses="SCMConsoleStickToggle"
+                                                     ToggleMode="True"
+                                                     Pressed="True"
+                                                     MinHeight="28"
+                                                     HorizontalExpand="True"
+                                                     Text="{controls:Loc 'shuttle-console-map-zones'}"/>
+                                    <controls:Button Name="MapRingsButton" StyleClasses="SCMConsoleStickToggle"
+                                                     ToggleMode="True"
+                                                     Pressed="True"
+                                                     MinHeight="28"
+                                                     HorizontalExpand="True"
+                                                     Text="{controls:Loc 'shuttle-console-map-rings'}"/>
+                                    <controls:Button Name="MapNebulaeButton" StyleClasses="SCMConsoleStickToggle"
+                                                     ToggleMode="True"
+                                                     Pressed="True"
+                                                     MinHeight="28"
+                                                     HorizontalExpand="True"
+                                                     Text="{controls:Loc 'shuttle-console-map-nebulae'}"/>
+                                    <controls:Button Name="MapBookmarksButton" StyleClasses="SCMConsoleStickToggle SCMLampYellow"
+                                                     ToggleMode="True" Pressed="True" MinHeight="28" HorizontalExpand="True"
+                                                     Text="{controls:Loc 'shuttle-console-bookmark-choose'}"
+                                                     ToolTip="{controls:Loc 'shuttle-console-bookmark-layer-tip'}"/>
+                                    <controls:Button Name="MapFitBookmarks" StyleClasses="SCMConsoleStick"
+                                                     MinHeight="28" HorizontalExpand="True" Disabled="True"
+                                                     Text="{controls:Loc 'shuttle-console-bookmark-fit'}"
+                                                     ToolTip="{controls:Loc 'shuttle-console-bookmark-fit-tip'}"/>
+                                </controls:GridContainer>
+                            </ui:ConsoleFold>
+                            <ui:ConsoleFold Name="MapRoutePage" Foldable="False" Title="{controls:Loc 'shuttle-console-map-target'}">
+                                <controls:BoxContainer Orientation="Vertical" HorizontalExpand="True" SeparationOverride="3">
+                                    <controls:BoxContainer Orientation="Horizontal" SeparationOverride="3">
+                                        <controls:Label Text="X" StyleClasses="SCMConsoleValue" VerticalAlignment="Center"/>
+                                        <ui:CoordinateMarqueeInput Name="MapTargetX" HorizontalExpand="True" MinWidth="72"/>
+                                        <controls:Label Text="Y" StyleClasses="SCMConsoleValue" VerticalAlignment="Center"/>
+                                        <ui:CoordinateMarqueeInput Name="MapTargetY" HorizontalExpand="True" MinWidth="72"/>
+                                        <controls:Button Name="MapTargetSet" StyleClasses="SCMConsoleThin"
+                                                         MinHeight="28"
+                                                         MinWidth="34"
+                                                         MaxWidth="34"
+                                                         ToolTip="{controls:Loc 'shuttle-console-set-target-description'}"
+                                                         TextAlign="Center"/>
+                                    </controls:BoxContainer>
+                                    <controls:BoxContainer Orientation="Horizontal" SeparationOverride="3">
+                                        <controls:Button Name="MapTargetHide" StyleClasses="SCMConsoleStickToggle"
+                                                         ToggleMode="True"
+                                                         MinHeight="28"
+                                                         HorizontalExpand="True"
+                                                         Text="{controls:Loc 'shuttle-console-hide-target'}"
+                                                         ToolTip="{controls:Loc 'shuttle-console-hide-target-description'}"/>
+                                        <controls:Button Name="MapTargetAutopilot" StyleClasses="SCMConsoleStick SCMLampGreen"
+                                                         MinHeight="28"
+                                                         HorizontalExpand="True"
+                                                         Text="{controls:Loc 'shuttle-console-fly-marker'}"
+                                                         ToolTip="{controls:Loc 'shuttle-console-target-autopilot-description'}"/>
+                                        <controls:Button Name="MapTargetClear" StyleClasses="SCMConsoleStick SCMLampRed"
+                                                         MinHeight="28"
+                                                         HorizontalExpand="True"
+                                                         Text="{controls:Loc 'shuttle-console-marker-clear-short'}"
+                                                         ToolTip="{controls:Loc 'shuttle-console-clear-target-description'}"/>
+                                    </controls:BoxContainer>
+                                    <controls:BoxContainer Name="MapBookmarks" Orientation="Vertical" SeparationOverride="3"/>
+                                </controls:BoxContainer>
+                            </ui:ConsoleFold>
+                            <!-- SCM: zoom lives on the map buttons, the slider stays for the zoom code -->
+                            <controls:Slider Name="MapZoomSlider" MinValue="0" MaxValue="1" Value="0" HorizontalExpand="True" MinWidth="92" Visible="False"/>
+                        </controls:BoxContainer>
+                    </controls:ScrollContainer>
                     <!-- SCM-end -->
                 </controls:BoxContainer>
             </controls:BoxContainer>

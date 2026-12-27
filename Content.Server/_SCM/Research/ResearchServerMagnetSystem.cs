@@ -1,4 +1,5 @@
 using Content.Server.Popups;
+using Content.Server.Power.EntitySystems; // SCM
 using Content.Server.Research.Disk;
 using Content.Server.Research.Systems;
 using Content.Shared.Examine;
@@ -24,6 +25,7 @@ public sealed partial class ResearchServerMagnetSystem : EntitySystem
 
     private const int MaxDisksPerScan = 15;
 
+    private readonly HashSet<EntityUid> _nearby = new(); // SCM
     private EntityQuery<ResearchDiskComponent> _diskQuery;
     private EntityQuery<PhysicsComponent> _physicsQuery;
 
@@ -92,11 +94,13 @@ public sealed partial class ResearchServerMagnetSystem : EntitySystem
         base.Update(frameTime);
 
         var curTime = _timing.CurTime;
-        var query = EntityQueryEnumerator<ResearchServerMagnetComponent, ResearchServerComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out var magnet, out var server, out var xform))
+        // SCM-start
+        var query = EntityQueryEnumerator<ResearchServerMagnetComponent>();
+        while (query.MoveNext(out var uid, out var magnet))
         {
-            if (magnet.NextScan > curTime)
+            if (magnet.NextScan > curTime || !TryComp<ResearchServerComponent>(uid, out var server))
                 continue;
+            // SCM-end
 
             magnet.NextScan = curTime + magnet.ScanDelay;
 
@@ -109,8 +113,17 @@ public sealed partial class ResearchServerMagnetSystem : EntitySystem
                 continue;
             }
 
+            // SCM-start
+            // The timeout above must still expire without disks or power.
+            if (Count<ResearchDiskComponent>() == 0 || !this.IsPowered(uid, EntityManager))
+                continue;
+
+            var xform = Transform(uid);
             var count = 0;
-            foreach (var near in _lookup.GetEntitiesInRange(uid, magnet.Range, LookupFlags.Dynamic | LookupFlags.Sundries))
+            _nearby.Clear();
+            _lookup.GetEntitiesInRange(uid, magnet.Range, _nearby, LookupFlags.Dynamic | LookupFlags.Sundries);
+            foreach (var near in _nearby)
+            // SCM-end
             {
                 if (count >= MaxDisksPerScan)
                     break;
@@ -122,10 +135,14 @@ public sealed partial class ResearchServerMagnetSystem : EntitySystem
                 if (!_physicsQuery.TryComp(near, out var physics) || physics.BodyStatus != BodyStatus.OnGround)
                     continue;
 
+                // SCM-start: overlapping magnets can see the same disk until the end of the tick.
+                if (!TryQueueDel(near))
+                    continue;
+                // SCM-end
+
                 var points = _disk.GetTotalPoints(near, disk);
                 _research.ModifyServerPoints(uid, points, server);
                 _popup.PopupEntity(Loc.GetString("research-server-magnet-absorbed", ("points", points)), uid);
-                QueueDel(near);
                 count++;
             }
         }

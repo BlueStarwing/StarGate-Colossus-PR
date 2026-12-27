@@ -6,11 +6,13 @@ namespace Content.Client.Viewport;
 
 public sealed partial class ScalingViewport
 {
+    private readonly HashSet<EntityUid> _wgLooseEntities = new(); // SCM
+
     /// <summary>
     /// Whether a planet's air layer below the observer has nothing in view, no grid and no loose entity, so its pass
     /// can be skipped: each pass is a whole render, and from orbit most of the layers are empty sky.
     /// </summary>
-    public static bool WgNothingInView(IEntityManager entities, EntityUid map, Box2 view) // SCM
+    public static bool WgNothingInView(IEntityManager entities, EntityUid map, Box2 view, HashSet<EntityUid>? scratch = null) // SCM
     {
         if (!entities.HasComponent<WGPlanetLayerComponent>(map)
             || entities.HasComponent<CEZGroundLayerComponent>(map)
@@ -45,7 +47,18 @@ public sealed partial class ScalingViewport
                 return false;
         }
 
-        return !entities.System<EntityLookupSystem>().AnyEntitiesIntersecting(mapComp.MapId, view);
+        // Every subscribed player leaves a non-rendering point on this map.
+        scratch ??= new HashSet<EntityUid>();
+        scratch.Clear();
+        entities.System<EntityLookupSystem>().GetEntitiesIntersecting(mapComp.MapId, view, scratch, LookupFlags.Uncontained);
+        foreach (var uid in scratch)
+        {
+            if (!entities.TryGetComponent(uid, out MetaDataComponent? meta) ||
+                meta.EntityPrototype?.ID != "CEZLevelEye")
+                return false;
+        }
+
+        return true;
         // SCM-end
     }
 }

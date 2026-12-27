@@ -34,6 +34,8 @@ using Robust.Shared.Prototypes;
 using Content.Shared._Crescent.ShipShields; // Forge
 using Robust.Shared.Timing; // Forge
 using Content.Server._Mono.NPC.HTN; // SCM
+using Content.Server._SCM.Shuttles; // SCM
+using Robust.Shared.Player; // SCM
 
 namespace Content.Server.Shuttles.Systems;
 
@@ -56,6 +58,7 @@ public sealed partial class ShuttleConsoleSystem : SharedShuttleConsoleSystem
     [Dependency] private ILogManager _log = default!;
     [Dependency] private CrewedShuttleSystem _crewedShuttle = default!;
     [Dependency] private IGameTiming _timing = default!; // Forge
+    [Dependency] private DockIndexSystem _dockIndex = default!; // SCM
 
     private ISawmill _sawmill = default!;
 
@@ -289,42 +292,61 @@ public sealed partial class ShuttleConsoleSystem : SharedShuttleConsoleSystem
     /// </summary>
     private void OnToggleFTLLock(EntityUid uid, ShuttleConsoleComponent component, ToggleFTLLockRequestMessage args)
     {
-        // Get the console's grid (shuttle)
-        var consoleXform = Transform(uid);
-        var shuttleGrid = consoleXform.GridUid;
-
-        Logger.GetSawmill("shuttle").Debug($"Server received FTL lock request with {args.DockedEntities.Count} entities, enabled={args.Enabled}");
-
-        // If the shuttleGrid is null, we can't do anything
-        if (shuttleGrid == null)
-        {
-            Logger.GetSawmill("shuttle").Debug($"Cannot toggle FTL lock: console {ToPrettyString(uid)} is not on a grid");
+        // SCM-start
+        if (Transform(uid).GridUid is not { } grid)
             return;
-        }
 
-        bool processedMainGrid = false;
-
-        // Process each entity in the request
-        foreach (var dockedEntityNet in args.DockedEntities)
+        // During startup only the lead shuttle has an FTL state. Check the entire chain before writing.
+        var visited = new HashSet<EntityUid> { grid };
+        var grids = new List<EntityUid> { grid };
+        var directCount = 1;
+        for (var i = 0; i < grids.Count; i++)
         {
-            var dockedEntity = GetEntity(dockedEntityNet);
-
-            // Check if this is the main shuttle grid
-            if (dockedEntity == shuttleGrid)
+            var current = grids[i];
+            if (TryComp<FTLComponent>(current, out var ftl) &&
+                ftl.State is FTLState.Starting or FTLState.Travelling or FTLState.Arriving)
             {
-                processedMainGrid = true;
+                if (_ui.IsUiOpen(uid, ShuttleConsoleUiKey.Key, args.Actor) && HasComp<ActorComponent>(args.Actor))
+                {
+                    var enabled = !TryComp<FTLLockComponent>(grid, out var sync) || sync.Enabled;
+                    var reply = new ToggleFTLLockRequestMessage(new List<NetEntity>(), enabled);
+                    _ui.ServerSendUiMessage(uid, ShuttleConsoleUiKey.Key, reply, args.Actor);
+                    _popup.PopupEntity(Loc.GetString("shuttle-console-in-ftl"), uid, args.Actor);
+                }
+                return;
             }
 
-            SetFTLLock(dockedEntity, args.Enabled);
-            Logger.GetSawmill("shuttle").Debug($"Setting FTL lock for {ToPrettyString(dockedEntity)} to {args.Enabled}");
+            if (_dockIndex.DocksOn(current) is not { } docks)
+                continue;
+
+            foreach (var dock in docks)
+            {
+                if (TryComp<DockingComponent>(dock, out var port) &&
+                    _xformQuery.TryGetComponent(port.DockedWith, out var other) &&
+                    other.GridUid is { } neighbor && visited.Add(neighbor))
+                    grids.Add(neighbor);
+            }
+
+            if (i == 0)
+                directCount = grids.Count;
         }
 
-        // If we didn't process the main grid yet, do it now
-        if (!processedMainGrid && shuttleGrid != null)
+        // Only the console grid and requested direct neighbors can change.
+        SetFTLLock(grid, args.Enabled);
+        if (directCount == 1)
+            return;
+
+        visited.Clear();
+        for (var i = 1; i < directCount; i++)
+            visited.Add(grids[i]);
+
+        foreach (var requested in args.DockedEntities)
         {
-            SetFTLLock(shuttleGrid.Value, args.Enabled);
-            Logger.GetSawmill("shuttle").Debug($"Setting FTL lock for main grid {ToPrettyString(shuttleGrid.Value)} to {args.Enabled}");
+            var target = GetEntity(requested);
+            if (visited.Remove(target))
+                SetFTLLock(target, args.Enabled);
         }
+        // SCM-end
     }
 
     /// <summary>

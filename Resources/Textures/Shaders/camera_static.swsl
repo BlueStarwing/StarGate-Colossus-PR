@@ -12,9 +12,10 @@ highp float noise(highp vec2 pos, highp float evolve) {
     highp float cx  = pos.x*e;
     highp float cy  = sin(pos.y*e * 376.0); // is this close enough to a 60hz interference? :smol:
 
+    if (cy == 0.0) return 0.0; // SCM
     highp float v2_2 = cx*2.4/cy*23.0+pow(abs(cy/22.4),3.3);
     highp float v2_1 = fract(fract(v2_2));
-    highp float v2 = fract(2.0/v2_1);
+    highp float v2 = v2_1 == 0.0 ? 0.0 : fract(2.0/v2_1); // SCM
     highp float v3 = fract(cx*evolve/pow(abs(cy),0.050));
 
     // Generate a "random" black or white value
@@ -25,15 +26,7 @@ highp float noise(highp vec2 pos, highp float evolve) {
 void fragment() {
     highp vec2 coords = FRAGCOORD.xy;
 
-    // Increase this number to test performance
-    int intensity = 1;
-
-    highp vec3 colour;
-    for (int i = 0; i < intensity; i++)
-        {
-        // Generate a black to white pixel
-        colour = vec3(noise(coords,TIME));
-        }
+    highp vec3 colour = vec3(noise(coords,TIME)); // SCM
 
     // Output to screen
     COLOR = vec4(colour,1.0);

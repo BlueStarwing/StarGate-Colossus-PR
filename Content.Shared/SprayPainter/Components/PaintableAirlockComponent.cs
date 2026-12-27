@@ -5,7 +5,7 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Shared.SprayPainter.Components;
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true)] // SCM
 public sealed partial class PaintableAirlockComponent : Component
 {
     /// <summary>
@@ -21,4 +21,16 @@ public sealed partial class PaintableAirlockComponent : Component
     /// </summary>
     [DataField(required: true), AutoNetworkedField]
     public ProtoId<DepartmentPrototype>? Department;
+
+    // SCM-start
+    [DataField, AutoNetworkedField]
+    public Color PaintColor = Color.White;
+
+    [DataField, AutoNetworkedField]
+    public ProtoId<DepartmentPrototype>? OriginalDepartment;
+
+    // Client-only, captured before replacing the native sprite.
+    public Robust.Shared.Utility.ResPath? OriginalRsi;
+    public Color? OriginalBaseColor;
+    // SCM-end
 }

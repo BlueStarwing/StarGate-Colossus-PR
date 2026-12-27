@@ -104,6 +104,7 @@ public sealed partial class CEZLevelsSystem
             RaiseLocalEvent(mapUid, ref ev);
         }
 
+        _changedViewNetworks.Add(network.Owner); // SCM
         RaiseLocalEvent(network, new CEZLevelMapNetworkUpdatedEvent());
 
         return true;
@@ -159,6 +160,7 @@ public sealed partial class CEZLevelsSystem
         if (network.ZLevelByEntity.Remove(ent.Owner, out var depth))
         {
             network.ZLevels.Remove(depth);
+            _changedViewNetworks.Add(networkUid);
 
             if (network.ZLevels.TryGetValue(depth + 1, out var above)
                 && TryComp<CEZMapComponent>(above, out var aboveComp)
@@ -185,6 +187,8 @@ public sealed partial class CEZLevelsSystem
         }
 
         Dirty(networkUid, network);
+        if (!EntityManager.IsQueuedForDeletion(networkUid) && ent.Comp.Depth > network.SortedMin)
+            RaiseLocalEvent(networkUid, new CEZLevelMapNetworkUpdatedEvent { RemovedLevel = ent });
     }
     // SCM-end
 }
@@ -192,7 +196,10 @@ public sealed partial class CEZLevelsSystem
 /// <summary>
 /// Called on ZLevel Network Entity, when maps added or removed from network
 /// </summary>
-public sealed class CEZLevelMapNetworkUpdatedEvent : EntityEventArgs;
+public sealed class CEZLevelMapNetworkUpdatedEvent : EntityEventArgs
+{
+    public Entity<CEZMapComponent>? RemovedLevel { get; init; } // SCM
+}
 
 /// <summary>
 /// Called on map, when it added to ZNetwork

@@ -19,7 +19,25 @@ public readonly record struct RadioReceiveEvent(
     LanguagePrototype Language,
     EntityUid RadioSource,
     List<EntityUid> Receivers // Corvax-TTS
-);
+)
+// SCM-start
+{
+    // Only the two shared versions are immutable for this transmission.
+    private MsgChatMessage ClearPacket { get; } = MsgChatMessage.ForBroadcast(OriginalChatMsg);
+    private MsgChatMessage ObfuscatedPacket { get; } = MsgChatMessage.ForBroadcast(LanguageObfuscatedChatMsg);
+
+    public MsgChatMessage GetPacket(ChatMessage message)
+    {
+        if (ReferenceEquals(message, ClearPacket.Message))
+            return ClearPacket;
+
+        if (ReferenceEquals(message, ObfuscatedPacket.Message))
+            return ObfuscatedPacket;
+
+        return new MsgChatMessage { Message = message };
+    }
+}
+// SCM-end
 // Einstein Engines - Language end
 
 /// <summary>

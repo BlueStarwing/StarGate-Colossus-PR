@@ -16,7 +16,6 @@ public sealed partial class WGCavernEyeSystem : EntitySystem
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private CEZLevelsSystem _zLevels = default!;
-    [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private BiomeSystem _biome = default!;
 
     /// <summary>Tiles past the viewer's view of the ground at which a hole brings the cavern in.</summary>
@@ -50,8 +49,8 @@ public sealed partial class WGCavernEyeSystem : EntitySystem
 
         _nextCheck = _timing.CurTime + CheckInterval;
 
-        var query = EntityQueryEnumerator<CEZLevelViewerComponent, ActorComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out _, out _, out var xform))
+        var query = EntityQueryEnumerator<CEZLevelViewerComponent, ActorComponent>(); // SCM
+        while (query.MoveNext(out var uid, out _, out _)) // SCM
         {
             var seeing = CompOrNull<WGCavernViewerComponent>(uid)?.Ground;
 
@@ -64,7 +63,7 @@ public sealed partial class WGCavernEyeSystem : EntitySystem
             }
 
             // A change rebuilds the viewer's eyes, which asks SeesCavern again and records the answer.
-            if (Sees(uid, view.Ground, _transform.GetWorldPosition(xform), view.Scale) != (seeing == view.Ground))
+            if (Sees(uid, view.Ground, view.Position, view.Scale) != (seeing == view.Ground)) // SCM
                 _zLevels.WgQueueViewerUpdate(uid);
         }
     }

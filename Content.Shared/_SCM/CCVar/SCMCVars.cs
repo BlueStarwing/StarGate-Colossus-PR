@@ -55,6 +55,11 @@ public sealed class SCMCVars
     public static readonly CVarDef<string> RpFavoriteInteractions =
         CVarDef.Create("scm.rp_favorite_interactions", string.Empty, CVar.ARCHIVE | CVar.CLIENTONLY);
 
+    // SCM-start
+    public static readonly CVarDef<string> SprayPainterFavorites =
+        CVarDef.Create("scm.spray_painter_favorites", string.Empty, CVar.ARCHIVE | CVar.CLIENTONLY);
+    // SCM-end
+
     public static readonly CVarDef<string> DeliveryFavorites =
         CVarDef.Create("scm.delivery_favorites", string.Empty, CVar.ARCHIVE | CVar.CLIENTONLY);
 

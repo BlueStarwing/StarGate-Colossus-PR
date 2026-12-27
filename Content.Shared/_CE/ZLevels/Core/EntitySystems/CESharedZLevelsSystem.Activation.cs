@@ -29,6 +29,7 @@ public abstract partial class CESharedZLevelsSystem
         if (_net.IsServer) // SCM
             SubscribeLocalEvent<CEZPhysicsComponent, ComponentStartup>(SCMOnBodyStartup); // SCM
         SubscribeLocalEvent<CEZPhysicsComponent, ComponentShutdown>(OnShutdown);
+        SubscribeLocalEvent<CEZPhysicsComponent, EntityUnpausedEvent>(OnBodyUnpaused); // SCM
 
         SubscribeLocalEvent<CEZPhysicsComponent, AnchorStateChangedEvent>(OnAnchorStateChanged);
         SubscribeLocalEvent<CEZPhysicsComponent, PhysicsBodyTypeChangedEvent>(OnPhysicsBodyTypeChanged);
@@ -60,6 +61,9 @@ public abstract partial class CESharedZLevelsSystem
 
     private void SCMCheckSpawnGround()
     {
+        if (_scmDeckSupports.Count != 0) // SCM
+            SCMCheckDeckSupports(); // SCM
+
         foreach (var uid in _scmSpawnGroundChecks)
         {
             if (TerminatingOrDeleted(uid)
@@ -86,8 +90,17 @@ public abstract partial class CESharedZLevelsSystem
     }
     // SCM-end
 
+    // SCM-start
+    private void OnBodyUnpaused(Entity<CEZPhysicsComponent> body, ref EntityUnpausedEvent args)
+    {
+        if (_activeBodiesSet.Contains(body) && _zMapQuery.HasComp(Transform(body).MapUid))
+            SCMQueueSupportCheck(body);
+    }
+    // SCM-end
+
     private void OnShutdown(Entity<CEZPhysicsComponent> entity, ref ComponentShutdown args)
     {
+        _scmDeckSupports.Remove(entity.Owner); // SCM
         WGRaised.Remove(entity); // WOLFGATE(Performance): a deleted entity leaves the sprite passes
         _wgOnSlope.Remove(entity); // WOLFGATE(Performance): a deleted body leaves the slope set
         SleepBody((entity, entity));
@@ -95,6 +108,8 @@ public abstract partial class CESharedZLevelsSystem
 
     private void OnAnchorStateChanged(Entity<CEZPhysicsComponent> entity, ref AnchorStateChangedEvent args)
     {
+        if (args.Anchored) // SCM
+            _scmDeckSupports.Remove(entity.Owner); // SCM
         RefreshBody(entity);
     }
 
@@ -105,6 +120,7 @@ public abstract partial class CESharedZLevelsSystem
 
     private void OnParentChanged(Entity<CEZPhysicsComponent> entity, ref EntParentChangedMessage args)
     {
+        _scmDeckSupports.Remove(entity.Owner); // SCM
         RefreshBody(entity);
         SnapOutOfTransitMap(entity);
 
@@ -186,8 +202,16 @@ public abstract partial class CESharedZLevelsSystem
         entity.Comp.Sleeping = true;
         entity.Comp.SleepTimer = 0f;
 
-        if (_activeBodiesSet.Remove(entity)) // SCM: most bodies put to sleep were never active, don't scan the list for them
-            _activeBodies.Remove(entity);
+        // SCM-start: UpdateZPhysics walks backwards. Preserve order when a different body goes to sleep.
+        if (!_activeBodiesSet.Remove(entity))
+            return;
+
+        var last = _activeBodies.Count - 1;
+        if (last >= 0 && _activeBodies[last] == entity.Owner)
+            _activeBodies.RemoveAt(last);
+        else
+            _activeBodies.Remove(entity.Owner);
+        // SCM-end
     }
 
     [PublicAPI]

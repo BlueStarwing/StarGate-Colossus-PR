@@ -1,3 +1,4 @@
+using System.Linq; // SCM
 using Content.Shared._SCM.SprayPainter; // SCM
 using Content.Shared.Decals; // SCM
 using Content.Shared.DoAfter;
@@ -23,7 +24,7 @@ public sealed partial class SprayPainterComponent : Component
     /// Pipe color chosen to spray with.
     /// </summary>
     [DataField, AutoNetworkedField]
-    public string? PickedColor;
+    public string? PickedColor; // SCM: palette key or #RRGGBB
 
     /// <summary>
     /// Pipe colors that can be selected.
@@ -39,6 +40,63 @@ public sealed partial class SprayPainterComponent : Component
     public int Index;
 
     // SCM-start
+    [AutoNetworkedField]
+    public SprayPainterSampleTarget Sampling;
+
+    [DataField, AutoNetworkedField]
+    public Color AirlockColor = Color.White;
+
+    [DataField, AutoNetworkedField]
+    public bool KeepAirlockStyle = true;
+
+    [DataField, AutoNetworkedField]
+    public bool RestoreAirlock;
+
+    [DataField, AutoNetworkedField]
+    public bool RestorePipe;
+
+    [DataField, AutoNetworkedField]
+    public SprayPainterSampleTarget StorageMode;
+
+    [DataField, AutoNetworkedField]
+    public string CrateFinish = string.Empty;
+
+    [DataField, AutoNetworkedField]
+    public string LockerFinish = string.Empty;
+
+    [DataField, AutoNetworkedField]
+    public string CanisterFinish = string.Empty;
+
+    [DataField, AutoNetworkedField]
+    public Color CrateColor = Color.White;
+
+    [DataField, AutoNetworkedField]
+    public Color LockerColor = Color.White;
+
+    [DataField, AutoNetworkedField]
+    public Color CanisterColor = Color.White;
+
+    [DataField]
+    public int StorageChargeCost = 1;
+
+    [DataField]
+    public TimeSpan StorageSprayTime = TimeSpan.FromSeconds(3);
+
+    public (string Finish, Color Tint) StorageChoice(SprayPainterSampleTarget mode) => mode switch
+    {
+        SprayPainterSampleTarget.Crates => (CrateFinish, CrateColor),
+        SprayPainterSampleTarget.Lockers => (LockerFinish, LockerColor),
+        SprayPainterSampleTarget.Canisters => (CanisterFinish, CanisterColor),
+        _ => (string.Empty, Color.White),
+    };
+
+    public bool TryGetPaintColor(string? key, out Color color)
+    {
+        color = default;
+        return key != null && (ColorPalette.TryGetValue(key, out color)
+            || key.Length == 7 && key[0] == '#' && key[1..].All(char.IsAsciiHexDigit) && Color.TryFromHex(key, out color));
+    }
+
     /// <summary>
     /// Whether clicking the floor paints decals, removes them, or does nothing.
     /// </summary>

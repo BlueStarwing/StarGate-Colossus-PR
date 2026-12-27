@@ -104,7 +104,7 @@ public sealed class ConsoleFold : BoxContainer
         base.Draw(handle);
         var box = PixelSizeBox;
         handle.DrawRect(box, HudPalette.Panel);
-        StyleBoxHud.DrawFrame(handle, box, MathF.Max(1, MathF.Round(UIScale)), HudPalette.LineDim);
+        StyleBoxHud.DrawFrame(handle, box, MathF.Max(1, MathF.Round(UIScale)), HudPalette.Border); // SCM
     }
 
     private void Apply()
@@ -128,6 +128,7 @@ public sealed class ConsoleFold : BoxContainer
             DefaultCursorShape = CursorShape.Hand;
             var box = HudThemeStyles.Header(null, true);
             box.Inset = 0;
+            box.LineColor = Color.FromHex("#486A6B"); // SCM
             PanelOverride = box;
         }
 

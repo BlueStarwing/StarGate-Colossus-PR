@@ -13,6 +13,6 @@ public sealed partial class SpreaderGridComponent : Component
     [DataField]
     public float UpdateSpacing = 1f;
 
-    [DataField]
+    [DataField(readOnly: true)] // SCM: accept old maps, rebuild runtime entity references on load.
     public Dictionary<ProtoId<EdgeSpreaderPrototype>, Queue<Entity<EdgeSpreaderComponent>>> SpreadQueues = new();
 }

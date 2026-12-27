@@ -55,23 +55,29 @@ namespace Content.Client.Actions
         {
             base.FrameUpdate(frameTime);
 
+            // SCM-start
+            var refreshActions = false;
             var worldActionQuery = EntityQueryEnumerator<WorldTargetActionComponent>();
             while (worldActionQuery.MoveNext(out var uid, out var action))
             {
-                UpdateAction(uid, action);
+                refreshActions |= UpdateActionData(uid, action);
             }
 
             var instantActionQuery = EntityQueryEnumerator<InstantActionComponent>();
             while (instantActionQuery.MoveNext(out var uid, out var action))
             {
-                UpdateAction(uid, action);
+                refreshActions |= UpdateActionData(uid, action);
             }
 
             var entityActionQuery = EntityQueryEnumerator<EntityTargetActionComponent>();
             while (entityActionQuery.MoveNext(out var uid, out var action))
             {
-                UpdateAction(uid, action);
+                refreshActions |= UpdateActionData(uid, action);
             }
+
+            if (refreshActions)
+                ActionsUpdated?.Invoke();
+            // SCM-end
         }
 
         private void OnInstantHandleState(EntityUid uid, InstantActionComponent component, ref ComponentHandleState args)
@@ -149,19 +155,24 @@ namespace Content.Client.Actions
             UpdateAction(uid, component);
         }
 
+        // SCM-start
         public override void UpdateAction(EntityUid? actionId, BaseActionComponent? action = null)
         {
+            if (UpdateActionData(actionId, action))
+                ActionsUpdated?.Invoke();
+        }
+
+        private bool UpdateActionData(EntityUid? actionId, BaseActionComponent? action)
+        {
             if (!ResolveActionData(actionId, ref action))
-                return;
+                return false;
 
             action.IconColor = action.Charges < 1 ? action.DisabledIconColor : action.OriginalIconColor;
 
             base.UpdateAction(actionId, action);
-            if (_playerManager.LocalEntity != action.AttachedEntity)
-                return;
-
-            ActionsUpdated?.Invoke();
+            return _playerManager.LocalEntity == action.AttachedEntity;
         }
+        // SCM-end
 
         private void HandleComponentState(EntityUid uid, ActionsComponent component, ref ComponentHandleState args)
         {

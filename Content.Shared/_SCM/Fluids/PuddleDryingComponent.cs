@@ -9,7 +9,7 @@ namespace Content.Shared._SCM.Fluids;
 /// dry out once <see cref="Delay"/> has passed since the puddle appeared. Water keeps evaporating as before.
 /// </summary>
 [RegisterComponent, NetworkedComponent]
-[AutoGenerateComponentState, AutoGenerateComponentPause]
+[AutoGenerateComponentState] // SCM
 public sealed partial class PuddleDryingComponent : Component
 {
     /// <summary>
@@ -21,13 +21,18 @@ public sealed partial class PuddleDryingComponent : Component
     /// <summary>
     /// How many units of each reagent dry out per second, the same as water evaporates.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField] // SCM
     public FixedPoint2 Speed = FixedPoint2.New(0.3);
 
     /// <summary>
     /// When the puddle starts to dry out, set when it appears.
     /// </summary>
+    // SCM-start
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoNetworkedField]
+    public TimeSpan? DryingStart;
+
+    // Server-only. Keep the next dose through a refill or a grid save.
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer))]
-    [AutoNetworkedField, AutoPausedField]
-    public TimeSpan DryingStart;
+    public TimeSpan? NextDrying;
+    // SCM-end
 }

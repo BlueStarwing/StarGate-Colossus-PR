@@ -1,0 +1,215 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Original stencil lettering for Sector Coloss",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "number0"
+    },
+    {
+      "name": "number1"
+    },
+    {
+      "name": "number2"
+    },
+    {
+      "name": "number3"
+    },
+    {
+      "name": "number4"
+    },
+    {
+      "name": "number5"
+    },
+    {
+      "name": "number6"
+    },
+    {
+      "name": "number7"
+    },
+    {
+      "name": "number8"
+    },
+    {
+      "name": "number9"
+    },
+    {
+      "name": "lettera"
+    },
+    {
+      "name": "letterb"
+    },
+    {
+      "name": "letterc"
+    },
+    {
+      "name": "letterd"
+    },
+    {
+      "name": "lettere"
+    },
+    {
+      "name": "letterf"
+    },
+    {
+      "name": "letterg"
+    },
+    {
+      "name": "letterh"
+    },
+    {
+      "name": "letteri"
+    },
+    {
+      "name": "letterj"
+    },
+    {
+      "name": "letterk"
+    },
+    {
+      "name": "letterl"
+    },
+    {
+      "name": "letterm"
+    },
+    {
+      "name": "lettern"
+    },
+    {
+      "name": "lettero"
+    },
+    {
+      "name": "letterp"
+    },
+    {
+      "name": "letterq"
+    },
+    {
+      "name": "letterr"
+    },
+    {
+      "name": "letters"
+    },
+    {
+      "name": "lettert"
+    },
+    {
+      "name": "letteru"
+    },
+    {
+      "name": "letterv"
+    },
+    {
+      "name": "letterw"
+    },
+    {
+      "name": "letterx"
+    },
+    {
+      "name": "lettery"
+    },
+    {
+      "name": "letterz"
+    },
+    {
+      "name": "symbolampersand"
+    },
+    {
+      "name": "symbolasterix"
+    },
+    {
+      "name": "symboldash"
+    },
+    {
+      "name": "symbolequals"
+    },
+    {
+      "name": "symbolexclaim"
+    },
+    {
+      "name": "symbolhash"
+    },
+    {
+      "name": "symbolspeso"
+    },
+    {
+      "name": "symbolmultiocular"
+    },
+    {
+      "name": "symbolplus"
+    },
+    {
+      "name": "symbolquestion"
+    },
+    {
+      "name": "cyrillic02"
+    },
+    {
+      "name": "cyrillic04"
+    },
+    {
+      "name": "cyrillic05"
+    },
+    {
+      "name": "cyrillic07"
+    },
+    {
+      "name": "cyrillic08"
+    },
+    {
+      "name": "cyrillic09"
+    },
+    {
+      "name": "cyrillic10"
+    },
+    {
+      "name": "cyrillic11"
+    },
+    {
+      "name": "cyrillic13"
+    },
+    {
+      "name": "cyrillic17"
+    },
+    {
+      "name": "cyrillic21"
+    },
+    {
+      "name": "cyrillic22"
+    },
+    {
+      "name": "cyrillic24"
+    },
+    {
+      "name": "cyrillic25"
+    },
+    {
+      "name": "cyrillic26"
+    },
+    {
+      "name": "cyrillic27"
+    },
+    {
+      "name": "cyrillic28"
+    },
+    {
+      "name": "cyrillic29"
+    },
+    {
+      "name": "cyrillic30"
+    },
+    {
+      "name": "cyrillic31"
+    },
+    {
+      "name": "cyrillic32"
+    },
+    {
+      "name": "cyrillic33"
+    }
+  ]
+}

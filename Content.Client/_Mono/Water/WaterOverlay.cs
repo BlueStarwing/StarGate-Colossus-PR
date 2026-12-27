@@ -146,7 +146,10 @@ public sealed partial class WaterOverlay : GridOverlay
 
     private bool PrepareOceanTile(TileRef tile)
     {
-        var column = _wgWater.At(tile.GridUid, tile.GridIndices, tile.Tile);
+        // Neighbours are sampled before their own quads. Reuse the column within this grid draw.
+        var column = _wgNeighbours.Count > 0 && _wgNeighbours.TryGetValue(tile.GridIndices, out var cached)
+            ? cached.Water
+            : _wgWater.At(tile.GridUid, tile.GridIndices, tile.Tile);
         if (column.Frozen)
             return false;
 
@@ -316,13 +319,14 @@ public sealed partial class WaterOverlay : GridOverlay
     private List<Box2> WgVisibleWater(Entity<MapGridComponent> grid, Box2Rotated world)
     {
         _wgWetBounds.Clear();
-        var rain = _entManager.HasComponent<MapComponent>(grid.Owner) &&
+        var isMap = _entManager.HasComponent<MapComponent>(grid.Owner);
+        var rain = isMap &&
                    _wgOverlays.TryGetOverlay<WGGroundCoverOverlay>(out var cover) ? cover.GetRain(grid.Owner) : 0f;
         _oceanShader.SetParameter("WG_RAIN", rain);
         _wgSurfaces ??= _entManager.System<WGLiquidNetworkSystem>();
         var local = _xformSystem.GetInvWorldMatrix(grid.Owner).TransformBox(world);
         // Planet maps have no grid fixtures, so their collision bounds can be empty.
-        var bounds = _entManager.HasComponent<MapComponent>(grid.Owner) ? local : local.Intersect(grid.Comp.LocalAABB);
+        var bounds = isMap ? local : local.Intersect(grid.Comp.LocalAABB);
         var min = bounds.BottomLeft;
         var max = bounds.TopRight;
         if (min.X >= max.X || min.Y >= max.Y)
@@ -480,6 +484,8 @@ public sealed partial class WaterOverlay : GridOverlay
             var shader = _proto.Index(DiverShader).InstanceUnique();
             // Put the waterline and tile edges outside the sprite, including oversized equipment.
             shader.SetParameter("TILE_RECT", new Vector4(-32f, -32f, 32f, 32f));
+            shader.SetParameter("DRY_CORNERS", Vector4.Zero); // SCM
+            shader.SetParameter("SCREEN_TO_TILE", default(Matrix3x2)); // SCM: every diver pixel is inside the water.
             shader.SetParameter("GROUND", 0f);
             shader.SetParameter("SUBMERGE_HEIGHT", 32f);
             shader.SetParameter("TINT", _wgTiles.GetContentTileDefinition(tile).WGWaterColor);

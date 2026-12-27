@@ -26,8 +26,33 @@ public sealed partial class ParallaxBakeSystem : EntitySystem
     private readonly Dictionary<string, Baked> _baked = new();
     private readonly List<string> _expired = new();
 
+    // SCM-start
+    internal const string StarShader = "SCMZoneStarsBaked";
+    // 0.25% distant, 0.65% foreground. Wisps still slide in front at 0.8%.
+    private const float NearParallaxDelta = 0.004f;
+    private ShaderInstance? _stars;
+    private Vector4 _starTile;
+    // SCM-end
+
     private float _density;
     private TimeSpan _densityChanged;
+
+    // SCM-start
+    internal ShaderInstance GetStarShader(Vector2 fromHome, Vector2 tileSize)
+    {
+        // All zones share this tile. A blend must keep the same phase on both sides.
+        var offset = fromHome * NearParallaxDelta / tileSize;
+        var tile = new Vector4(offset, tileSize.X, tileSize.Y);
+        if (_stars == null || tile != _starTile)
+        {
+            _stars ??= _proto.Index<ShaderPrototype>(StarShader).InstanceUnique();
+            _stars.SetParameter("starTile", tile);
+            _starTile = tile;
+        }
+
+        return _stars;
+    }
+    // SCM-end
 
     public override void Shutdown()
     {
@@ -39,6 +64,8 @@ public sealed partial class ParallaxBakeSystem : EntitySystem
         }
 
         _baked.Clear();
+        _stars?.Dispose(); // SCM
+        _stars = null; // SCM
     }
 
     public override void FrameUpdate(float frameTime)
@@ -83,9 +110,13 @@ public sealed partial class ParallaxBakeSystem : EntitySystem
                 return baked.Target.Texture;
         }
 
+        // SCM-start
+        // The two star planes are linear intensities. Keep bilinear filtering in that same space.
+        var format = shader == "SCMZoneStars" ? RenderTargetColorFormat.Rgba8 : RenderTargetColorFormat.Rgba8Srgb;
         var target = _clyde.CreateRenderTarget(
             new Vector2i(size, size),
-            new RenderTargetFormatParameters(RenderTargetColorFormat.Rgba8Srgb),
+            new RenderTargetFormatParameters(format),
+            // SCM-end
             new TextureSampleParameters { Filter = true, WrapMode = TextureWrapMode.Repeat },
             "scm-parallax-bake");
 

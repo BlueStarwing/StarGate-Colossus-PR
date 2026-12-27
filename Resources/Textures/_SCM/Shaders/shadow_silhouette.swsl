@@ -9,7 +9,8 @@ void fragment() {
     highp float distanceFade = smoothstep(0.0, 0.68, UV2.y);
     highp vec2 edge = min(UV2, 1.0 - UV2);
     highp float spread = blurPixels > 0.0 ? blurPixels : 0.65 + 1.85 * distanceFade;
-    highp float rows = blurPixels > 0.0 ? 63.0 : 34.0;
+    // The projected region can shrink to half a cell as the feet move to the centre.
+    highp float rows = blurPixels > 0.0 ? 63.0 : 31.5;
     highp vec2 radius = min(edge * vec2(63.0, rows), vec2(spread)) * TEXTURE_PIXEL_SIZE;
     highp vec2 dx = vec2(radius.x, 0.0);
     highp vec2 dy = vec2(0.0, radius.y);

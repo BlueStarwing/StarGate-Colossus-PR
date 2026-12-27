@@ -34,6 +34,10 @@ public sealed partial class ShuttleMapControl
         shader.SetParameter("parallaxCenter", planet.Position);
         shader.SetParameter("viewportMin", planet.Position - size / 2f);
         shader.SetParameter("viewportSize", size);
+        // SCM-start
+        if (planet.Shader == "RockyPlanet")
+            shader.SetParameter("plotPixelWidth", 1f / Math.Max(1, Math.Max(PixelWidth, PixelHeight)));
+        // SCM-end
 
         var box = new UIBox2(Vector2.Zero, PixelSize);
         handle.DrawRect(box, Color.Black);

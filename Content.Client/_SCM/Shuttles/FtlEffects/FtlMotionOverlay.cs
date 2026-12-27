@@ -32,6 +32,7 @@ public sealed partial class FtlMotionOverlay : Overlay
     private readonly Dictionary<EntityUid, Hull> _hulls = new();
     private readonly List<EntityUid> _expired = new();
     private readonly List<DrawVertexUV2D> _build = new();
+    private readonly List<(Hull Hull, Matrix3x2 Transform)> _moving = new(4); // SCM
 
     public override OverlaySpace Space => OverlaySpace.WorldSpace;
     public override bool RequestScreenTexture => true;
@@ -49,6 +50,7 @@ public sealed partial class FtlMotionOverlay : Overlay
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
+        _moving.Clear(); // SCM
         _expired.Clear();
         foreach (var uid in _hulls.Keys)
         {
@@ -70,6 +72,10 @@ public sealed partial class FtlMotionOverlay : Overlay
             return;
         var handle = args.WorldHandle;
         _erase.SetParameter("background", _background.Background);
+        // SCM-start
+        // Erase all originals first. A docked grid can move across another grid's original hull.
+        handle.UseShader(_erase);
+        // SCM-end
         var query = _entities.EntityQueryEnumerator<FtlDepartureComponent, MapGridComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var effect, out var grid, out var xform))
         {
@@ -91,7 +97,6 @@ public sealed partial class FtlMotionOverlay : Overlay
                 BuildHull(uid, grid, hull);
 
             // -- Закрашиваем фоном спрайты, вылезающие за края тайлов, не заливая промежутки между крыльями
-            handle.UseShader(_erase);
             handle.SetTransform(matrix);
             DrawHull(handle, hull.Vertices);
 
@@ -110,10 +115,17 @@ public sealed partial class FtlMotionOverlay : Overlay
             hull.Shader.SetParameter("originPixels", origin);
             hull.Shader.SetParameter("rightPixels", right);
             hull.Shader.SetParameter("forwardPixels", forward);
+            // SCM-start
+            _moving.Add((hull, moved));
+        }
+
+        foreach (var (hull, moved) in _moving)
+        {
             handle.UseShader(hull.Shader);
             handle.SetTransform(moved);
             DrawHull(handle, hull.Vertices);
         }
+        // SCM-end
         handle.UseShader(null);
         handle.SetTransform(Matrix3x2.Identity);
     }

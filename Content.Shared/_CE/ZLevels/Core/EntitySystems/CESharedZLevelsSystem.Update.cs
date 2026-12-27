@@ -43,6 +43,11 @@ public abstract partial class CESharedZLevelsSystem
                 continue;
             }
 
+            // SCM-start
+            if (IsPaused(uid))
+                continue;
+            // SCM-end
+
             if (!_zMapQuery.HasComp(xform.MapUid))
             {
                 // WOLFGATE(Planets) START: z-motion carried off the z-network is cleared, not kept for the next planet.

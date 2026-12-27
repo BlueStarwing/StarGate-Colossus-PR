@@ -30,6 +30,32 @@ public abstract partial class SharedMaterialStorageSystem : EntitySystem
     /// </summary>
     private const int DefaultSheetVolume = 100;
 
+    // SCM-start
+    /// <summary>One stationary pickup pass. Ownership may change between scans, even on the same tick.</summary>
+    public struct MagnetScan(SharedMaterialStorageSystem storage, EntityUid? home)
+    {
+        private EntityUid _lastGrid;
+        private bool _allowed;
+
+        public bool CanTake(EntityUid item, TransformComponent transform)
+        {
+            if (transform.GridUid is not { } grid || grid == home)
+                return true;
+
+            if (_lastGrid != grid)
+            {
+                _lastGrid = grid;
+                _allowed = storage.IsSalvageGrid(grid);
+            }
+
+            return _allowed && storage.IsLooseSalvage(grid, item, transform);
+        }
+    }
+
+    protected virtual bool IsSalvageGrid(EntityUid grid) => false;
+    protected virtual bool IsLooseSalvage(EntityUid grid, EntityUid item, TransformComponent transform) => false;
+    // SCM-end
+
     /// <inheritdoc/>
     public override void Initialize()
     {

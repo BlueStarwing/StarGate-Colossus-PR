@@ -12,16 +12,30 @@ void fragment() {
     highp vec2 offset = vec2(0.0);
     for (int i = 0; i < 8; i++) {
         if (strength[i] <= 0.0) {
-            continue;
+            break; // SCM: the overlay packs visible waves first.
         }
         highp vec2 delta = FRAGCOORD.xy - center[i];
         highp float dist = length(delta);
-        highp float x = (dist - radius[i]) / max(thickness[i], 1.0);
+        // SCM-start
+        highp float width = max(thickness[i], 1.0);
+        highp float x = (dist - radius[i]) / width;
         if (abs(x) > 3.0) {
             continue;
         }
         highp float wave = x * exp(-x * x * 2.5);
-        offset += delta / max(dist, 0.001) * wave * strength[i];
+        // The front initially crosses its own centre. Fade the direction there instead of flipping it.
+        offset += delta / max(dist, width) * wave * strength[i];
+        // SCM-end
     }
-    COLOR = vec4(zTextureSpec(sceneTexture, (FRAGCOORD.xy - offset) * SCREEN_PIXEL_SIZE).rgb, 1.0);
+    // SCM-start
+    // The overlay preserves the scene outside the rings.
+    if (offset.x == 0.0 && offset.y == 0.0) discard;
+
+    highp vec2 uv = FRAGCOORD.xy * SCREEN_PIXEL_SIZE;
+    highp vec2 shift = offset * SCREEN_PIXEL_SIZE;
+    highp vec2 edge = min(uv, 1.0 - uv) - 1.5 * SCREEN_PIXEL_SIZE;
+    highp vec2 ramp = clamp(edge / (3.0 * abs(shift) + SCREEN_PIXEL_SIZE), 0.0, 1.0);
+    uv -= shift * ramp * (2.0 - ramp);
+    COLOR = zTextureSpec(sceneTexture, uv);
+    // SCM-end
 }

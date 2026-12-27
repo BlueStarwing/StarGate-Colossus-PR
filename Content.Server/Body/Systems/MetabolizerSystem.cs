@@ -100,7 +100,7 @@ namespace Content.Server.Body.Systems
             foreach (var (uid, metab) in _dueMetabolizers)
             {
                 // An earlier effect may have postponed this update.
-                if (_gameTiming.CurTime < metab.NextUpdate)
+                if (now < metab.NextUpdate)
                     continue;
                 // SCM-end
 
@@ -163,7 +163,15 @@ namespace Content.Server.Body.Systems
 
             // randomize the reagent list so we don't have any weird quirks
             // like alphabetical order or insertion order mattering for processing
-            var list = solution.Contents.ToArray();
+            // SCM-start: effects can change the solution, so always shuffle an independent snapshot.
+            var contents = solution.Contents;
+            scoped Span<ReagentQuantity> list = contents.Count switch
+            {
+                1 => [contents[0]],
+                2 => [contents[0], contents[1]],
+                _ => contents.ToArray().AsSpan()
+            };
+            // SCM-end
             _random.Shuffle(list);
 
             int reagents = 0;
@@ -254,7 +262,7 @@ namespace Content.Server.Body.Systems
                 }
             }
 
-            _solutionContainerSystem.UpdateChemicals(soln.Value);
+            _solutionContainerSystem.UpdateChemicals(soln.Value, needsReactionsProcessing: soln.Value.Comp.Solution.Contents.Count != 0); // SCM
         }
     }
 

@@ -93,7 +93,7 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
         SubscribeLocalEvent<PuddleComponent, SpreadNeighborsEvent>(OnPuddleSpread);
         SubscribeLocalEvent<PuddleComponent, SlipEvent>(OnPuddleSlip);
 
-        SubscribeLocalEvent<EvaporationComponent, MapInitEvent>(OnEvaporationMapInit);
+        InitializeEvaporation(); // SCM
 
         InitializeTransfers();
     }
@@ -147,7 +147,8 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
             // Resolve all our neighbours first, so we can use their properties to decide who to operate on first.
             foreach (var neighbor in args.Neighbors)
             {
-                if (!_puddleQuery.TryGetComponent(neighbor, out var puddle) ||
+                if (EntityManager.IsQueuedForDeletion(neighbor) || // SCM
+                    !_puddleQuery.TryGetComponent(neighbor, out var puddle) ||
                     !_solutionContainerSystem.ResolveSolution(neighbor, puddle.SolutionName, ref puddle.Solution,
                         out var neighborSolution) ||
                     CanFullyEvaporate(neighborSolution))
@@ -266,11 +267,10 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
+        // SCM-start
         foreach (var ent in _deletionQueue)
-        {
-            UpdateFlammability(ent, null);
             Del(ent);
-        }
+        // SCM-end
 
         _deletionQueue.Clear();
 
@@ -284,12 +284,17 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
 
         if (args.Solution.Volume <= 0)
         {
-            _deletionQueue.Add(entity);
+            // SCM-start: clear the tile before another spill can replace this one.
+            UpdateFlammability(entity.Owner, null);
+            _schedule.Remove(entity);
+            if (!EntityManager.IsQueuedForDeletion(entity))
+                _deletionQueue.Add(entity);
+            // SCM-end
             return;
         }
 
         _deletionQueue.Remove(entity);
-        UpdateFlammability((entity.Owner, entity.Comp), args.Solution);
+        UpdateFlammability(entity.Owner, args.Solution); // SCM
         UpdateSlip((entity, entity.Comp), args.Solution);
         UpdateSlow(entity, args.Solution);
         UpdateEvaporation(entity, args.Solution);
@@ -351,18 +356,13 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
         _appearance.SetData(uid, PuddleVisuals.SolutionColor, color, appearance);
         _appearance.SetData(uid, PuddleVisuals.Reflectivity, reflectivity, appearance); // SCM
     }
-    private void UpdateFlammability(Entity<PuddleComponent?> entity, Solution? solution)
+
+    // SCM-start
+    private void UpdateFlammability(EntityUid uid, Solution? solution)
     {
-        if (solution is null)
-        {
-            _atmos.SetPuddleFlammabilityAtTile(entity.Owner, 0);
-            return;
-        }
-
-        var flammability = solution.GetSolutionFlammability(_prototypeManager);
-        _atmos.SetPuddleFlammabilityAtTile(entity.Owner, flammability);
-
+        _atmos.SetPuddleFlammabilityAtTile(uid, solution?.GetSolutionFlammability(_prototypeManager) ?? 0);
     }
+    // SCM-end
 
     private void UpdateSlip(Entity<PuddleComponent> entity, Solution solution)
     {
@@ -509,7 +509,7 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
         PuddleComponent? puddleComponent = null,
         SolutionContainerManagerComponent? sol = null)
     {
-        if (!Resolve(puddleUid, ref puddleComponent, ref sol))
+        if (EntityManager.IsQueuedForDeletion(puddleUid) || !Resolve(puddleUid, ref puddleComponent, ref sol)) // SCM
             return false;
 
         _solutionContainerSystem.EnsureAllSolutions((puddleUid, sol));
@@ -720,7 +720,7 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
                 continue;
             }
 
-            if (!puddleQuery.TryGetComponent(ent, out var puddle))
+            if (!puddleQuery.TryGetComponent(ent, out var puddle) || EntityManager.IsQueuedForDeletion(ent.Value)) // SCM
                 continue;
 
             if (TryAddSolution(ent.Value, solution, sound, puddleComponent: puddle))
@@ -774,7 +774,7 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
 
         while (anc.MoveNext(out var ent))
         {
-            if (!puddleQuery.HasComponent(ent.Value))
+            if (!puddleQuery.HasComponent(ent.Value) || EntityManager.IsQueuedForDeletion(ent.Value)) // SCM
                 continue;
 
             puddleUid = ent.Value;

@@ -196,6 +196,33 @@ public abstract partial class CESharedZLevelsSystem
         // SCM-end
     }
 
+    // SCM-start: a separate lower deck may leave without moving the body above.
+    private readonly record struct DeckSupport(EntityUid Grid, EntityUid Map, Vector2i Tile, Vector2? SlopePosition);
+    private readonly Dictionary<EntityUid, DeckSupport> _scmDeckSupports = new();
+
+    private void SCMCheckDeckSupports()
+    {
+        foreach (var (body, support) in _scmDeckSupports)
+        {
+            // The deck edge can cross the middle of a tile on the upper map.
+            // Compare relative contact, so a moving deck needn't wake a whole crowd.
+            if (_transformQuery.TryComp(support.Grid, out var deck) && deck.MapUid == support.Map &&
+                _gridQuery.TryComp(support.Grid, out var grid) && _transformQuery.TryComp(body, out var xform) &&
+                _map.TryGetTile(grid, support.Tile, out var tile) && !tile.IsEmpty)
+            {
+                var position = _transform.GetWorldPosition(xform);
+                if (support.SlopePosition is { } slope
+                    ? _map.WorldToLocal(support.Grid, grid, position) == slope
+                    : _map.WorldToTile(support.Grid, grid, position) == support.Tile)
+                    continue;
+            }
+
+            if (!IsPaused(body))
+                _scmSpawnGroundChecks.Add(body);
+        }
+    }
+    // SCM-end
+
     private void RequestCacheMovement(Entity<CEZPhysicsComponent> entity, bool force = true)
     {
         // SCM-start: local XY is not unique across floors or decks.
@@ -209,7 +236,16 @@ public abstract partial class CESharedZLevelsSystem
         entity.Comp.CachedGrid = xform.GridUid;
         entity.Comp.CachedTile = tile;
         // SCM-end
-        entity.Comp.CachedGroundHeight = ComputeGroundHeightInternal((entity, entity), out var sticky);
+        // SCM-start
+        entity.Comp.CachedGroundHeight = ComputeGroundHeightInternal((entity, entity), out var sticky, out var support);
+        if (_net.IsServer)
+        {
+            if (support is { } deck && !xform.Anchored && (xform.ParentUid == xform.MapUid || xform.ParentUid == xform.GridUid))
+                _scmDeckSupports[entity.Owner] = deck;
+            else if (_scmDeckSupports.Count != 0)
+                _scmDeckSupports.Remove(entity.Owner);
+        }
+        // SCM-end
         entity.Comp.CachedStickyGround = sticky;
         // WOLFGATE(Performance) START: remember who stands on a stair curve
         if (_wgLastSloped)
@@ -294,8 +330,9 @@ public abstract partial class CESharedZLevelsSystem
     /// Returns values where 0 means ground on the same level, -1 means ground one level below,
     /// and intermediate values are possible for high ground entities (stairs).
     /// </summary>
-    private float ComputeGroundHeightInternal(Entity<CEZPhysicsComponent?> target, out bool stickyGround, int maxFloors = 1)
+    private float ComputeGroundHeightInternal(Entity<CEZPhysicsComponent?> target, out bool stickyGround, out DeckSupport? support, int maxFloors = 1) // SCM
     {
+        support = null; // SCM
         stickyGround = false;
         _wgLastSloped = false; // WOLFGATE(Performance): reset the stair flag for this lookup
 
@@ -326,6 +363,9 @@ public abstract partial class CESharedZLevelsSystem
                 continue;
 
             var gridTile = _map.WorldToTile(gridUid, grid, worldPos);
+            // SCM-start: track independent decks only, never the map itself.
+            var trackDeck = _net.IsServer && floor > 0 && gridUid != checkingMap.Owner && !_gridQuery.HasComp(target);
+            // SCM-end
 
             //Check all types of ZHeight entities
             var roofEntity = false; // SCM
@@ -361,6 +401,10 @@ public abstract partial class CESharedZLevelsSystem
                 if (curve.Count == 0)
                     continue;
 
+                // SCM-start: only a slope can change height within the same tile.
+                if (trackDeck)
+                    support = new DeckSupport(gridUid, checkingMap.Owner, gridTile, curve.Count > 1 ? gridLocal : null);
+                // SCM-end
                 if (curve.Count == 1)
                 {
                     var groundY = curve[0];
@@ -387,7 +431,11 @@ public abstract partial class CESharedZLevelsSystem
             //No ZEntities found, check floor tiles
             // WOLFGATE(Planets) START: a roof one layer down is something to stand on, not to drop through.
             if (floor > 0 && !_gridQuery.HasComp(target) && WgRoofedBelow(gridUid, gridTile, roofEntity)) // SCM
+            { // SCM-start
+                if (trackDeck)
+                    support = new DeckSupport(gridUid, checkingMap.Owner, gridTile, null);
                 return -floor + 1;
+            } // SCM-end
             // WOLFGATE END
 
             if (_map.TryGetTileRef(gridUid, grid, gridTile, out var tileRef) &&

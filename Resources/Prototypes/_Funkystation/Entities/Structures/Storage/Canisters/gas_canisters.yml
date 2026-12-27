@@ -8,6 +8,7 @@
   - type: Sprite
     layers:
     - state: mono_bz
+      map: ["enum.GasCanisterVisuals.Body"] # SCM
   - type: GasCanister
     gasMixture:
       volume: 1500
@@ -57,6 +58,7 @@
   - type: Sprite
     layers:
     - state: mono_healium
+      map: ["enum.GasCanisterVisuals.Body"] # SCM
   - type: GasCanister
     gasMixture:
       volume: 1500
@@ -107,6 +109,7 @@
   - type: Sprite
     layers:
     - state: mono_nitrium
+      map: ["enum.GasCanisterVisuals.Body"] # SCM
   - type: GasCanister
     gasMixture:
       volume: 1500
@@ -158,6 +161,7 @@
   - type: Sprite
     layers:
     - state: mono_pluoxium #Need sprite!
+      map: ["enum.GasCanisterVisuals.Body"] # SCM
   - type: GasCanister
     gasMixture:
       volume: 1000

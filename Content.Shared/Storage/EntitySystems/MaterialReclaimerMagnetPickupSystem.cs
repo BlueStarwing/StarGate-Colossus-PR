@@ -23,6 +23,7 @@ public sealed partial class MaterialReclaimerMagnetPickupSystem : EntitySystem
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private SharedMaterialReclaimerSystem _storage = default!;
     // SCM-start
+    [Dependency] private SharedMaterialStorageSystem _materials = default!;
     [Dependency] private INetManager _net = default!;
     [Dependency] private IRobustRandom _random = default!;
     // SCM-end
@@ -94,13 +95,15 @@ public sealed partial class MaterialReclaimerMagnetPickupSystem : EntitySystem
         if (_net.IsClient) // SCM
             return; // SCM
 
-        var query = EntityQueryEnumerator<MaterialReclaimerMagnetPickupComponent, MaterialReclaimerComponent, TransformComponent>();
+        // SCM-start
+        var query = EntityQueryEnumerator<MaterialReclaimerMagnetPickupComponent>();
         var currentTime = _timing.CurTime;
 
-        while (query.MoveNext(out var uid, out var comp, out var storage, out var xform))
+        while (query.MoveNext(out var uid, out var comp))
         {
-            if (comp.NextScan > currentTime) // Reversed - Mono
+            if (comp.NextScan > currentTime || !TryComp<MaterialReclaimerComponent>(uid, out var storage))
                 continue;
+            // SCM-end
 
             comp.NextScan = currentTime + ScanDelay; // Mono: no need to rerun if built late in-round
 
@@ -108,10 +111,12 @@ public sealed partial class MaterialReclaimerMagnetPickupSystem : EntitySystem
             if (!comp.MagnetEnabled || !_storage.CanStart(uid, storage)) // SCM: || !_storage.CanStart(uid, storage)
                 continue;
 
+            var xform = Transform(uid); // SCM
             var parentUid = xform.ParentUid;
             var count = 0; // Mono
 
             // SCM-start
+            var scan = new SharedMaterialStorageSystem.MagnetScan(_materials, xform.GridUid);
             _nearby.Clear();
             _lookup.GetEntitiesInRange(uid, comp.Range, _nearby, LookupFlags.Dynamic | LookupFlags.Sundries);
 
@@ -126,6 +131,9 @@ public sealed partial class MaterialReclaimerMagnetPickupSystem : EntitySystem
 
                 if (!_physicsQuery.TryGetComponent(near, out var physics) || physics.BodyStatus != BodyStatus.OnGround)
                     continue;
+
+                if (!scan.CanTake(near, Transform(near))) // SCM
+                    continue; // SCM
 
                 if (!_storage.TryStartProcessItem(uid, near))
                     continue;

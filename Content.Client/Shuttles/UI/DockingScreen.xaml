@@ -3,7 +3,7 @@
                xmlns:controls="https://spacestation14.io"
                xmlns:ui="clr-namespace:Content.Client.Shuttles.UI">
     <!-- SCM: Dead Space 14 menu colors (SCMConsole* style classes) -->
-    <ui:ShuttleDockControl Name="DockingControl"
+    <ui:ShuttleDockControl Name="DockingControl" MinSize="320 320"
                        MouseFilter="Stop"
                        VerticalAlignment="Stretch"
                        VerticalExpand="True"
@@ -13,8 +13,8 @@
     <controls:PanelContainer StyleClasses="SCMConsoleSection" VerticalExpand="True" HorizontalExpand="False">
     <controls:BoxContainer Name="RightDisplayDock"
                            VerticalAlignment="Stretch"
-                           MinWidth="256"
-                           MaxWidth="256"
+                           MinWidth="296"
+                           MaxWidth="296"
                            Margin="4"
                            SeparationOverride="4"
                            Orientation="Vertical">
@@ -23,31 +23,49 @@
             <controls:Label Text="{controls:Loc 'shuttle-console-ftl-lock'}" StyleClasses="SCMConsoleHeaderLabel" HorizontalAlignment="Center"/>
         </controls:PanelContainer>
         <controls:BoxContainer Orientation="Horizontal" HorizontalAlignment="Stretch" SeparationOverride="4">
-            <controls:Button Name="FTLLockEnabledButton"
+            <controls:Button Name="FTLLockEnabledButton" MinHeight="30"
                              Text="{controls:Loc 'shuttle-console-ftl-lock-enabled'}"
                              ToggleMode="True"
                              HorizontalExpand="True"
                              StyleClasses="SCMConsoleButton SCMLampGreen"/>
-            <controls:Button Name="FTLLockDisabledButton"
+            <controls:Button Name="FTLLockDisabledButton" MinHeight="30"
                              Text="{controls:Loc 'shuttle-console-ftl-lock-disabled'}"
                              ToggleMode="True"
                              HorizontalExpand="True"
                              StyleClasses="SCMConsoleButton SCMLampRed"/>
         </controls:BoxContainer>
 
-        <!-- Docks Section -->
-        <controls:PanelContainer StyleClasses="SCMConsoleHeader">
-            <controls:Label Text="{controls:Loc 'shuttle-console-docks-label'}" StyleClasses="SCMConsoleHeaderLabel" HorizontalAlignment="Center"/>
+        <!-- SCM-start -->
+        <controls:PanelContainer StyleClasses="SCMConsoleInset">
+            <controls:BoxContainer Orientation="Vertical" Margin="8 6" SeparationOverride="3">
+                <controls:BoxContainer SeparationOverride="4">
+                    <controls:Label Text="{controls:Loc 'shuttle-console-port-selected'}" StyleClasses="SCMConsoleCaption" HorizontalExpand="True"/>
+                    <controls:Label Name="DockStatus" StyleClasses="SCMConsoleValue"/>
+                </controls:BoxContainer>
+                <controls:Label Name="DockName" Text="—" StyleClasses="SCMConsoleValue" ClipText="True"/>
+            </controls:BoxContainer>
         </controls:PanelContainer>
-        <controls:Button Name="UndockAllButton"
-                         Text="{controls:Loc 'shuttle-console-undock-all'}"
-                         StyleClasses="SCMConsoleThin"/>
+        <controls:BoxContainer SeparationOverride="4" Margin="4 4 4 0">
+            <controls:Label Text="{controls:Loc 'shuttle-console-docks-label'}" StyleClasses="SCMConsoleHeaderLabel" HorizontalExpand="True"/>
+            <controls:Label Name="PortCount" StyleClasses="SCMConsoleValue"/>
+        </controls:BoxContainer>
+        <controls:BoxContainer SeparationOverride="4">
+            <controls:LineEdit Name="PortSearch" StyleClasses="SCMConsoleInput" HorizontalExpand="True"
+                               PlaceHolder="{controls:Loc 'shuttle-console-port-search'}"/>
+            <controls:Button Name="PortSearchClear" StyleClasses="SCMConsoleThin" Text="×"
+                             MinWidth="32" Disabled="True" ToolTip="{controls:Loc 'shuttle-console-search-clear'}"/>
+        </controls:BoxContainer>
         <controls:PanelContainer StyleClasses="SCMConsoleInset" VerticalExpand="True">
-            <controls:ScrollContainer VerticalExpand="True" HScrollEnabled="False"
-                                      ReturnMeasure="True" Margin="4">
-                <controls:BoxContainer Name="DockPorts" Orientation="Vertical"/>
+            <controls:Label Name="PortEmpty" StyleClasses="SCMConsoleCaption" HorizontalAlignment="Center"
+                            VerticalAlignment="Center" Text="{controls:Loc 'shuttle-console-port-empty'}"/>
+            <controls:ScrollContainer Name="PortScroll" VerticalExpand="True" HScrollEnabled="False" Margin="4">
+                <controls:BoxContainer Name="DockPorts" Orientation="Vertical" SeparationOverride="3" Margin="0 0 10 0"/>
             </controls:ScrollContainer>
         </controls:PanelContainer>
+        <controls:Button Name="UndockAllButton" MinHeight="32" Disabled="True"
+                         Text="{controls:Loc 'shuttle-console-undock-all'}" ToolTip="{controls:Loc 'shuttle-console-undock-all-tip'}"
+                         StyleClasses="SCMConsoleStick SCMLampRed"/>
+        <!-- SCM-end -->
     </controls:BoxContainer>
     </controls:PanelContainer>
 </controls:BoxContainer>

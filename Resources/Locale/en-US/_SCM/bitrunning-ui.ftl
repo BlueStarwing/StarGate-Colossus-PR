@@ -1,0 +1,31 @@
+﻿scm-bitrun-ui-title = Bitrunning
+scm-bitrun-ui-terminal = Bitrunning terminal
+scm-bitrun-ui-pod = Bitrunning pod
+scm-bitrun-ui-mission = TRAINING · ARCHIVE
+scm-bitrun-ui-crew = Slots { $count } / 4
+scm-bitrun-ui-waiting = Checking status…
+scm-bitrun-ui-idle = Awaiting sign-up
+scm-bitrun-ui-recruiting = Sign-up open
+scm-bitrun-ui-preparing = Preparing archive
+scm-bitrun-ui-running = Time remaining
+scm-bitrun-ui-recovering = Resetting
+scm-bitrun-ui-finishing = Finishing cleanup
+scm-bitrun-ui-busy = Server busy
+scm-bitrun-ui-offline = Offline
+
+scm-bitrun-ui-retrieve = Pick up the portable module at the far end of the archive.
+scm-bitrun-ui-deliver = Return to the entrance and use the module on the receiver.
+scm-bitrun-ui-exit = Use the disconnect action to return to your body.
+
+scm-bitrun-ui-start = The first runner has 60 seconds to connect. Others can join later.
+scm-bitrun-ui-find-terminal = Open sign-up at a terminal within 5 m on the same platform.
+scm-bitrun-ui-find-pod = Connect through an available pod within 5 m of the terminal.
+scm-bitrun-ui-first = The first connection starts the training run. Your body stays in the pod.
+scm-bitrun-ui-body = You control an avatar during the run. Your body stays in the pod.
+scm-bitrun-ui-full = All four slots for this run have been used.
+scm-bitrun-ui-occupied = This pod is occupied. Choose another.
+scm-bitrun-ui-check-power = Check that the equipment is powered and anchored.
+scm-bitrun-ui-other = Another system is running a session. Wait for it to finish.
+scm-bitrun-ui-reset = Sign-up will be available after the archive resets and cleanup finishes.
+scm-bitrun-ui-recruit = Open sign-up
+scm-bitrun-ui-connect = Connect

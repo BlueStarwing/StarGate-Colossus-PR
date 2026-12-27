@@ -38,6 +38,22 @@ void fragment()
 
     // Create the view circles
     // If we're even, space offset. Otherwise, center.
+    // SCM-start
+#ifdef HAS_VARYING_ATTRIBUTE
+    // ES 2 needs constant loop bounds. Evaluate only the closest mirrored pair.
+    highp float pairs = floor(float(CIRCLE_COUNT) * 0.5);
+    bool odd = float(CIRCLE_COUNT) > pairs * 2.0;
+    if (odd)
+        circle = zCircleGradient(aspect, FRAGCOORD.xy, 1.0, VIEW_RADIUS, 0.0, 1.0);
+    if (pairs > 0.0) {
+        highp float x = abs(FRAGCOORD.x - aspect.x * 0.5);
+        highp float first = odd ? 1.0 : 0.5;
+        highp float index = floor((x / max(abs(SPACING), 0.000001) - first) * 0.5 + 0.5);
+        highp float center = (first + clamp(index, 0.0, pairs - 1.0) * 2.0) * abs(SPACING);
+        highp vec2 coord = vec2(aspect.x * 0.5 + (x - center), FRAGCOORD.y);
+        circle = min(circle, zCircleGradient(aspect, coord, 1.0, VIEW_RADIUS, 0.0, 1.0));
+    }
+#else
     if (CIRCLE_COUNT % 2 == 0) {
         for (int i=0; i<CIRCLE_COUNT; i+=2) {
             circle = min(circle, zCircleGradient(aspect, FRAGCOORD.xy + vec2(SPACING / 2.0 + float(i) * SPACING, 0.0), 1.0, VIEW_RADIUS, 0.0, 1.0));
@@ -51,6 +67,8 @@ void fragment()
             circle = min(circle, zCircleGradient(aspect, FRAGCOORD.xy - vec2(float(i) * SPACING, 0.0), 1.0, VIEW_RADIUS, 0.0, 1.0));
         }
     }
+#endif
+    // SCM-end
 
     // Mix the mask over top of the rendered view
     COLOR = mix(walpha, vec4(vec3(0.0), 1.0), circle);

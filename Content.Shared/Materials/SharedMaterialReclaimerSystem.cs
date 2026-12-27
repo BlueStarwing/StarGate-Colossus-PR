@@ -13,6 +13,7 @@ using Content.Shared.Whitelist;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
+using Robust.Shared.Network; // SCM
 using Robust.Shared.Physics.Events;
 using Robust.Shared.Timing;
 
@@ -24,6 +25,7 @@ namespace Content.Shared.Materials;
 /// </summary>
 public abstract partial class SharedMaterialReclaimerSystem : EntitySystem
 {
+    [Dependency] private INetManager _net = default!; // SCM
     [Dependency] private ISharedAdminLogManager _adminLog = default!;
     [Dependency] protected IGameTiming Timing = default!;
     [Dependency] protected SharedAmbientSoundSystem AmbientSound = default!;
@@ -44,6 +46,7 @@ public abstract partial class SharedMaterialReclaimerSystem : EntitySystem
         SubscribeLocalEvent<MaterialReclaimerComponent, MapInitEvent>(OnMapInit);
         SubscribeLocalEvent<CollideMaterialReclaimerComponent, StartCollideEvent>(OnCollide);
         SubscribeLocalEvent<ActiveMaterialReclaimerComponent, ComponentStartup>(OnActiveStartup);
+        SubscribeLocalEvent<ActiveMaterialReclaimerComponent, ComponentShutdown>(OnProcessingStopped); // SCM
     }
 
     private void OnMapInit(EntityUid uid, MaterialReclaimerComponent component, MapInitEvent args)
@@ -131,7 +134,7 @@ public abstract partial class SharedMaterialReclaimerSystem : EntitySystem
                 $"{ToPrettyString(user.Value):player} destroyed {ToPrettyString(item)} in the material reclaimer, {ToPrettyString(uid)}");
         }
 
-        if (Timing.CurTime > component.NextSound)
+        if (!component.ProcessingAmbience && Timing.CurTime > component.NextSound) // SCM
         {
             // Frontier: tear down previous stream just in case, allow non-predicted audio
             if (component.Stream != null)
@@ -160,6 +163,10 @@ public abstract partial class SharedMaterialReclaimerSystem : EntitySystem
         active.Duration = duration;
         active.EndTime = Timing.CurTime + duration;
         Container.Insert(item, active.ReclaimingContainer);
+        // SCM-start
+        if (component.ProcessingAmbience)
+            UpdateAmbience(uid, component);
+        // SCM-end
         return true;
     }
 
@@ -213,11 +220,34 @@ public abstract partial class SharedMaterialReclaimerSystem : EntitySystem
             return false;
 
         component.Enabled = enabled;
-        AmbientSound.SetAmbience(uid, enabled && component.Powered);
+        UpdateAmbience(uid, component); // SCM
         Dirty(uid, component);
 
         return true;
     }
+
+    // SCM-start
+    protected void UpdateAmbience(EntityUid uid, MaterialReclaimerComponent component)
+    {
+        if (!component.ProcessingAmbience)
+        {
+            AmbientSound.SetAmbience(uid, component.Enabled && component.Powered);
+            return;
+        }
+
+        // Clients may finish a predicted operation before the server.
+        if (_net.IsServer)
+            AmbientSound.SetAmbience(uid, component.Enabled && component.Powered && !component.Broken &&
+                TryComp<ActiveMaterialReclaimerComponent>(uid, out var active) &&
+                active.ReclaimingContainer is { ContainedEntities.Count: > 0 });
+    }
+
+    private void OnProcessingStopped(EntityUid uid, ActiveMaterialReclaimerComponent active, ComponentShutdown args)
+    {
+        if (_net.IsServer && TryComp<MaterialReclaimerComponent>(uid, out var component) && component.ProcessingAmbience)
+            AmbientSound.SetAmbience(uid, false);
+    }
+    // SCM-end
 
     /// <summary>
     /// Whether or not the specified reclaimer can currently

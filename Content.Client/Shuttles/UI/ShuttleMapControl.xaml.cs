@@ -93,10 +93,15 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
     /// <summary>
     /// Set every draw to determine the beacons that are clickable for mouse events
     /// </summary>
-    private List<IMapObject> _beacons = new();
+    private readonly List<IMapObject> _beacons = new(); // SCM
 
     // Per frame data to avoid re-allocating
-    private readonly List<IMapObject> _mapObjects = new();
+    // SCM-start
+    private static readonly List<IMapObject> EmptySector = new();
+    private List<IMapObject> _mapObjects = EmptySector;
+    private readonly List<(IMapObject Object, Vector2 Position, Angle Rotation)> _viewportGrids = new();
+    private readonly List<IMapObject> _viewportBeacons = new();
+    // SCM-end
     private readonly Dictionary<Color, List<Vector2>> _verts = new();
     private readonly Dictionary<Color, List<Vector2>> _edges = new();
     private readonly Dictionary<Color, List<(Vector2, string, bool, bool)>> _strings = new(); // SCM: + selected
@@ -149,11 +154,8 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
         if (TryRequestMapMenu(args))
             return;
 
-        if (!FtlMode && args.Function == EngineKeyFunctions.UIClick && StartMapInfoClick(args.RelativePixelPosition))
-        {
-            args.Handle();
-            return;
-        }
+        if (args.Function == EngineKeyFunctions.UIClick)
+            StartMapInfoClick(args.RelativePixelPosition);
 
         base.KeyBindDown(args);
     }
@@ -161,40 +163,38 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
 
     protected override void KeyBindUp(GUIBoundKeyEventArgs args)
     {
-        if (FtlMode && ViewingMap != MapId.Nullspace)
-        {
-            if (args.Function == EngineKeyFunctions.UIClick)
-            {
-                var mapUid = _mapManager.GetMapOrInvalid(ViewingMap);
-
-                var beaconsOnly = EntManager.TryGetComponent(mapUid, out FTLDestinationComponent? destComp) &&
-                                  destComp.BeaconsOnly;
-
-                var mapTransform = Matrix3Helpers.CreateInverseTransform(Offset, Angle.Zero);
-
-                if (beaconsOnly && TryGetBeacon(_beacons, mapTransform, args.RelativePixelPosition, PixelRect, out var foundBeacon, out _))
-                {
-                    RequestBeaconFTL?.Invoke(foundBeacon.Entity, _ftlAngle);
-                }
-                else
-                {
-                    // We'll send the "adjusted" position and server will adjust it back when relevant.
-                    var mapCoords = new MapCoordinates(InverseMapPosition(args.RelativePixelPosition), ViewingMap);
-
-                    RequestFTL?.Invoke(mapCoords, _ftlAngle);
-                }
-            }
-        }
-
-        // SCM: a plain click on the map drops the selected label
-        if (!FtlMode && args.Function == EngineKeyFunctions.UIClick)
-        {
-            SelectMapObject(null);
-            FinishMapInfoClick(args.RelativePixelPosition); // SCM: a click on a grid opens its details
-        }
+        // SCM-start
+        if (args.Function == EngineKeyFunctions.UIClick)
+            FinishMapInfoClick(args.RelativePixelPosition);
 
         base.KeyBindUp(args);
     }
+
+    private void RequestAimedJump(Vector2 position)
+    {
+        if (ViewingMap == MapId.Nullspace)
+            return;
+
+        var mapUid = _mapManager.GetMapOrInvalid(ViewingMap);
+
+        var beaconsOnly = EntManager.TryGetComponent(mapUid, out FTLDestinationComponent? destComp) &&
+                          destComp.BeaconsOnly;
+
+        var mapTransform = Matrix3Helpers.CreateInverseTransform(Offset, Angle.Zero);
+
+        if (!NoFTLRange && beaconsOnly && TryGetBeacon(_beacons, mapTransform, position, PixelRect, out var foundBeacon, out _)) // SCM
+        {
+            RequestBeaconFTL?.Invoke(foundBeacon.Entity, _ftlAngle);
+        }
+        else
+        {
+            // We'll send the "adjusted" position and server will adjust it back when relevant.
+            var mapCoords = new MapCoordinates(InverseMapPosition(position), ViewingMap);
+
+            RequestFTL?.Invoke(mapCoords, _ftlAngle);
+        }
+    }
+    // SCM-end
 
     protected override void MouseWheel(GUIMouseWheelEventArgs args)
     {
@@ -262,39 +262,65 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
         }
     }
 
-    /// <summary>
-    /// Gets the map objects that intersect the viewport.
-    /// </summary>
-    /// <param name="mapObjects"></param>
-    /// <returns></returns>
-    private List<IMapObject> GetViewportMapObjects(Matrix3x2 matty, List<IMapObject> mapObjects)
+    // SCM-start
+    private void CollectMapContacts(Matrix3x2 transform, UIBox2i bounds)
     {
-        var results = new List<IMapObject>();
-        var enlargement = new Vector2i((int) (16 * UIScale), (int) (16 * UIScale));
-        var viewBox = new UIBox2i(Vector2i.Zero - enlargement, PixelSize + enlargement);
+        _viewportGrids.Clear();
+        _viewportBeacons.Clear();
+        _beacons.Clear();
+        var margin = (int) (16 * UIScale);
+        var padding = new Vector2i(margin, margin);
+        var view = new UIBox2i(Vector2i.Zero - padding, PixelSize + padding);
 
-        foreach (var mapObj in mapObjects)
+        foreach (var obj in _mapObjects)
         {
-            // If it's a grid-map skip it.
-            if (mapObj is GridMapObject gridObj && (EntManager.HasComponent<MapComponent>(gridObj.Entity) || !_entManager.EntityExists(gridObj.Entity))) // Frontier: add EntityExists
+            if (obj is GridMapObject grid)
+            {
+                if (EntManager.HasComponent<MapComponent>(grid.Entity) ||
+                    !_physicsQuery.TryGetComponent(grid.Entity, out var physics) ||
+                    !EntManager.TryGetComponent(grid.Entity, out TransformComponent? xform) ||
+                    xform.MapID != ViewingMap)
+                    continue;
+
+                var (origin, rotation) = _xformSystem.GetWorldPositionRotation(xform);
+                var centre = Maps.GetGridPosition((grid.Entity, physics), origin, rotation);
+                var position = ProjectContact(centre, transform);
+                if (view.Contains(position.Floored()))
+                    _viewportGrids.Add((obj, position, rotation));
+
+                continue;
+            }
+
+            // Exclusions are tested separately against their full radius.
+            if (obj is not ShuttleBeaconObject beacon)
                 continue;
 
-            var mapCoords = _shuttles.GetMapCoordinates(mapObj);
-            if (mapObj is ShuttleBeaconObject beacon) // SCM
-                mapCoords = BeaconDisplayPosition(beacon, mapCoords);
-
-            var relativePos = Vector2.Transform(mapCoords.Position, matty);
-            relativePos = relativePos with { Y = -relativePos.Y };
-            var uiPosition = ScalePosition(relativePos);
-
-            if (!viewBox.Contains(uiPosition.Floored()))
+            var coords = _shuttles.GetMapCoordinates(obj);
+            if (coords.MapId != ViewingMap)
                 continue;
 
-            results.Add(mapObj);
+            coords = BeaconDisplayPosition(beacon, coords);
+            var point = ProjectContact(coords.Position, transform);
+            if (!view.Contains(point.Floored()))
+                continue;
+
+            // Aim preview uses the padded viewport. Clicks use the drawn beacons only.
+            _viewportBeacons.Add(obj);
+            if (!ShowBeacons || !bounds.Contains(point.Floored()))
+                continue;
+
+            _beacons.Add(obj);
+            var tone = MapGlyphs.PlanetTone(beacon.Name);
+            AddMapIcon(point, MapGlyphKind.Beacon, tone, tone, beacon.Name, null, IsSelectedMapObject(obj));
         }
-
-        return results;
     }
+
+    private Vector2 ProjectContact(Vector2 world, Matrix3x2 transform)
+    {
+        var relative = Vector2.Transform(world, transform);
+        return ScalePosition(relative with { Y = -relative.Y });
+    }
+    // SCM-end
 
     protected override void Draw(DrawingHandleScreen handle)
     {
@@ -315,15 +341,13 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
         }
 
 //        DrawParallax(handle); // Commented by Lua
-        DrawWgPlanetBackground(handle, _mapManager.GetMapOrInvalid(ViewingMap)); // WOLFGATE(Planets): over a world, the world fills the plot instead of space.
-
-        var viewedMapUid = _mapManager.GetMapOrInvalid(ViewingMap);
+        var viewedMapUid = _mapManager.GetMapOrInvalid(ViewingMap); // SCM
+        DrawWgPlanetBackground(handle, viewedMapUid); // WOLFGATE(Planets): over a world, the world fills the plot instead of space.
         var matty = Matrix3Helpers.CreateInverseTransform(Offset, Angle.Zero);
         var realTime = _timing.RealTime;
 //        var viewBox = new Box2(Offset - WorldRangeVector, Offset + WorldRangeVector); // Commented by Lua
         var viewBox = GetVisibleWorldBox(); // Lua
         DrawTacticalMapBackground(handle, matty, viewBox); // Lua
-        var viewportObjects = GetViewportMapObjects(matty, mapObjects);
         _viewportExclusions.Clear();
 
         DrawStarSystem(handle, matty); // SCM: stellar background below map zones and contacts
@@ -390,50 +414,10 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
         // Add beacons if relevant.
         var beaconsOnly = _shuttles.IsBeaconMap(viewedMapUid);
         var controlLocalBounds = PixelRect;
-        _beacons.Clear();
-
-        if (ShowBeacons)
-        {
-//          var beaconColor = Color.AliceBlue; // Commented by SCM
-
-            foreach (var (beaconName, coords, mapO) in GetBeacons(viewportObjects, matty, controlLocalBounds))
-            {
-                var localPos = Vector2.Transform(coords.Position, matty);
-                localPos = localPos with { Y = -localPos.Y };
-                var beaconUiPos = ScalePosition(localPos);
-//              var mapObject = GetMapObject(localPos, Angle.Zero, scale: 0.75f, scalePosition: true); // Commented by SCM
-
-// SCM-commented-start: the beacon icon takes the planet tone, the company color is not used
-//              // Get company color if the beacon has it
-//              var displayColor = beaconColor;
-//              if (mapO is GridMapObject gridObj &&
-//                  EntManager.TryGetComponent(gridObj.Entity, out Shared._Mono.Company.CompanyComponent? companyComp) &&
-//                  !string.IsNullOrEmpty(companyComp.CompanyName) &&
-//                  IoCManager.Resolve<IPrototypeManager>().TryIndex<CompanyPrototype>(companyComp.CompanyName, out var beaconCompanyProto))
-//              {
-//                  displayColor = Color.FromSrgb(beaconCompanyProto.Color);
-//              }
-// SCM-commented-end
-
-// SCM-commented-start: beacons are map icons
-//              var existingVerts = _verts.GetOrNew(displayColor);
-//              var existingEdges = _edges.GetOrNew(displayColor);
-//
-//              AddMapObject(existingEdges, existingVerts, mapObject);
-//              _beacons.Add(mapO);
-//              _beaconGlyphs.Add((beaconUiPos, displayColor)); // Lua
-//
-//              var existingStrings = _strings.GetOrNew(displayColor);
-//              existingStrings.Add((beaconUiPos, beaconName, true, IsSelectedMapObject(mapO))); // SCM: + selected
-// SCM-commented-end
-                _beacons.Add(mapO); // SCM
-                var beaconTone = MapGlyphs.PlanetTone(beaconName); // SCM
-                AddMapIcon(beaconUiPos, MapGlyphKind.Beacon, beaconTone, beaconTone, beaconName, null, IsSelectedMapObject(mapO)); // SCM
-            }
-        }
+        CollectMapContacts(matty, controlLocalBounds); // SCM
 
         Vector2? viewerPosition = _shuttleEntity is { } viewer && EntManager.EntityExists(viewer) ? _xformSystem.GetWorldPosition(viewer) : null; // SCM
-        foreach (var mapObj in viewportObjects)
+        foreach (var (mapObj, gridUiPos, gridRot) in _viewportGrids) // SCM
         {
             if (mapObj is not GridMapObject gridObj || !EntManager.TryGetComponent(gridObj.Entity, out MapGridComponent? mapGrid))
                 continue;
@@ -456,11 +440,14 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
                 continue;
 
             // Mono
-            var hideLabel = iffComp != null && (iffComp.Flags & IFFFlags.HideLabel) != 0x0
-                && !_friendlyIff.IsFriendlyToLocalPlayer(grid.Owner); // SCM: own faction sees through IFF off
-            // SCM: no text at all, same as the radar
-            var noLabel = iffComp != null && (iffComp.Flags & IFFFlags.HideLabelAlways) != 0x0
+            // SCM-start
+            // Friendly contacts remain visible when their IFF label is off.
+            var flags = iffComp?.Flags ?? 0;
+            var masked = (flags & (IFFFlags.HideLabel | IFFFlags.HideLabelAlways)) != 0
                 && !_friendlyIff.IsFriendlyToLocalPlayer(grid.Owner);
+            var hideLabel = masked && (flags & IFFFlags.HideLabel) != 0;
+            var noLabel = masked && (flags & IFFFlags.HideLabelAlways) != 0;
+            // SCM-end
             var detectionLevel = _console == null ? DetectionLevel.Detected : _detection.IsGridDetected(grid.Owner, _console.Value);
             var detected = detectionLevel != DetectionLevel.Undetected || !hideLabel;
             var blipOnly = detectionLevel != DetectionLevel.Detected;
@@ -473,23 +460,10 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
             var hideColor = hideLabel && iffComp != null && (iffComp.Flags & IFFFlags.AlwaysShowColor) == 0x0;
             var gridColor = hideColor ? blipOnly ? Color.Orange : Color.White : _shuttles.GetIFFColor(grid, self: _shuttleEntity == grid.Owner, component: iffComp);
 
-//          var existingVerts = _verts.GetOrNew(gridColor);
-//          var existingEdges = _edges.GetOrNew(gridColor);
-// Commented by SCM: grids are map icons
-            var gridPhysics = _physicsQuery.GetComponent(grid.Owner);
-            var (gridPos, gridRot) = _xformSystem.GetWorldPositionRotation(grid.Owner);
-            gridPos = Maps.GetGridPosition((grid, gridPhysics), gridPos, gridRot);
-
-            var gridRelativePos = Vector2.Transform(gridPos, matty);
-            gridRelativePos = gridRelativePos with { Y = -gridRelativePos.Y };
-            var gridUiPos = ScalePosition(gridRelativePos);
-
-//          var mapObject = GetMapObject(gridRelativePos, Angle.Zero, scalePosition: true);
-//          AddMapObject(existingEdges, existingVerts, mapObject);
 // SCM-start: a fixed size icon by the kind of the grid
             var glyphKind = ClassifyMapGrid(grid.Owner, hideLabel);
             var gridIcon = AddMapIcon(gridUiPos, glyphKind, MapGlyphs.KindColor(glyphKind) ?? gridColor,
-                gridColor, null, null, IsSelectedMapObject(gridObj));
+                gridColor, null, null, IsSelectedMapObject(mapObj));
             gridIcon.Entity = grid.Owner;
             gridIcon.Hidden = hideLabel;
             gridIcon.BlipOnly = blipOnly;
@@ -532,10 +506,8 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
 //          var existingStrings = _strings.GetOrNew(labelColor); // SCM: gridColor > labelColor
 //          existingStrings.Add((gridUiPos, iffText, !hideLabel, IsSelectedMapObject(gridObj))); // SCM: + selected
 // SCM-start
-            var iffLines = iffText.Split('\n');
-            gridIcon.Name = iffLines[0];
+            (gridIcon.Name, gridIcon.Company) = ShuttleNavControl.SplitIffLabel(iffText, hideLabel);
             gridIcon.LabelColor = grid.Owner == _shuttleEntity ? HudPalette.Fg : labelColor;
-            gridIcon.Company = !hideLabel && iffLines.Length > 1 ? iffLines[1] : null;
             gridIcon.Color = MapGlyphs.KindColor(glyphKind, gridIcon.Name) ?? gridIcon.LabelColor; // -- значок в цвет подписи
             if (glyphKind is MapGlyphKind.Planet or MapGlyphKind.Star)
                 gridIcon.LabelColor = gridIcon.Color;
@@ -648,7 +620,7 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
                     ShuttleBeaconObject foundBeacon = default;
 
                     // Check for beacons around mouse and snap to that.
-                    if (beaconsOnly && TryGetBeacon(viewportObjects, matty, mouseLocalPos, controlLocalBounds, out foundBeacon, out var foundLocalPos))
+                    if (!NoFTLRange && beaconsOnly && TryGetBeacon(_viewportBeacons, matty, mouseLocalPos, controlLocalBounds, out foundBeacon, out var foundLocalPos)) // SCM
                     {
                         mouseLocalPos = foundLocalPos;
                     }
@@ -762,7 +734,7 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
     }
 
     /// <summary>
-    /// Returns the beacons that intersect the viewport.
+    /// Applies the same visual anchor to stellar beacons for drawing and picking.
     /// </summary>
     // SCM-start: use the same visual anchor for culling, drawing and picking the stellar beacon.
     private MapCoordinates BeaconDisplayPosition(ShuttleBeaconObject beacon, MapCoordinates coords)
@@ -777,26 +749,6 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
         return new MapCoordinates(centre, coords.MapId);
     }
     // SCM-end
-
-    private IEnumerable<(string Beacon, MapCoordinates Coordinates, IMapObject MapObject)> GetBeacons(List<IMapObject> mapObjs, Matrix3x2 mapTransform, UIBox2i area)
-    {
-        foreach (var mapO in mapObjs)
-        {
-            if (mapO is not ShuttleBeaconObject beacon)
-                continue;
-
-            var beaconCoords = _xformSystem.ToMapCoordinates(EntManager.GetCoordinates(beacon.Coordinates));
-            beaconCoords = BeaconDisplayPosition(beacon, beaconCoords); // SCM
-            var position = Vector2.Transform(beaconCoords.Position, mapTransform);
-            var localPos = ScalePosition(position with {Y = -position.Y});
-
-            // If beacon not on screen then ignore it.
-            if (!area.Contains(localPos.Floored()))
-                continue;
-
-            yield return (beacon.Name, beaconCoords, mapO);
-        }
-    }
 
     private float GetMapObjectRadius(float scale = 1f) => WorldRange / 40f * scale;
 
@@ -824,7 +776,7 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
         return mapObj;
     }
 
-    private bool TryGetBeacon(IEnumerable<IMapObject> mapObjects, Matrix3x2 mapTransform, Vector2 mousePos, UIBox2i area, out ShuttleBeaconObject foundBeacon, out Vector2 foundLocalPos)
+    private bool TryGetBeacon(List<IMapObject> mapObjects, Matrix3x2 mapTransform, Vector2 mousePos, UIBox2i area, out ShuttleBeaconObject foundBeacon, out Vector2 foundLocalPos) // SCM
     {
         // In pixels
         const float BeaconSnapRange = 32f;
@@ -847,8 +799,7 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
             if (!_shuttles.CanFTLBeacon(beaconObj.Coordinates))
                 continue;
 
-            var position = Vector2.Transform(beaconCoords.Position, mapTransform);
-            var localPos = ScalePosition(position with {Y = -position.Y});
+            var localPos = ProjectContact(beaconCoords.Position, mapTransform); // SCM
 
             // If beacon not on screen then ignore it.
             if (!area.Contains(localPos.Floored()))
@@ -875,12 +826,10 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
     /// </summary>
     public void SetMapObjects(Dictionary<MapId, List<IMapObject>> mapObjects)
     {
-        _mapObjects.Clear();
-
-        if (mapObjects.TryGetValue(ViewingMap, out var obbies))
-        {
-            _mapObjects.AddRange(obbies);
-        }
+        // SCM-start
+        // MapScreen replaces sector lists on rebuild. Borrow the current one read-only.
+        _mapObjects = mapObjects.TryGetValue(ViewingMap, out var objects) ? objects : EmptySector;
+        // SCM-end
     }
 
     /// <summary>

@@ -113,11 +113,15 @@ public sealed partial class WindowMemoryController : UIController, IOnStateEnter
 
         var screen = UIManager.RootControl.Size;
         var size = window.Size;
-        if (saved.Size is { } wanted && window.Resizable)
+        // SCM-start: the shuttle remembers its own size across rounds, keep the position only.
+        if (window is Content.Client.Shuttles.UI.ShuttleConsoleWindow)
+            size = window.SetSize;
+        else if (saved.Size is { } wanted && window.Resizable)
         {
             size = Vector2.Min(Vector2.Max(wanted, window.MinSize), screen);
             window.SetSize = size;
         }
+        // SCM-end
 
         var position = Vector2.Clamp(saved.Position, Vector2.Zero, Vector2.Max(screen - size, Vector2.Zero));
         LayoutContainer.SetPosition(window, position);

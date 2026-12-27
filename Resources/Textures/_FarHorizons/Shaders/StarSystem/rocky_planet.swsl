@@ -6,6 +6,8 @@ light_mode unshaded;
 #include "/Textures/_FarHorizons/Shaders/StarSystem/planet_atmosphere.swsl"
 #include "/Textures/_FarHorizons/Shaders/StarSystem/planet_liquids.swsl" 
 
+uniform highp float plotPixelWidth; // SCM
+
 // Custom data
 uniform highp float terrainScale;
 uniform highp float roughness;
@@ -88,6 +90,17 @@ void fragment() {
     highp float coreRadius;
     calculatePlanetParallax(UV, offset, dist, coreRadius);
 
+    // SCM-start: measure the projected quad before branching at the limb, including rotated radar views.
+    // A radar or map can occupy only a small part of the render target on ES 2.
+    highp float pixelWidth = plotPixelWidth > 0.0 ? plotPixelWidth : abs(viewportSize.x * SCREEN_PIXEL_SIZE.x);
+#ifdef FRAGMENT_SHADER
+#ifdef HAS_DFDX
+    pixelWidth = length(dFdx(UV) * viewportSize);
+#endif
+#endif
+    highp float pixelSpan = pixelWidth / max(coreRadius, 0.0001);
+    // SCM-end
+
     // setup lighting
     highp vec2 lightDir2D;
     highp vec3 lightDir3D;
@@ -134,7 +147,6 @@ void fragment() {
 
         // SCM-start
         highp vec2 p = (uv * vec2(1.0, 0.65) + planetPos / 1000.0 + vec2(3.2, 8.7)) * terrainScale;
-        highp float pixelSpan = abs(viewportSize.x * SCREEN_PIXEL_SIZE.x) / max(coreRadius, 0.0001);
         highp float footprint = pixelSpan / max(z, 0.22);
         highp float texelSpan = footprint * terrainScale * detailFrequency;
         highp float distant = smoothstep(0.012, 0.082, texelSpan);

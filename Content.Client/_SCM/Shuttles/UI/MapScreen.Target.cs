@@ -109,7 +109,7 @@ public sealed partial class MapScreen
                     continue;
 
                 MapRadar.SelectMapObject(mapObject);
-                MapRadar.SelectInfo(uid, mapObject.Name, GetMapObjectKind(mapObject), GetMapObjectColor(mapObject));
+                SelectGridInfo(grid); // SCM
                 return;
             }
         }
@@ -124,14 +124,17 @@ public sealed partial class MapScreen
         var target = MapTargetBlock.Entity;
         var planet = MapRadar.InfoPlanet != null;
         _objectFollowButton.Pressed = _following != null && _following == target;
-        _objectAutopilotButton.Disabled = target == null || !MapRadar.InfoCanAutopilot;
-        _objectFollowButton.Disabled = target == null || planet || !MapRadar.InfoCanAutopilot;
+        _objectAutopilotButton.Disabled = CourseBlocked || target == null || !MapRadar.InfoCanAutopilot; // SCM
+        _objectFollowButton.Disabled = CourseBlocked || target == null || planet || !MapRadar.InfoCanAutopilot; // SCM
         _objectDismissButton.Disabled = target == null;
     }
 
-    // -- the NAV autopilot block's "object" source lands here too: the picked object, else the map marker
+    // SCM: A marker has a separate button, even when a contact is selected.
     public void AutopilotToSelected()
     {
+        if (CourseBlocked) // SCM
+            return;
+
         if (MapRadar.InfoPlanet is { } planet)
         {
             if (MapRadar.InfoCanAutopilot)
@@ -149,12 +152,7 @@ public sealed partial class MapScreen
             {
                 RequestAutopilot?.Invoke(destination, angle);
             }
-
-            return;
         }
-
-        if (MapRadar.MarkerTarget != null)
-            AutopilotToMapTarget();
     }
 
     // -- к планете: точка на её краю со стороны шаттла, с запасом

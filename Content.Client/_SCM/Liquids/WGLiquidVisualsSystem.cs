@@ -68,7 +68,6 @@ public sealed partial class WGLiquidVisualsSystem : EntitySystem
             if (TryGetEntity(ev.Grid, out var grid))
                 _splash.Add(grid.Value, ev);
         });
-        SubscribeLocalEvent<TileShaderTargetComponent, MoveEvent>(OnStep);
         SubscribeLocalEvent<TileShaderTargetComponent, TileShaderParametersEvent>(OnWaterline);
     }
 
@@ -110,20 +109,40 @@ public sealed partial class WGLiquidVisualsSystem : EntitySystem
         }
     }
 
-    private void OnStep(Entity<TileShaderTargetComponent> ent, ref MoveEvent ev)
+    // SCM-start
+    // Resolve a single step from the final contact, after prediction has replayed any tile crossings.
+    private void Step(Immersion entry, TransformComponent xf, TileRef tile, WGLiquidColumn water)
     {
-        if (!_immersed.ContainsKey(ent) || !HasComp<InputMoverComponent>(ent) ||
-            ev.NewPosition.Position.Floored() == ev.OldPosition.Position.Floored() ||
-            _liquids.Contact(ent, out var tile) is not { Depth: > 0 } water)
+        if (xf.ParentUid != tile.GridUid)
+        {
+            entry.LastStep = default;
             return;
+        }
+
+        var at = xf.Coordinates;
+        var delta = at.Position - entry.LastStep.Position;
+        var distanceSq = delta.LengthSquared();
+        if (entry.LastStep.EntityId != at.EntityId || distanceSq > 4f)
+        {
+            entry.LastStep = at;
+            return;
+        }
+
+        var now = _time.RealTime;
+        var swimming = water.Depth >= WGSwimming.MinimumDepth;
+        if (distanceSq < 0.25f || now < entry.NextStep)
+            return;
+
+        entry.LastStep = at;
+        entry.NextStep = now + TimeSpan.FromSeconds(swimming ? 0.36 : 0.23);
         var glow = 0f;
-        if (water.Infinite && TryComp<MapLightComponent>(ev.Component.MapUid, out var light) &&
+        if (water.Infinite && TryComp<MapLightComponent>(xf.MapUid, out var light) &&
             light.AmbientLightColor.G < 0.36f && _turf.GetContentTileDefinition(tile).WGSeabedTile != null)
             glow = Math.Clamp((0.36f - light.AmbientLightColor.G) * 4f, 0f, 1f);
 
-        _wake.Add(ev.Component.MapID, _transform.GetWorldPosition(ent.Owner),
-            0.35f + MathF.Min(water.Depth, 1f) * 0.22f, glow);
+        _wake.Step(xf.MapID, at, delta / MathF.Sqrt(distanceSq), swimming, water.Tint, glow);
     }
+    // SCM-end
 
     private void OnWaterline(Entity<TileShaderTargetComponent> ent, ref TileShaderParametersEvent args)
     {
@@ -174,6 +193,10 @@ public sealed partial class WGLiquidVisualsSystem : EntitySystem
         public readonly bool Temporary = temporary;
         public TimeSpan Entered = entered;
         public bool Floating;
+        // SCM-start
+        public EntityCoordinates LastStep;
+        public TimeSpan NextStep;
+        // SCM-end
         public float StartCover;
         public float StartOffset;
         public float Cover;
@@ -283,17 +306,24 @@ public sealed partial class WGLiquidVisualsSystem : EntitySystem
         {
             if (TerminatingOrDeleted(uid) || !TryComp<PhysicsComponent>(uid, out var body) ||
                 body.BodyType is not (BodyType.Dynamic or BodyType.KinematicController) ||
-                Transform(uid).Anchored || HasComp<MapGridComponent>(uid) ||
+                !TryComp<TransformComponent>(uid, out var transform) || transform.Anchored || HasComp<MapGridComponent>(uid) || // SCM
                 TryComp<ProjectileComponent>(uid, out var projectile) && !projectile.OnlyCollideWhenShot ||
                 HasComp<ThrownItemComponent>(uid) || !TryComp<SpriteComponent>(uid, out var sprite) ||
-                _liquids.Contact(uid) is not { Depth: > 0 } water)
+                _liquids.Contact(uid, out var tile) is not { Depth: > 0 } water) // SCM
             {
                 ExitWater(uid);
                 continue;
             }
 
-            if (_immersed.ContainsKey(uid))
+            // SCM-start
+            if (_immersed.TryGetValue(uid, out var entry))
+            {
+                if (speed >= 0f && sprite.Visible && HasComp<InputMoverComponent>(uid) &&
+                    !_sprites.HasPostShader(sprite, ContentPostShaderIds.Stealth))
+                    Step(entry, transform, tile, water);
                 continue;
+            }
+            // SCM-end
 
             var temporary = !HasComp<TileShaderTargetComponent>(uid);
             if (temporary)
@@ -302,14 +332,15 @@ public sealed partial class WGLiquidVisualsSystem : EntitySystem
             _immersed.Add(uid, new Immersion(temporary, impact ? _time.RealTime : _time.RealTime - TimeSpan.FromSeconds(1))
             {
                 Floating = _liquids.Floats(uid),
+                LastStep = transform.Coordinates, // SCM
             });
-            if (!impact || Transform(uid) is not { GridUid: { } grid } xf)
+            if (!impact || transform.GridUid is not { } grid) // SCM
                 continue;
 
             var size = SizeOf((uid, sprite));
             var strength = ImpactSize(size, Math.Max(speed, body.LinearVelocity.Length()), water.Depth);
             var position = Vector2.Transform(_transform.GetWorldPosition(uid), _transform.GetInvWorldMatrix(grid));
-            _wake.Impact(xf.MapID, grid, position, strength, water.Tint);
+            _wake.Impact(transform.MapID, grid, position, strength, water.Tint); // SCM
         }
         _contacts.Clear();
     }

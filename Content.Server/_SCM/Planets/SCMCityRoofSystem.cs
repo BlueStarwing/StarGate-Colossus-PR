@@ -66,6 +66,22 @@ public sealed partial class SCMCityRoofSystem : EntitySystem
         // SCM-end
             return;
 
+        // SCM-start: before RecalculateCity the floor is still being assembled.
+        if (HasComp<SCMPhysicalRoofComponent>(map))
+        {
+            _columns.Clear();
+            foreach (var change in args.Changes)
+            {
+                if (change.NewTile.IsEmpty != change.OldTile.IsEmpty || Opaque(change.NewTile) != Opaque(change.OldTile))
+                    _columns.Add(change.GridIndices);
+            }
+
+            if (_columns.Count > 0)
+                RefreshCityColumns(map);
+            return;
+        }
+        // SCM-end
+
         foreach (var change in args.Changes)
         {
             if (Opaque(change.NewTile) != Opaque(change.OldTile))
@@ -391,6 +407,145 @@ public sealed partial class SCMCityRoofSystem : EntitySystem
 
         return false;
     }
+
+    // SCM-start: city floors are map grids, so the same index addresses the entire column.
+    private readonly HashSet<Vector2i> _columns = new();
+    private readonly HashSet<Vector2i> _shaftSeeds = new();
+    private readonly Dictionary<Vector2i, Vector2i> _seenHoles = new();
+    private readonly List<Vector2i> _shaft = new();
+    private readonly List<(MapGridComponent Grid, RoofComponent? Roof, SCMPhysicalRoofComponent? Physical)> _upper = new();
+
+    private void RefreshCityColumns(EntityUid map)
+    {
+        while (true)
+        {
+            if (TryComp<MapGridComponent>(map, out var grid) && TryComp<RoofComponent>(map, out var roof))
+                RefreshCityFloor(map, grid, roof);
+
+            if (!_levels.TryMapDown(map, out var below) || !IsSurface(below))
+                break;
+            map = below.Owner;
+        }
+    }
+
+    private void RefreshCityFloor(EntityUid map, MapGridComponent grid, RoofComponent roof)
+    {
+        var current = map;
+        while (_levels.TryMapUp(current, out var upper) && IsSurface(upper))
+        {
+            current = upper.Owner;
+            if (!TryComp<MapGridComponent>(current, out var upperGrid))
+                continue;
+
+            TryComp<SCMPhysicalRoofComponent>(current, out var upperPhysical);
+            TryComp<RoofComponent>(current, out var upperRoof);
+            _upper.Add((upperGrid, upperRoof, upperPhysical));
+            if (upperPhysical != null && upperRoof != null)
+                break;
+        }
+
+        TryComp<SCMPhysicalRoofComponent>(map, out var physical);
+        _shaftSeeds.Clear();
+        _seenHoles.Clear();
+        var city = _upper.Count > 0 && HasComp<WGPlanetCityGridComponent>(map);
+        foreach (var cell in _columns)
+        {
+            var shade = ProjectedAbove(cell);
+            // An unprojected hole is resolved by TraceShaft. Avoid clearing and
+            // then restoring its roof bit when the shaft is still enclosed.
+            if (!city || shade || HasFloor(grid, cell))
+                _roof.SetRoof((map, grid, roof), cell, shade || physical?.Contains(cell) == true);
+
+            if (!city)
+                continue;
+
+            _shaftSeeds.Add(cell);
+            foreach (var side in Sides)
+                _shaftSeeds.Add(cell + side);
+        }
+
+        // A repair can join two shafts, split one, or expose a neighbouring room to daylight.
+        foreach (var seed in _shaftSeeds)
+        {
+            if (_seenHoles.ContainsKey(seed) || HasFloor(grid, seed) || ProjectedAbove(seed))
+                continue;
+
+            var enclosed = TraceShaft(grid, roof, seed);
+            foreach (var hole in _shaft)
+            {
+                if (SCMPhysicalRoofComponent.Contains(roof.Data, hole) == enclosed || physical?.Contains(hole) == true)
+                    continue;
+
+                _roof.SetRoof((map, grid, roof), hole, enclosed);
+                _columns.Add(hole);
+            }
+        }
+        _upper.Clear();
+    }
+
+    private bool TraceShaft(MapGridComponent grid, RoofComponent roof, Vector2i seed)
+    {
+        _shaft.Clear();
+        _shaft.Add(seed);
+        _seenHoles.Add(seed, seed);
+        var enclosed = true;
+        var touchesRoom = false;
+        for (var i = 0; i < _shaft.Count; i++)
+        {
+            foreach (var side in Sides)
+            {
+                var next = _shaft[i] + side;
+                if (_seenHoles.TryGetValue(next, out var origin))
+                {
+                    // Only an open or oversized search can stop before visiting
+                    // a connected hole. Its boundary stays open for later seeds.
+                    if (origin != seed)
+                        enclosed = false;
+                    continue;
+                }
+
+                if (HasFloor(grid, next))
+                {
+                    touchesRoom = true;
+                    enclosed &= ProjectedAbove(next);
+                    continue;
+                }
+
+                if (ProjectedAbove(next))
+                    continue;
+
+                // Stop at the exterior, but still clear a previously shaded shaft that just opened.
+                if (_shaft.Count >= MaxShaftCells)
+                    enclosed = false;
+                if (!enclosed && !SCMPhysicalRoofComponent.Contains(roof.Data, next))
+                    continue;
+
+                _seenHoles.Add(next, seed);
+                _shaft.Add(next);
+            }
+        }
+
+        return enclosed && touchesRoom;
+    }
+
+    private bool HasFloor(MapGridComponent grid, Vector2i tile) =>
+        _map.TryGetTile(grid, tile, out var value) && !value.IsEmpty;
+
+    private bool ProjectedAbove(Vector2i tile)
+    {
+        foreach (var (grid, roof, physical) in _upper)
+        {
+            if (_map.TryGetTile(grid, tile, out var floor) && Opaque(floor))
+                return true;
+
+            // The floor above was already updated, including its enclosed openings.
+            if (physical != null && roof != null)
+                return SCMPhysicalRoofComponent.Contains(roof.Data, tile) && !physical.Contains(tile);
+        }
+
+        return false;
+    }
+    // SCM-end
 
     private void RefreshBelow(EntityUid map, Vector2 position)
     {

@@ -17,6 +17,25 @@ using Robust.Shared.Prototypes;
 
 // Mono
 using Content.Shared.Destructible;
+// SCM-start
+using Content.Shared._SCM.Stacks;
+using Microsoft.Extensions.ObjectPool;
+using Robust.Shared.Physics.Systems;
+using Robust.Shared.Utility;
+using Content.Server._Mono.GridClaimer;
+using Content.Server._SCM.Shuttles;
+using Content.Server._WG.Planets;
+using Content.Server.Cargo.Components;
+using Content.Server.Physics.Controllers;
+using Content.Server.Salvage.Expeditions;
+using Content.Server.Shuttles.Components;
+using Content.Shared._NF.Shipyard.Components;
+using Content.Shared._WG.PlanetCities;
+using Content.Shared._WG.Planets;
+using Content.Shared.Shuttles.Components;
+using Content.Shared.Station.Components;
+using Robust.Shared.Map.Components;
+// SCM-end
 
 namespace Content.Server.Materials;
 
@@ -31,6 +50,79 @@ public sealed partial class MaterialStorageSystem : SharedMaterialStorageSystem
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private StackSystem _stackSystem = default!;
+    // SCM-start
+    [Dependency] private WGLooseDebrisSystem _debris = default!;
+    [Dependency] private DockIndexSystem _dockIndex = default!;
+    [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private EntityLookupSystem _lookup = default!;
+
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SharedPhysicsSystem _physics = default!;
+
+    private const float StackMergeRange = 0.3f;
+    private const LookupFlags StackFlags = LookupFlags.Dynamic | LookupFlags.Sundries;
+    private readonly ObjectPool<HashSet<Entity<StackComponent>>> _stackSets =
+        new DefaultObjectPool<HashSet<Entity<StackComponent>>>(new SetPolicy<Entity<StackComponent>>(), 2);
+
+    protected override bool IsSalvageGrid(EntityUid grid)
+    {
+        // Only the ground itself qualifies. Ships visiting the same map have their own grid.
+        if (HasComp<StationMemberComponent>(grid) || HasComp<ShipOwnershipComponent>(grid))
+            return false;
+
+        TryComp<WGPlanetCityGridComponent>(grid, out var city);
+        if (city?.City.Id != null)
+            return false;
+
+        if (HasComp<MapComponent>(grid))
+            return HasComp<SalvageExpeditionComponent>(grid) || HasComp<WGPlanetLayerComponent>(grid);
+
+        // Settled wrecks and detached terrain do not carry the normal debris markers.
+        if (city != null || HasComp<WGDetachedTerrainComponent>(grid))
+        {
+            if (HasComp<ShuttleDeedComponent>(grid) || TryComp<ClaimableGridComponent>(grid, out var claim) && claim.Claimed)
+                return false;
+        }
+        else if (!_debris.IsDebris(grid))
+            return false;
+
+        // A pilot component survives the last pilot leaving.
+        if (HasComp<ShipGridLockComponent>(grid) || HasComp<FTLComponent>(grid)
+            || TryComp<PilotedShuttleComponent>(grid, out var pilot) && pilot.InputSources.Count != 0)
+            return false;
+
+        if (_dockIndex.DocksOn(grid) is not { } ports)
+            return true;
+
+        foreach (var port in ports)
+        {
+            if (TryComp<DockingComponent>(port, out var dock) && dock.Docked)
+                return false;
+        }
+
+        return true;
+    }
+
+    protected override bool IsLooseSalvage(EntityUid grid, EntityUid item, TransformComponent transform)
+    {
+        if (transform.ParentUid != grid || !TryComp<MapGridComponent>(grid, out var mapGrid))
+            return false;
+
+        // Local bounds avoid inflating the item's footprint on a rotated wreck.
+        var bounds = _lookup.GetAABBNoContainer(item, transform.LocalPosition, transform.LocalRotation);
+        foreach (var anchored in _map.GetLocalAnchoredEntities(grid, mapGrid, bounds))
+        {
+            if (!TryComp<CargoPalletComponent>(anchored, out var pallet) || (pallet.PalletType & BuySellType.Sell) == 0)
+                continue;
+
+            var pad = Transform(anchored);
+            if (bounds.Intersects(_lookup.GetAABBNoContainer(anchored, pad.LocalPosition, pad.LocalRotation)))
+                return false;
+        }
+
+        return true;
+    }
+    // SCM-end
 
     public override void Initialize()
     {
@@ -103,6 +195,7 @@ public sealed partial class MaterialStorageSystem : SharedMaterialStorageSystem
             return;
 
         var volume = 0;
+        var sheetsToExtract = 0; // SCM
 
         if (material.StackEntity != null)
         {
@@ -110,7 +203,7 @@ public sealed partial class MaterialStorageSystem : SharedMaterialStorageSystem
                 return;
 
             var volumePerSheet = composition.MaterialComposition.FirstOrDefault(kvp => kvp.Key == msg.Material).Value;
-            var sheetsToExtract = Math.Min(msg.SheetsToExtract, _stackSystem.GetMaxCount(material.StackEntity));
+            sheetsToExtract = Math.Min(msg.SheetsToExtract, _stackSystem.GetMaxCount(material.StackEntity)); // SCM
 
             volume = sheetsToExtract * volumePerSheet;
         }
@@ -125,6 +218,14 @@ public sealed partial class MaterialStorageSystem : SharedMaterialStorageSystem
             magnet.MagnetEnabled = false;
         }
         // end Frontier
+
+        // SCM-start
+        if (material.StackEntity is { } output && HasComp<MaterialReclaimerComponent>(uid))
+        {
+            DispenseReclaimed(output, sheetsToExtract, Transform(uid).Coordinates);
+            return;
+        }
+        // SCM-end
 
         var mats = SpawnMultipleFromMaterial(volume, material, Transform(uid).Coordinates, out _);
         foreach (var mat in mats.Where(mat => !TerminatingOrDeleted(mat)))
@@ -247,24 +348,111 @@ public sealed partial class MaterialStorageSystem : SharedMaterialStorageSystem
     /// </summary>
     public List<EntityUid> SpawnMultipleFromMaterial(int amount, MaterialPrototype materialProto, EntityCoordinates coordinates, out int overflowMaterial)
     {
-        overflowMaterial = 0;
-
-        if (amount <= 0 || materialProto.StackEntity == null)
-            return new List<EntityUid>();
-
-        var entProto = _prototypeManager.Index<EntityPrototype>(materialProto.StackEntity);
-        if (!entProto.TryComp<PhysicalCompositionComponent>(out var composition, EntityManager.ComponentFactory))
-            return new List<EntityUid>();
-
-        var materialPerStack = composition.MaterialComposition[materialProto.ID];
-        var amountToSpawn = amount / materialPerStack;
-        overflowMaterial = amount - amountToSpawn * materialPerStack;
-
-        if (amountToSpawn == 0)
-            return new List<EntityUid>();
-
-        return _stackSystem.SpawnMultiple(materialProto.StackEntity, amountToSpawn, coordinates);
+        // SCM-start
+        var count = GetMaterialUnits(amount, materialProto, out overflowMaterial);
+        return count > 0 && materialProto.StackEntity is { } output
+            ? _stackSystem.SpawnMultiple(output, count, coordinates)
+            : new List<EntityUid>();
     }
+
+    internal void DispenseReclaimed(EntProtoId output, int units, EntityCoordinates position, EntityUid? input = null)
+    {
+        // A count change can trigger another reclaim, so each call needs its own candidates.
+        var candidates = _stackSets.Get();
+        try
+        {
+            var prototype = _prototypeManager.Index(output);
+            if (prototype.TryComp<StackComponent>(out var source, EntityManager.ComponentFactory) &&
+                !source.Lingering && !source.Unlimited && !prototype.TryComp<UnitStackComponent>(out _, EntityManager.ComponentFactory))
+            {
+                // Automatic output keeps the old radius. UI withdrawals only top up at the outlet.
+                _lookup.GetEntitiesInRange(position, StackMergeRange, candidates, StackFlags);
+                foreach (var (uid, stack) in candidates)
+                {
+                    if (stack.StackTypeId != source.StackTypeId || !CanReceive(uid, stack, input, position.EntityId) ||
+                        HasComp<UnitStackComponent>(uid) ||
+                        (input == null && !Transform(uid).Coordinates.Equals(position)))
+                        continue;
+
+                    var add = Math.Min(units, _stackSystem.GetAvailableSpace(stack));
+                    if (add <= 0)
+                        continue;
+
+                    _stackSystem.SetCount(uid, stack.Count + add, stack);
+                    units -= add;
+                    if (units == 0)
+                        return;
+                }
+            }
+
+            foreach (var donor in _stackSystem.SpawnMultiple(output, units, position))
+            {
+                if (!TryComp<StackComponent>(donor, out var stack) || EntityManager.IsQueuedForDeletion(donor))
+                    continue;
+
+                var transform = Transform(donor);
+                if (transform.ParentUid != position.EntityId && HasComp<MapGridComponent>(position.EntityId))
+                {
+                    // Startup traversal can pick another grid at the same world position.
+                    var traversal = transform.GridTraversal;
+                    try
+                    {
+                        transform.GridTraversal = false;
+                        _transform.SetCoordinates(donor, position);
+                    }
+                    finally
+                    {
+                        transform.GridTraversal = traversal;
+                    }
+                }
+
+                if (transform.ParentUid != position.EntityId || TerminatingOrDeleted(donor) || EntityManager.IsQueuedForDeletion(donor))
+                    continue;
+
+                candidates.Clear();
+                _lookup.GetEntitiesIntersecting(transform.MapID, _physics.GetWorldAABB(donor), candidates, StackFlags);
+                foreach (var (uid, recipient) in candidates)
+                {
+                    if (uid == donor || recipient.StackTypeId != stack.StackTypeId ||
+                        !CanReceive(uid, recipient, input, position.EntityId))
+                        continue;
+
+                    _stackSystem.TryAdd(donor, uid, stack, recipient);
+                    if (stack.Count == 0 || TerminatingOrDeleted(donor) || EntityManager.IsQueuedForDeletion(donor))
+                        break;
+                }
+            }
+        }
+        finally
+        {
+            _stackSets.Return(candidates);
+        }
+    }
+
+    private bool CanReceive(EntityUid uid, StackComponent stack, EntityUid? input, EntityUid parent)
+    {
+        if (uid == input || stack.Count <= 0 || stack.Lingering || stack.Unlimited ||
+            TerminatingOrDeleted(uid) || EntityManager.IsQueuedForDeletion(uid) ||
+            (MetaData(uid).Flags & MetaDataFlags.InContainer) != 0)
+            return false;
+
+        var transform = Transform(uid);
+        return !transform.Anchored && transform.ParentUid == parent;
+    }
+
+    internal int GetMaterialUnits(int amount, MaterialPrototype material, out int remainder)
+    {
+        remainder = 0;
+        if (amount <= 0 || material.StackEntity is not { } output)
+            return 0;
+
+        var prototype = _prototypeManager.Index(output);
+        if (!prototype.TryComp<PhysicalCompositionComponent>(out var composition, EntityManager.ComponentFactory))
+            return 0;
+
+        return Math.DivRem(amount, composition.MaterialComposition[material.ID], out remainder);
+    }
+    // SCM-end
 
     /// <summary>
     /// Eject a material out of this storage. The internal counts are updated.

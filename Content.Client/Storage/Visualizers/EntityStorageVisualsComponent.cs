@@ -1,3 +1,5 @@
+using Robust.Client.Graphics; // SCM
+
 namespace Content.Client.Storage.Visualizers;
 
 [RegisterComponent]
@@ -43,4 +45,9 @@ public sealed partial class EntityStorageVisualsComponent : Component
     /// </summary>
     [DataField, ViewVariables(VVAccess.ReadWrite)]
     public int? ClosedDrawDepth;
+
+    // SCM-start
+    public sealed record OriginalLayers(RSI? Body, RSI.StateId BodyState, Color BodyColor, RSI? Door, RSI.StateId DoorState, Color DoorColor);
+    public OriginalLayers? Original;
+    // SCM-end
 }

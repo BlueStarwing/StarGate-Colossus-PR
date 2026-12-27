@@ -6,6 +6,7 @@
 using System.Numerics;
 using Content.Shared._CE.ZLevels.Core.Components;
 using Content.Shared._CE.ZLevels.Core.Events;
+using Content.Shared._SCM.Shuttles; // SCM
 using Content.Shared.Maps;
 using JetBrains.Annotations;
 using Robust.Shared.Map;
@@ -41,7 +42,7 @@ public abstract partial class CESharedZLevelsSystem
 
         args.Handled = true;
 
-        if (HasOpaqueAbove(entity))
+        if (!entity.Comp.LookUp && HasOpaqueAbove(entity)) // SCM: always allow looking back down.
         {
             _popup.PopupClient(Loc.GetString("ce-zlevel-look-up-fail"), entity, entity);
             return;
@@ -50,6 +51,18 @@ public abstract partial class CESharedZLevelsSystem
         entity.Comp.LookUp = !entity.Comp.LookUp;
         DirtyField(entity, entity.Comp, nameof(CEZLevelViewerComponent.LookUp));
     }
+
+    // SCM-start: use the same hull camera for the look-up action and the server's Z-level eyes.
+    protected (Vector2 Position, float Scale)? ShuttleCameraOrigin(EntityUid viewer, EntityUid? map, EyeComponent? eye)
+    {
+        if (eye?.Target is { } camera && TryComp<ShuttleCameraComponent>(viewer, out var feed) &&
+            feed.Camera == camera && TryComp<EyeComponent>(camera, out var target) &&
+            _transformQuery.TryComp(camera, out var pose) && pose.MapUid == map)
+            return (_transform.GetWorldPosition(pose), target.PvsScale);
+
+        return null;
+    }
+    // SCM-end
 
     public bool HasOpaqueAbove(EntityUid ent, Entity<CEZMapComponent?>? currentMapUid = null)
     {
@@ -61,7 +74,10 @@ public abstract partial class CESharedZLevelsSystem
         if (!TryMapUp(currentMapUid.Value, out var mapAboveUid))
             return false;
 
-        var worldPos = _transform.GetWorldPosition(ent);
+        // SCM-start
+        var worldPos = ShuttleCameraOrigin(ent, currentMapUid.Value.Owner, CompOrNull<EyeComponent>(ent))?.Position
+                       ?? _transform.GetWorldPosition(ent);
+        // SCM-end
         if (!_map.TryFindGridAt(mapAboveUid, worldPos, out var gridUid, out var grid))
             return false;
 

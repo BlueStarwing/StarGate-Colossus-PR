@@ -145,17 +145,23 @@ void fragment()
     highp float rim = 1.0 - smoothstep(0.0, EDGE_WIDTH, edge);
     water *= mix(1.0, EDGE_DARKEN, rim);
 
-    highp float lump = fbm(tilePos / FOAM_SCALE + vec2(0.0, TIME * FOAM_SPEED * 0.15));
-    highp float beat = sin(TIME * FOAM_SPEED + lump * 6.28);
+    // SCM-start
+    // Neither the signed noise nor the wave can exceed 1. Open water needs no foam samples.
+    if (edge < FOAM_WIDTH * (1.0 + abs(FOAM_WOBBLE)))
+    {
+        highp float lump = fbm(tilePos / FOAM_SCALE + vec2(0.0, TIME * FOAM_SPEED * 0.15));
+        highp float beat = sin(TIME * FOAM_SPEED + lump * 6.28);
 
-    // How far in the foam reaches varies a little along the coast so the band isn't a drawn
-    // outline, but only a little: FOAM_WOBBLE 0 gives a perfectly even band.
-    highp float reach = FOAM_WIDTH * (1.0 + FOAM_WOBBLE * (0.6 * (lump * 2.0 - 1.0) + 0.4 * beat));
+        // How far in the foam reaches varies a little along the coast so the band isn't a drawn
+        // outline, but only a little: FOAM_WOBBLE 0 gives a perfectly even band.
+        highp float reach = FOAM_WIDTH * (1.0 + FOAM_WOBBLE * (0.6 * (lump * 2.0 - 1.0) + 0.4 * beat));
 
-    // Solid against the boundary, fading only inward.
-    highp float foam = 1.0 - smoothstep(reach * FOAM_FALLOFF, reach, edge);
+        // Solid against the boundary, fading only inward.
+        highp float foam = 1.0 - smoothstep(reach * FOAM_FALLOFF, reach, edge);
 
-    water = mix(water, FOAM_COLOR, foam);
+        water = mix(water, FOAM_COLOR, foam);
+    }
+    // SCM-end
 
     // The tile's own flat blue is already on the framebuffer underneath; we draw over it fully
     // opaque so the shader is the single source of truth for what water looks like.

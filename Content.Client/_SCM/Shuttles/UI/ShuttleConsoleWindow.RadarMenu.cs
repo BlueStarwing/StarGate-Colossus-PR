@@ -11,12 +11,20 @@ public sealed partial class ShuttleConsoleWindow
     private void InitializeRadarMenu()
     {
         NavContainer.OnRadarMenuRequest += grid => OnRadarMenuRequest?.Invoke(grid);
-        NavContainer.OnRadarFollow += grid => OnRadarFollow?.Invoke(grid);
+        NavContainer.OnRadarFollow += FollowRadarTarget; // SCM
         NavContainer.OnRadarCall += target => OnRadarCall?.Invoke(target);
         MapContainer.OnRadarMenuRequest += grid => OnRadarMenuRequest?.Invoke(grid);
-        MapContainer.OnRadarFollow += grid => OnRadarFollow?.Invoke(grid);
+        MapContainer.OnRadarFollow += FollowRadarTarget; // SCM
         MapContainer.OnRadarCall += target => OnRadarCall?.Invoke(target);
     }
+
+    // SCM-start
+    private void FollowRadarTarget(NetEntity grid)
+    {
+        if (!MapContainer.CourseBlocked)
+            OnRadarFollow?.Invoke(grid);
+    }
+    // SCM-end
 
     public void ShowRadarMenu(ShuttleRadarMenuMessage msg)
     {

@@ -486,7 +486,11 @@ namespace Content.Shared.Chemistry.Components
             if (toRemove.Quantity <= FixedPoint2.Zero)
                 return FixedPoint2.Zero;
 
-            List<int> reagentIndices = new List<int>();
+            // SCM-start
+            // Most removals match one entry. Different reagent data can give us multiple matches.
+            var firstIndex = -1;
+            List<int>? extraIndices = null;
+            // SCM-end
             int totalRemoveVolume = 0;
 
             for (var i = 0; i < Contents.Count; i++)
@@ -503,10 +507,13 @@ namespace Content.Shared.Chemistry.Components
                     if (reagent != toRemove.Reagent)
                         continue;
                 }
-                //We prepend instead of add to handle the Contents list back-to-front later down.
-                //It makes RemoveSwap safe to use.
                 totalRemoveVolume += quantity.Value;
-                reagentIndices.Insert(0, i);
+                // SCM-start
+                if (firstIndex < 0)
+                    firstIndex = i;
+                else
+                    (extraIndices ??= new()).Add(i);
+                // SCM-end
             }
 
             if (totalRemoveVolume <= 0)
@@ -516,9 +523,13 @@ namespace Content.Shared.Chemistry.Components
             }
 
             FixedPoint2 removedQuantity = 0;
-            for (var i = 0; i < reagentIndices.Count; i++)
+            // SCM-start
+            // Visit matches back to front so RemoveSwap cannot move an unprocessed entry.
+            for (var i = extraIndices?.Count ?? 0; i >= 0; i--)
             {
-                var (reagent, curQuantity) = Contents[reagentIndices[i]];
+                var index = i == 0 ? firstIndex : extraIndices![i - 1];
+                var (reagent, curQuantity) = Contents[index];
+                // SCM-end
 
                 // This is set up such that integer rounding will tend to take more reagents.
                 var split = ((long)toRemove.Quantity.Value) * curQuantity.Value / totalRemoveVolume;
@@ -531,16 +542,16 @@ namespace Content.Shared.Chemistry.Components
                 if (newQuantity <= 0)
                 {
                     if (!preserveOrder)
-                        Contents.RemoveSwap(reagentIndices[i]);
+                        Contents.RemoveSwap(index); // SCM
                     else
-                        Contents.RemoveAt(reagentIndices[i]);
+                        Contents.RemoveAt(index); // SCM
 
                     Volume -= curQuantity;
                     removedQuantity += curQuantity;
                     continue;
                 }
 
-                Contents[reagentIndices[i]] = new ReagentQuantity(reagent, newQuantity);
+                Contents[index] = new ReagentQuantity(reagent, newQuantity); // SCM
                 Volume -= splitQuantity;
                 removedQuantity += splitQuantity;
             }

@@ -18,76 +18,71 @@ public sealed partial class NavScreen
     private static readonly StyleBoxFlat ReloadChargingStyle = new(Color.FromHex("#D98C1A"));
     private static readonly StyleBoxFlat ReloadBackgroundStyle = new(Color.FromHex("#1C1C1C"));
 
-    private readonly Dictionary<NetEntity, ProgressBar> _reloadBars = new();
-    private readonly Dictionary<NetEntity, (TimeSpan Start, TimeSpan End)> _reloads = new();
+    // SCM-start
+    // Rebuilt with the weapons packet. Idle bars never need a per-frame lookup.
+    private readonly List<(ProgressBar Bar, TimeSpan Start, TimeSpan Duration)> _reloads = new();
 
-    /// <summary>
-    /// Puts the weapon button in a row with its reload bar.
-    /// </summary>
-    private Control WithReloadBar(NetEntity weapon, Button button)
+    private static ProgressBar CreateReloadBar() => new()
     {
-        var bar = new ProgressBar
-        {
-            MinValue = 0,
-            MaxValue = 1,
-            Value = 1,
-            SetHeight = 4,
-            Margin = new Thickness(0, 0, 0, 2),
-            ForegroundStyleBoxOverride = ReloadReadyStyle,
-            BackgroundStyleBoxOverride = ReloadBackgroundStyle,
-        };
+        MinValue = 0,
+        MaxValue = 1,
+        Value = 1,
+        SetHeight = 4,
+        Margin = new Thickness(0, 0, 0, 2),
+        ForegroundStyleBoxOverride = ReloadReadyStyle,
+        BackgroundStyleBoxOverride = ReloadBackgroundStyle,
+    };
 
-        var row = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical };
-        row.AddChild(button);
-        row.AddChild(bar);
-
-        _reloadBars[weapon] = bar;
-        return row;
+    private void TrackReload(ProgressBar bar, in FireControllableEntry weapon)
+    {
+        if (weapon is { ReloadStart: { } start, ReloadEnd: { } end } && end - start >= MinShownReload)
+            _reloads.Add((bar, start, end - start));
+        else if (bar.ForegroundStyleBoxOverride != ReloadReadyStyle)
+            SetReady(bar);
     }
 
-    private void UpdateReloads(FireControllableEntry[]? weapons)
+    private static void SetReady(ProgressBar bar)
     {
-        _reloads.Clear();
-        if (weapons == null)
-            return;
-
-        foreach (var weapon in weapons)
-        {
-            if (weapon is { ReloadStart: { } start, ReloadEnd: { } end })
-                _reloads[weapon.NetEntity] = (start, end);
-        }
+        bar.Value = 1;
+        bar.ForegroundStyleBoxOverride = ReloadReadyStyle;
     }
+    // SCM-end
 
     protected override void FrameUpdate(FrameEventArgs args)
     {
         base.FrameUpdate(args);
 
+        ExpireGunGroupUndo(); // SCM
         UpdateHoloCommsButton();
         UpdateRadarMenu();
         UpdateNebulaWarning();
         UpdateTargetBlock();
 
-        if (_reloadBars.Count == 0)
-            return;
+        // SCM-start
+        if (_reloads.Count != 0)
+            UpdateReloadBars(_timing.CurTime);
+    }
 
-        var now = _timing.CurTime;
-        foreach (var (weapon, bar) in _reloadBars)
+    private void UpdateReloadBars(TimeSpan now)
+    {
+        for (var i = _reloads.Count - 1; i >= 0; i--)
         {
-            float? progress = null;
-            if (_reloads.TryGetValue(weapon, out var reload)
-                && now < reload.End
-                && reload.End - reload.Start >= MinShownReload)
+            var (bar, start, duration) = _reloads[i];
+            var elapsed = now - start;
+            if (elapsed >= duration)
             {
-                progress = Math.Clamp((float) ((now - reload.Start) / (reload.End - reload.Start)), 0f, 1f);
+                SetReady(bar);
+                _reloads[i] = _reloads[^1];
+                _reloads.RemoveAt(_reloads.Count - 1);
+                continue;
             }
 
-            var value = progress ?? 1f;
+            var value = Math.Clamp((float) (elapsed / duration), 0f, 1f);
             if (bar.Value != value)
                 bar.Value = value;
-
-            var style = progress == null ? ReloadReadyStyle : ReloadChargingStyle;
-            if (bar.ForegroundStyleBoxOverride != style)
-                bar.ForegroundStyleBoxOverride = style;
+            if (bar.ForegroundStyleBoxOverride != ReloadChargingStyle)
+                bar.ForegroundStyleBoxOverride = ReloadChargingStyle;
         }
     }
+    // SCM-end
 }
