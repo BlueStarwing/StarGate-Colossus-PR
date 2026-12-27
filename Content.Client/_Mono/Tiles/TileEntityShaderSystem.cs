@@ -57,7 +57,10 @@ public sealed partial class TileEntityShaderSystem : EntitySystem
 
         var tileSize = grid.TileSize;
 
-        var local = Vector2.Transform(_xform.GetWorldPosition(xform), _xform.GetInvWorldMatrix(gridUid));
+        // SCM-start
+        var worldToGrid = _xform.GetInvWorldMatrix(gridUid);
+        var local = Vector2.Transform(_xform.GetWorldPosition(xform), worldToGrid);
+        // SCM-end
         var tile = new Vector2i(
             (int) MathF.Floor(local.X / tileSize),
             (int) MathF.Floor(local.Y / tileSize));
@@ -67,41 +70,41 @@ public sealed partial class TileEntityShaderSystem : EntitySystem
 
         var shaderId = owned.Id; // SCM: a flooded tile overrides its dry shader.
 
-        // Everything below is in tiles measured from the entity itself, expressed in the viewport's
-        // frame. Nothing here refers to the post-shader render target: it is shared and grown to fit
-        // the largest post-shaded sprite in the frame, placed on an integer pixel, and sized from
-        // sprite bounds that change whenever a layer is added. Anchoring to it moves the waterline
-        // when a neighbour gets outlined, when the sprite gains a typing indicator, and by a pixel or
-        // so every step you take.
+        // SCM-start: the waterline stays relative to the sprite. Only the shoreline follows the grid.
         var bounds = _sprite.GetLocalBounds((ent.Owner, args.Sprite));
-        var center = bounds.Center;
-        var world = _xform.GetWorldPosition(xform);
-
-        // Pixels per world unit, measured off the viewport rather than assumed, so zoom is accounted
-        // for. Only a scale: the frame of reference is the sprite itself, via UV.
-        // SCM-start: the Y projection alone vanishes after a quarter turn.
-        var pixelsPerUnit = Vector2.Distance(
-            args.Viewport.WorldToLocal(world + Vector2.UnitY), args.Viewport.WorldToLocal(world));
-        // SCM-end
-
-        if (pixelsPerUnit <= 0f)
+        var view = args.Viewport.GetWorldToLocalMatrix();
+        if (!Matrix3x2.Invert(view, out var viewToWorld))
             return;
 
-        // The tile region. Mostly for shader effects.
-        var left = (Matching(gridUid, grid, tile + new Vector2i(-1, 0), shaderId) ? tile.X - 1 : tile.X) * tileSize;
-        var right = (Matching(gridUid, grid, tile + new Vector2i(1, 0), shaderId) ? tile.X + 2 : tile.X + 1) * tileSize;
-        var bottom = (Matching(gridUid, grid, tile + new Vector2i(0, -1), shaderId) ? tile.Y - 1 : tile.Y) * tileSize;
-        var top = (Matching(gridUid, grid, tile + new Vector2i(0, 1), shaderId) ? tile.Y + 2 : tile.Y + 1) * tileSize;
+        // SCREEN_UV is bottom-up even on intermediate sprite passes. Viewport pixels are top-down.
+        var size = args.Viewport.Size;
+        var uvToView = new Matrix3x2(size.X, 0f, 0f, -size.Y, 0f, size.Y);
+        var uvToGrid = uvToView * viewToWorld * worldToGrid;
+        uvToGrid.Translation -= local;
+        var pixelsPerUnit = new Vector2(view.M21, view.M22).Length();
 
-        var rect = new Vector4(
-            (left - local.X - center.X) / tileSize,
-            (bottom - local.Y - center.Y) / tileSize,
-            (right - local.X - center.X) / tileSize,
-            (top - local.Y - center.Y) / tileSize);
+        var west = Matching(gridUid, grid, tile + new Vector2i(-1, 0), shaderId);
+        var east = Matching(gridUid, grid, tile + new Vector2i(1, 0), shaderId);
+        var south = Matching(gridUid, grid, tile + new Vector2i(0, -1), shaderId);
+        var north = Matching(gridUid, grid, tile + new Vector2i(0, 1), shaderId);
+        var left = (west ? tile.X - 1 : tile.X) * tileSize;
+        var right = (east ? tile.X + 2 : tile.X + 1) * tileSize;
+        var bottom = (south ? tile.Y - 1 : tile.Y) * tileSize;
+        var top = (north ? tile.Y + 2 : tile.Y + 1) * tileSize;
 
-        shader.SetParameter("TILE_RECT", rect);
+        // Only a pair of wet sides can extend the rectangle over a dry diagonal.
+        var dryCorners = new Vector4(
+            west && south && !Matching(gridUid, grid, tile + new Vector2i(-1, -1), shaderId) ? 1f : 0f,
+            east && south && !Matching(gridUid, grid, tile + new Vector2i(1, -1), shaderId) ? 1f : 0f,
+            west && north && !Matching(gridUid, grid, tile + new Vector2i(-1, 1), shaderId) ? 1f : 0f,
+            east && north && !Matching(gridUid, grid, tile + new Vector2i(1, 1), shaderId) ? 1f : 0f);
+        var rect = new Vector4(left - local.X, bottom - local.Y, right - local.X, top - local.Y);
+        shader.SetParameter("DRY_CORNERS", dryCorners);
+        shader.SetParameter("TILE_RECT", rect / tileSize);
+        shader.SetParameter("SCREEN_TO_TILE", uvToGrid * (1f / tileSize));
         shader.SetParameter("PIXELS_PER_TILE", pixelsPerUnit * tileSize);
-        shader.SetParameter("GROUND", (bounds.Bottom - center.Y) / tileSize);
+        shader.SetParameter("GROUND", (bounds.Bottom - bounds.Center.Y) / tileSize);
+        // SCM-end
 
         // Also allow any other system to listen to this event and tweak the incoming shader as needed.
         var ev = new TileShaderParametersEvent(shader, _turf.GetContentTileDefinition(ownTile));
@@ -145,7 +148,7 @@ public sealed partial class TileEntityShaderSystem : EntitySystem
             if (wanted == null)
                 continue;
 
-            if (!_proto.HasIndex<ShaderPrototype>(wanted))
+            if (owned.Instance == null && !_proto.HasIndex<ShaderPrototype>(wanted)) // SCM
             {
                 if (_missing.Add(wanted))
                     Log.Error($"Tile shader '{wanted}' does not exist."); // Fix your fucking prototype

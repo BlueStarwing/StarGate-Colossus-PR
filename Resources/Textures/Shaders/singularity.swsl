@@ -19,10 +19,13 @@ void fragment() {
     highp float distance;
     highp float deformation;
     
-    for (int i = 0; i < 5 && i < count; i++) {
+    // SCM-start
+    for (int i = 0; i < 5; i++) {
+        if (i >= count) break;
+        // SCM-end
     
         delta = FRAGCOORD.xy - position[i];
-	    distance = length(delta / renderScale);
+	    distance = max(length(delta / renderScale), 0.0001); // SCM
 
         deformation = intensity[i] / pow(distance, falloffPower[i]);
         

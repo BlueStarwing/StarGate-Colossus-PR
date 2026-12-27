@@ -9,6 +9,11 @@ public sealed partial class AtmosPipeColorComponent : Component
     [DataField]
     public Color Color { get; set; } = Color.White;
 
+    // SCM-start
+    [DataField]
+    public Color? OriginalPaintColor;
+    // SCM-end
+
     [ViewVariables(VVAccess.ReadWrite), UsedImplicitly]
     public Color ColorVV
     {

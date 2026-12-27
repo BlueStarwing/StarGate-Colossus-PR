@@ -53,6 +53,7 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
     private ActionButtonContainer? _container;
     private readonly List<EntityUid?> _actions = new();
     private readonly DragDropHelper<ActionButton> _menuDragHelper;
+    private ActionButton? _filledSlot; // SCM
     private readonly TextureRect _dragShadow;
     private ActionsWindow? _window;
 
@@ -396,6 +397,14 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
 
     private void OnActionRemoved(EntityUid actionId)
     {
+        // SCM-start
+        if (_filledSlot?.ActionId == actionId)
+            _filledSlot = null;
+
+        if (_menuDragHelper.Dragged?.ActionId == actionId)
+            _menuDragHelper.EndDrag();
+        // SCM-end
+
         if (_container == null)
             return;
 
@@ -624,13 +633,28 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
             CommitActionBar(); // SCM
     }
 
+    // SCM-start
+    internal void CancelActionPress(ActionButton button)
+    {
+        if (_filledSlot == button)
+            _filledSlot = null;
+
+        if (_menuDragHelper.Dragged == button)
+            _menuDragHelper.EndDrag();
+    }
+
     private void DragAction()
     {
-        if (_menuDragHelper.Dragged is not {ActionId: {} action} dragged)
+        if (_menuDragHelper.Dragged is not { ActionId: { } action, VisibleInTree: true } dragged ||
+            !_entMan.EntityExists(action))
         {
             _menuDragHelper.EndDrag();
             return;
         }
+
+        // Finish the gesture before the swap reassigns the source button.
+        _menuDragHelper.EndDrag();
+        // SCM-end
 
         EntityUid? swapAction = null;
         var currentlyHovered = UIManager.MouseGetControl(_input.MouseScreenPosition);
@@ -644,8 +668,6 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
             SetAction(dragged, swapAction, false, currentlyHovered is not Controls.ActionButton); // SCM: hide
 
         CommitActionBar(); // SCM
-
-        _menuDragHelper.EndDrag();
     }
 
     private void OnClearPressed(ButtonEventArgs args)
@@ -675,6 +697,7 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
         if (args.Function != EngineKeyFunctions.UIClick && args.Function != EngineKeyFunctions.Use)
             return;
 
+        _filledSlot = null; // SCM
         _menuDragHelper.MouseDown(action);
         args.Handle();
     }
@@ -684,13 +707,16 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
         if (args.Function != EngineKeyFunctions.UIClick && args.Function != EngineKeyFunctions.Use)
             return;
 
-        DragAction();
+        // SCM-start
+        if (_menuDragHelper.Dragged == dragged)
+            DragAction();
+        // SCM-end
         args.Handle();
     }
 
     private void OnWindowActionFocusExisted(ActionButton button)
     {
-        _menuDragHelper.EndDrag();
+        CancelActionPress(button); // SCM
     }
 
     private void OnActionPressed(GUIBoundKeyEventArgs args, ActionButton button)
@@ -706,6 +732,7 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
             return;
 
         args.Handle();
+        _filledSlot = null; // SCM
         if (button.ActionId != null)
         {
             _menuDragHelper.MouseDown(button);
@@ -715,7 +742,14 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
         var ev = new FillActionSlotEvent();
         EntityManager.EventBus.RaiseEvent(EventSource.Local, ev);
         if (ev.Action != null)
+        {
             SetAction(button, ev.Action);
+            // SCM-start
+            // A placement tool fills an empty slot on press without starting a drag.
+            if (button.ActionId == ev.Action && button.VisibleInTree)
+                _filledSlot = button;
+            // SCM-end
+        }
     }
 
     private void OnActionUnpressed(GUIBoundKeyEventArgs args, ActionButton button)
@@ -724,6 +758,13 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
             return;
 
         args.Handle();
+
+        // SCM-start
+        if (_menuDragHelper.Dragged != button && _filledSlot != button)
+            return;
+
+        _filledSlot = null;
+        // SCM-end
 
         if (_menuDragHelper.IsDragging)
         {
@@ -941,6 +982,8 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
     private void OnComponentUnlinked()
     {
         // SCM-start
+        _filledSlot = null;
+        _menuDragHelper.EndDrag();
         SaveLayout();
         _layoutLoaded = false;
         _currentProfileKey = null;

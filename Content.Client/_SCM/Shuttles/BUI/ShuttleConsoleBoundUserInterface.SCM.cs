@@ -34,6 +34,8 @@ public sealed partial class ShuttleConsoleBoundUserInterface
         // SCM-start
         else if (message is ShuttleConsoleWeaponsMessage update)
             _window?.UpdateWeapons(update.Weapons);
+        else if (message is ToggleFTLLockRequestMessage sync)
+            _window?.RestoreFTLLockButtons(sync.Enabled);
         // SCM-end
     }
 }

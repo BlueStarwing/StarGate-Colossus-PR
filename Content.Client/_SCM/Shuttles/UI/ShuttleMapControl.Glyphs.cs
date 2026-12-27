@@ -227,6 +227,7 @@ public sealed partial class ShuttleMapControl
             MapGlyphs.Append(_mapFills.Get(icon.Color), icon.Kind, icon.Position, glyph, icon.Forward);
         }
 
+        PrepareBookmarks(); // SCM
         _mapFills.Draw(handle);
         _mapDocks.Draw(handle);
 
@@ -273,6 +274,7 @@ public sealed partial class ShuttleMapControl
             }
         }
 
+        DrawBookmarkLabels(handle); // SCM
         DrawMapInfo(handle);
 
         if (hovered != null && hovered.Entity != _mapInfoTarget)

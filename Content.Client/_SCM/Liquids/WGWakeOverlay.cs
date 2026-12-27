@@ -24,7 +24,10 @@ public sealed partial class WGWakeOverlay : Overlay
     [Dependency] private IEntityManager _entities = default!;
     private readonly SharedTransformSystem _transform;
     private readonly ShaderInstance _glow;
-    private readonly record struct Ripple(MapId Map, Vector2 Position, float Size, float Glow, TimeSpan Born, EntityUid? Grid, Color Tint, EntityUid? Sinking = null);
+    // SCM-start
+    private readonly record struct Ripple(MapId Map, Vector2 Position, float Size, float Glow, TimeSpan Born,
+        EntityUid? Grid, Color Tint, EntityUid? Sinking = null, Vector2 Direction = default, bool Swimming = false);
+    // SCM-end
     private readonly Dictionary<EntityUid, TimeSpan> _descents = new();
     private readonly Queue<Ripple> _rings = new();
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowEntities | OverlaySpace.WorldSpaceBelowFOV;
@@ -40,6 +43,59 @@ public sealed partial class WGWakeOverlay : Overlay
     /// <summary>Keep memory bounded even in a crowd.</summary>
     public void Add(MapId map, Vector2 position, float size, float glow) =>
         Enqueue(new Ripple(map, position, size, glow, _time.RealTime, null, new Color(0.78f, 0.96f, 1f, 0.6f)));
+
+    // SCM-start
+    public void Step(MapId map, EntityCoordinates at, Vector2 direction, bool swimming, Color water, float glow)
+    {
+        var tint = Color.InterpolateBetween(water, new Color(0.78f, 0.96f, 1f), 0.67f);
+        if (glow > 0f)
+            tint = Color.InterpolateBetween(tint, new Color(0.12f, 1f, 0.92f), glow);
+
+        Enqueue(new Ripple(map, at.Position, 0.48f, glow, _time.RealTime, at.EntityId, tint,
+            Direction: direction, Swimming: swimming));
+    }
+
+    // Two short, open arcs expand across the stroke. Shallow steps leave a smaller broken ring.
+    private void DrawStep(DrawingHandleWorld handle, Ripple ring, Vector2 centre, Vector2 forward, float age)
+    {
+        var across = new Vector2(-forward.Y, forward.X);
+        var fade = MathF.Min(1f, age * 6f) * (1f - age);
+        var color = ring.Tint.WithAlpha(fade * (ring.Swimming ? 0.42f : 0.34f));
+        var edge = color.WithAlpha(color.A * 0.55f);
+        var radius = ring.Swimming ? 0.18f + 0.24f * age : 0.09f + 0.19f * age;
+        var length = forward * (ring.Swimming ? 0.19f : radius);
+        if (ring.Glow > 0f)
+            handle.UseShader(_glow);
+
+        for (var side = -1; side <= 1; side += 2)
+        {
+            var offset = across * (side * radius);
+            var mid = centre + offset;
+            if (ring.Swimming)
+            {
+                var shoulder = centre + offset * 0.95f;
+                var front = shoulder + length * 0.5f;
+                var back = shoulder - length * 0.5f;
+                handle.DrawLine(centre + offset * 0.78f + length, front, edge);
+                handle.DrawLine(front, mid, color);
+                handle.DrawLine(mid, back, color);
+                handle.DrawLine(back, centre + offset * 0.78f - length * (side > 0 ? 1f : 1.15f), edge);
+            }
+            else
+            {
+                var front = centre + offset * 0.72f + length * 0.72f;
+                var back = centre + offset * 0.72f - length * 0.72f;
+                handle.DrawLine(centre + length + offset * 0.18f, front, edge);
+                handle.DrawLine(front, mid, color);
+                handle.DrawLine(mid, back, color);
+                handle.DrawLine(back, centre - length + offset * 0.18f, edge);
+            }
+        }
+
+        if (ring.Glow > 0f)
+            handle.UseShader(null);
+    }
+    // SCM-end
 
     /// <summary>A single grid-relative cue drives the impact above and the ring underneath the sprite.</summary>
     public void Impact(MapId map, EntityUid grid, Vector2 local, float size, Color tint, EntityUid? sinking = null)
@@ -75,18 +131,33 @@ public sealed partial class WGWakeOverlay : Overlay
         while (_rings.TryPeek(out var first) && (now - first.Born).TotalSeconds >= 0.9)
             Expire();
 
+        var spray = args.Space == OverlaySpace.WorldSpaceBelowFOV; // SCM
         foreach (var ring in _rings)
         {
-            var age = (float) (now - ring.Born).TotalSeconds / 0.9f;
-            var spray = args.Space == OverlaySpace.WorldSpaceBelowFOV;
-            if (ring.Map != args.MapId || spray && (ring.Grid == null || age >= 0.5f))
+            // SCM-start
+            var step = ring.Direction != Vector2.Zero;
+            if (ring.Map != args.MapId || spray && (step || ring.Grid == null))
                 continue;
+            var lifetime = step ? (ring.Swimming ? 0.46f : 0.32f) : 0.9f;
+            var age = (float) (now - ring.Born).TotalSeconds / lifetime;
+            if (age >= (spray ? 0.5f : 1f))
+                continue;
+            // SCM-end
             var position = ring.Position;
             if (ring.Grid is { } grid)
             {
                 if (!_entities.TryGetComponent<TransformComponent>(grid, out var xf) || xf.MapID != args.MapId)
                     continue;
-                position = Vector2.Transform(position, _transform.GetWorldMatrix(xf));
+                // SCM-start
+                var matrix = _transform.GetWorldMatrix(xf);
+                position = Vector2.Transform(position, matrix);
+                if (step)
+                {
+                    if (args.WorldAABB.Enlarged(ring.Size).Contains(position))
+                        DrawStep(args.WorldHandle, ring, position, Vector2.TransformNormal(ring.Direction, matrix), age);
+                    continue;
+                }
+                // SCM-end
             }
             if (!args.WorldAABB.Enlarged(ring.Size).Contains(position))
                 continue;

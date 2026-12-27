@@ -7,13 +7,14 @@ using Content.Shared.Shuttles.UI.MapObjects;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Localization; // SCM
 using Robust.Shared.Map;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
 
 namespace Content.Client.Shuttles.UI;
 
-// SCM: «Навигатор»: слайдеры вкладок, категорий и подписей, список объектов по дистанции, сводка БСС и прыжок к объекту
+// SCM: «Навигатор»: слайдеры категорий и подписей, список объектов по дистанции, сводка БСС и прыжок к объекту
 public sealed partial class MapScreen
 {
     // -- зазор между корпусами при прыжке к объекту
@@ -29,31 +30,42 @@ public sealed partial class MapScreen
     private static int _mapCategory = -1;
     private static int _mapLabelMode = 1;
 
+    // SCM-start
+    private const int MapTrackWidth = 26;
+    private const int MapColumnGap = 3;
+    private static readonly StyleBoxFlat SelectedContact = new()
+    {
+        BackgroundColor = StyleBoxLamp.Mix(HudPalette.Fg, HudPalette.Background, 0.12f),
+        BorderColor = HudPalette.Fg,
+        BorderThickness = new Thickness(2, 0, 0, 0),
+        ContentMarginLeftOverride = 0,
+    };
+    // SCM-end
+
     private sealed class MapListRow
     {
         public IMapObject Object = default!;
         public Label Distance = default!;
-        public PanelContainer Stripe = default!;
+        public ContainerButton Background = default!; // SCM
         public MapGlyphKind Kind;
+        public int ScanOrder; // SCM
         public float Metres = float.MaxValue;
     }
 
     private readonly Dictionary<Control, MapListRow> _mapListRows = new();
-    private readonly List<Control> _resortRows = new();
+    // SCM-start
+    [Dependency] private ILocalizationManager _mapLoc = default!;
+    [Dependency] private IPrototypeManager _mapPrototypes = default!;
+    private readonly List<MapListRow> _resortRows = new();
+    private (string? Language, string Numbers) _distanceCulture;
+    // SCM-end
     private readonly List<MapGlyphIcon> _categoryIcons = new();
     private TimeSpan _nextNavigatorRefresh;
     private TimeSpan _nextListResort;
-    private Control[] _mapPages = default!;
     private ConsoleSlider _mapLabelSlider = default!;
 
     private void InitializeMapNavigator()
     {
-        _mapPages = [MapObjectsPage, MapRoutePage, MapBssPage];
-        MapTabs.AddText(Loc.GetString("shuttle-console-tab-objects"));
-        MapTabs.AddText(Loc.GetString("shuttle-console-tab-route"));
-        MapTabs.AddText(Loc.GetString("shuttle-console-tab-bss"));
-        MapTabs.OnSelected += SetMapTab;
-
         MapCategorySlider.OnSegmentColor += (index, color) =>
         {
             if (index < 1 || index > _categoryIcons.Count)
@@ -108,67 +120,47 @@ public sealed partial class MapScreen
         MapJumpTarget.OnPressed += _ => JumpToSelected();
     }
 
-    private void SetMapTab(int index)
-    {
-        for (var i = 0; i < _mapPages.Length; i++)
-        {
-            _mapPages[i].Visible = i == index;
-        }
-    }
-
     private void UpdateMapListCaption()
     {
         var name = _mapCategory < 0
             ? Loc.GetString("shuttle-map-category-all-objects")
             : Loc.GetString(MapGlyphs.CategoryName(MapGlyphs.Categories[_mapCategory]));
-        MapListCaption.Text = Loc.GetString("shuttle-map-list-caption", ("category", name.ToUpperInvariant()));
+        MapListCaption.Text = name.ToUpperInvariant(); // SCM
     }
 
-    private MapGlyphKind GetMapObjectKind(IMapObject mapObj)
+    // SCM-start
+    private (MapGlyphKind Kind, Color Color) GetMapObjectAppearance(IMapObject mapObj)
     {
-        return mapObj switch
+        if (mapObj is not GridMapObject grid)
         {
-            ShuttleBeaconObject => MapGlyphKind.Beacon,
-            ShuttleExclusionObject => MapGlyphKind.Unknown,
-            GridMapObject grid => MapGlyphs.Classify(_entManager, grid.Entity, _shuttleEntity, IsMaskedGrid(grid)),
-            _ => MapGlyphKind.Unknown,
-        };
+            var glyph = mapObj is ShuttleBeaconObject ? MapGlyphKind.Beacon : MapGlyphKind.Unknown;
+            return (glyph, MapGlyphs.KindColor(glyph, mapObj.Name) ?? HudPalette.TextDim);
+        }
+
+        var masked = IsMaskedGrid(grid);
+        var kind = MapGlyphs.Classify(_entManager, grid.Entity, _shuttleEntity, masked);
+        if (MapGlyphs.KindColor(kind, grid.Name) is { } own)
+            return (kind, own);
+
+        if (masked)
+            return (kind, HudPalette.TextDim);
+
+        var color = ShuttleContacts.TryGetCompany(_entManager, _mapPrototypes, grid.Entity, out var company)
+            ? company.Color
+            : _shuttles.GetIFFColor(grid.Entity, self: false);
+        return (kind, color);
     }
 
-    // -- цвет значка и имени: как подпись на карте, цвет компании или IFF
-    private Color GetMapObjectColor(IMapObject mapObj)
+    private void SelectGridInfo(GridMapObject grid)
     {
-        var kind = GetMapObjectKind(mapObj);
-        if (MapGlyphs.KindColor(kind, mapObj.Name) is { } own)
-            return own;
-
-        if (mapObj is not GridMapObject grid || IsMaskedGrid(grid))
-            return HudPalette.TextDim;
-
-        if (ShuttleContacts.TryGetCompany(_entManager, IoCManager.Resolve<IPrototypeManager>(), grid.Entity, out var company))
-            return company.Color;
-
-        return _shuttles.GetIFFColor(grid.Entity, self: false);
+        // IFF may have changed since the sector list was built.
+        var (kind, color) = GetMapObjectAppearance(grid);
+        MapRadar.SelectInfo(grid.Entity, grid.Name, kind, color);
     }
 
-    // -- свой шаттл первым, остальное одним списком по дистанции
-    private static int MapKindGroup(MapGlyphKind kind)
+    private ContainerButton WrapMapListRow(IMapObject mapObj, BoxContainer row, MapGlyphKind kind)
     {
-        return kind == MapGlyphKind.Self ? 0 : 1;
-    }
-
-    // -- полоска слева и дальность в строке списка
-    private BoxContainer WrapMapListRow(IMapObject mapObj, BoxContainer row)
-    {
-        var stripe = new PanelContainer
-        {
-            MinWidth = 2f,
-            MaxWidth = 2f,
-            PanelOverride = new StyleBoxFlat { BackgroundColor = Color.Transparent },
-        };
-        row.AddChild(stripe);
-        stripe.SetPositionFirst();
-
+        row.Margin = new Thickness(4, 0, 0, 0);
         var distance = new Label
         {
             StyleClasses = { ConsoleStyles.Caption },
@@ -177,32 +169,62 @@ public sealed partial class MapScreen
             Align = Label.AlignMode.Right,
         };
         row.AddChild(distance);
-        if (row.ChildCount > 4)
+        if (mapObj is GridMapObject)
             distance.SetPositionInParent(row.ChildCount - 2);
+        else
+            distance.Margin = new Thickness(0, 0, MapTrackWidth + MapColumnGap, 0);
 
-        _mapListRows[row] = new MapListRow
+        var background = new ContainerButton
+        {
+            StyleClasses = { ContainerButton.StyleClassButton, ConsoleStyles.MapContact },
+            Children = { row },
+        };
+        _mapListRows[background] = new MapListRow
         {
             Object = mapObj,
             Distance = distance,
-            Stripe = stripe,
-            Kind = GetMapObjectKind(mapObj),
+            Background = background,
+            Kind = kind,
+            ScanOrder = _mapListRows.Count,
         };
-        return row;
+        return background;
+    }
+
+    private void PopulateMapRows()
+    {
+        foreach (var (mapId, objects) in _mapObjects)
+        {
+            var contents = _mapHeadings[mapId];
+            foreach (var obj in objects)
+            {
+                var control = CreateMapObjectRow(obj);
+                _resortRows.Add(_mapListRows[control]);
+            }
+
+            // Before the first range update, all distances are equal: self first, then name.
+            _resortRows.Sort(CompareMapRows);
+            foreach (var row in _resortRows)
+                contents.AddChild(row.Background);
+
+            _resortRows.Clear();
+        }
     }
 
     private void ClearMapNavigatorRows()
     {
         _mapListRows.Clear();
+        _resortRows.Clear();
     }
 
-    private bool MapRowVisible(Control row, MapObjectSortKey key)
+    private bool MapRowVisible(MapListRow row)
     {
-        if (_mapCategory >= 0 && key.Group != 0 && _mapListRows.TryGetValue(row, out var info)
-            && MapGlyphs.Category(info.Kind) != MapGlyphs.Categories[_mapCategory])
+        if (_mapCategory >= 0 && row.Kind != MapGlyphKind.Self
+            && MapGlyphs.Category(row.Kind) != MapGlyphs.Categories[_mapCategory])
             return false;
 
-        return _mapSearch.Length == 0 || key.Name.Contains(_mapSearch, StringComparison.CurrentCultureIgnoreCase);
+        return _mapSearch.Length == 0 || row.Object.Name.Contains(_mapSearch, StringComparison.CurrentCultureIgnoreCase);
     }
+    // SCM-end
 
     private void UpdateMapNavigator(TimeSpan curTime)
     {
@@ -218,28 +240,41 @@ public sealed partial class MapScreen
             ownMap = shuttleXform.MapID;
         }
 
+        // SCM-start
+        var culture = (_mapLoc.DefaultCulture?.Name, System.Globalization.CultureInfo.CurrentCulture.Name);
+        var languageChanged = _distanceCulture != culture;
+        _distanceCulture = culture;
+        // SCM-end
         var selected = MapRadar.InfoTarget;
         foreach (var row in _mapListRows.Values)
         {
             var isSelected = row.Object is GridMapObject grid && grid.Entity == selected;
-            ((StyleBoxFlat) row.Stripe.PanelOverride!).BackgroundColor = isSelected ? HudPalette.Fg : Color.Transparent;
-            row.Metres = float.MaxValue;
-
-            if (own == null || row.Object is GridMapObject { Entity: var self } && self == _shuttleEntity)
+            // SCM-start
+            if (isSelected != (row.Background.StyleBoxOverride == SelectedContact))
             {
-                ContactHud.SetText(row.Distance, string.Empty);
-                continue;
+                row.Background.StyleBoxOverride = isSelected ? SelectedContact : null;
+                row.Distance.FontColorOverride = isSelected ? HudPalette.Cream : null;
             }
 
-            var coords = _shuttles.GetMapCoordinates(row.Object);
-            if (coords.MapId != ownMap)
+            var metres = float.MaxValue;
+            // A grid can disappear between two sector scans.
+            if (own is { } from && (row.Object is not GridMapObject current ||
+                current.Entity != _shuttleEntity && _entManager.EntityExists(current.Entity)))
             {
-                ContactHud.SetText(row.Distance, string.Empty);
-                continue;
+                var coords = _shuttles.GetMapCoordinates(row.Object);
+                if (coords.MapId == ownMap)
+                    metres = (coords.Position - from).Length();
             }
 
-            row.Metres = (coords.Position - own.Value).Length();
-            ContactHud.SetText(row.Distance, ContactHud.Distance(row.Metres));
+            // Sort by the live distance, even when the displayed whole metre has not changed.
+            var previous = row.Metres;
+            row.Metres = metres;
+            if (!languageChanged && (previous == metres ||
+                previous < 1000f && metres < 1000f && MathF.Round(previous) == MathF.Round(metres)))
+                continue;
+
+            ContactHud.SetText(row.Distance, metres == float.MaxValue ? string.Empty : ContactHud.Distance(metres));
+            // SCM-end
         }
 
         if (curTime >= _nextListResort)
@@ -251,61 +286,66 @@ public sealed partial class MapScreen
         UpdateBssPage(curTime, own, ownMap);
     }
 
-    // -- ближние объекты выше; порядок меняется, только если он правда изменился
+    // SCM-start
     private void ResortMapList()
     {
         foreach (var contents in _mapHeadings.Values)
         {
-            _resortRows.Clear();
-            foreach (var child in contents.Children)
-            {
-                _resortRows.Add(child);
-            }
-
-            if (_resortRows.Count < 2)
+            if (MapRowsInOrder(contents))
                 continue;
+
+            foreach (var child in contents.Children)
+                _resortRows.Add(_mapListRows[child]);
 
             _resortRows.Sort(CompareMapRows);
-            var changed = false;
             for (var i = 0; i < _resortRows.Count; i++)
             {
-                if (_resortRows[i].GetPositionInParent() == i)
-                    continue;
-
-                changed = true;
-                break;
+                var control = _resortRows[i].Background;
+                if (contents.GetChild(i) != control)
+                    control.SetPositionInParent(i);
             }
 
-            if (!changed)
-                continue;
-
-            for (var i = 0; i < _resortRows.Count; i++)
-            {
-                _resortRows[i].SetPositionInParent(i);
-            }
+            _resortRows.Clear();
         }
     }
 
-    private int CompareMapRows(Control a, Control b)
+    private bool MapRowsInOrder(BoxContainer contents)
     {
-        _mapObjectControls.TryGetValue(a, out var keyA);
-        _mapObjectControls.TryGetValue(b, out var keyB);
-        var group = keyA.Group.CompareTo(keyB.Group);
+        // Check adjacent rows in linear time. GetPositionInParent searches the entire list.
+        MapListRow? previous = null;
+        foreach (var child in contents.Children)
+        {
+            var next = _mapListRows[child];
+            if (previous != null && CompareMapRows(previous, next) > 0)
+                return false;
+
+            previous = next;
+        }
+
+        return true;
+    }
+
+    private static int CompareMapRows(MapListRow a, MapListRow b)
+    {
+        var group = (b.Kind == MapGlyphKind.Self).CompareTo(a.Kind == MapGlyphKind.Self);
         if (group != 0)
             return group;
 
-        var metresA = _mapListRows.TryGetValue(a, out var rowA) ? rowA.Metres : float.MaxValue;
-        var metresB = _mapListRows.TryGetValue(b, out var rowB) ? rowB.Metres : float.MaxValue;
-        var distance = metresA.CompareTo(metresB);
-        return distance != 0 ? distance : string.Compare(keyA.Name, keyB.Name, StringComparison.CurrentCultureIgnoreCase);
+        var distance = a.Metres.CompareTo(b.Metres);
+        if (distance != 0)
+            return distance;
+
+        var name = string.Compare(a.Object.Name, b.Object.Name, StringComparison.CurrentCultureIgnoreCase);
+        return name != 0 ? name : a.ScanOrder.CompareTo(b.ScanOrder);
     }
+    // SCM-end
 
     private void UpdateBssPage(TimeSpan curTime, Vector2? own, MapId ownMap)
     {
         var target = GetJumpTarget(out var targetMap);
-        var range = _shuttleEntity is { } shuttle ? _shuttles.GetFTLRange(shuttle) : 0f;
         if (target is { } point && own is { } from && targetMap == ownMap)
         {
+            var range = _shuttleEntity is { } shuttle ? _shuttles.GetFTLRange(shuttle) : 0f; // SCM
             var distance = (point - from).Length();
             ContactHud.SetText(MapBssDistance, ContactHud.Distance(distance));
             MapBssDistance.FontColorOverride = distance > range ? HudPalette.Caution : null;
@@ -350,19 +390,22 @@ public sealed partial class MapScreen
     private Vector2? GetJumpTarget(out MapId map)
     {
         map = MapId.Nullspace;
-        if (_shuttleEntity is not { } shuttle || !_entManager.EntityExists(shuttle))
+        // SCM-start
+        if (MapRadar.InfoTarget is not { } grid || !_entManager.EntityExists(grid) ||
+            _shuttleEntity is not { } shuttle || !_entManager.EntityExists(shuttle))
             return null;
 
         var own = _xformSystem.GetWorldPosition(shuttle);
-        if (MapRadar.InfoPlanet is { } planet && MapRadar.InfoTarget is { } body)
+        if (MapRadar.InfoPlanet is { } planet)
         {
-            map = _xformSystem.GetMapId(body);
+            map = _xformSystem.GetMapId(grid);
+            // SCM-end
             var dir = own - planet.Centre;
             dir = dir.LengthSquared() > 0.01f ? Vector2.Normalize(dir) : new Vector2(0f, 1f);
             return planet.Centre + dir * (planet.Radius + PlanetJumpGap);
         }
 
-        if (MapRadar.InfoTarget is not { } grid || grid == shuttle || !_entManager.EntityExists(grid))
+        if (grid == shuttle) // SCM
             return null;
 
         map = _xformSystem.GetMapId(grid);
@@ -370,12 +413,6 @@ public sealed partial class MapScreen
         var toUs = own - centre;
         toUs = toUs.LengthSquared() > 0.01f ? Vector2.Normalize(toUs) : new Vector2(0f, 1f);
         return centre + toUs * (Radius(grid) + Radius(shuttle) + JumpGap);
-    }
-
-    private void CentreMapOn(IMapObject mapObj)
-    {
-        var coordinates = _shuttles.GetMapCoordinates(mapObj);
-        MapRadar.SetMap(coordinates.MapId, coordinates.Position, recentering: true);
     }
 
     private void JumpToSelected()

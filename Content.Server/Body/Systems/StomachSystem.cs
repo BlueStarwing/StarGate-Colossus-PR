@@ -35,10 +35,11 @@ namespace Content.Server.Body.Systems
 
         public override void Update(float frameTime)
         {
+            var now = _gameTiming.CurTime; // SCM
             var query = EntityQueryEnumerator<StomachComponent, OrganComponent, SolutionContainerManagerComponent>();
             while (query.MoveNext(out var uid, out var stomach, out var organ, out var sol))
             {
-                if (_gameTiming.CurTime < stomach.NextUpdate)
+                if (now < stomach.NextUpdate) // SCM
                     continue;
 
                 stomach.NextUpdate += stomach.UpdateInterval;
@@ -51,7 +52,7 @@ namespace Content.Server.Body.Systems
                 if (organ.Body is not { } body || !_solutionContainerSystem.TryGetSolution(body, stomach.BodySolutionName, out var bodySolution))
                     continue;
 
-                var transferSolution = new Solution();
+                Solution? transferSolution = null; // SCM
 
                 var queue = new RemQueue<StomachComponent.ReagentDelta>();
                 foreach (var delta in stomach.ReagentDeltas)
@@ -65,6 +66,7 @@ namespace Content.Server.Body.Systems
                                 reagent = new(reagent.Reagent, delta.ReagentQuantity.Quantity);
 
                             stomachSolution.RemoveReagent(reagent);
+                            transferSolution ??= new Solution(); // SCM
                             transferSolution.AddReagent(reagent);
                         }
 
@@ -77,10 +79,13 @@ namespace Content.Server.Body.Systems
                     stomach.ReagentDeltas.Remove(item);
                 }
 
-                _solutionContainerSystem.UpdateChemicals(stomach.Solution.Value);
+                // SCM-start
+                var source = stomach.Solution.Value;
+                _solutionContainerSystem.UpdateChemicals(source, needsReactionsProcessing: source.Comp.Solution.Contents.Count != 0);
 
-                // Transfer everything to the body solution!
-                _solutionContainerSystem.TryAddSolution(bodySolution.Value, transferSolution);
+                if (transferSolution != null)
+                    _solutionContainerSystem.TryAddSolution(bodySolution.Value, transferSolution);
+                // SCM-end
             }
         }
 

@@ -43,7 +43,7 @@ internal sealed partial class ObjectEffectSources
 
     private readonly record struct Candidate(
         EntityUid Uid, SpriteComponent Sprite, TransformComponent Transform, Kind Kind,
-        Vector2 Position, Angle Rotation, float Distance, float Bottom, int Pile = -1); // SCM
+        Vector2 Position, Angle Rotation, float Distance, int BottomIndex, int Pile = -1); // SCM
 
     private readonly FoldableSystem _foldable;
     private readonly SpriteTreeSystem _spriteTree;
@@ -53,6 +53,11 @@ internal sealed partial class ObjectEffectSources
     private readonly SpriteSystem _sprites;
     private readonly List<Entity<SpriteComponent, TransformComponent>> _nearby = new();
     private readonly List<Candidate> _objects = new();
+    // SCM-start
+    private readonly Comparison<Candidate> _compareDistance;
+    private readonly List<float?> _bottoms = new();
+    private Angle _eyeRotation;
+    // SCM-end
     private readonly Dictionary<(EntityUid Parent, Vector2i Cell), (int Index, Vector2 Anchor)> _stacks = new();
     private readonly Dictionary<(Texture Frame, bool Mounted), (Box2 Bounds, Box2 Support, Vector2[] Outline, bool Diagonal)> _bounds = new();
     private static readonly Matrix3x2 DiagonalBasis = Matrix3x2.CreateRotation(-MathF.PI / 4f);
@@ -86,6 +91,7 @@ internal sealed partial class ObjectEffectSources
         _maps = _entities.System<SharedMapSystem>();
         _occluders = _entities.System<OccluderSystem>();
         _sprites = _entities.System<SpriteSystem>();
+        _compareDistance = CompareDistance; // SCM
     }
 
     public void SetEnabled(bool shadows, bool glow)
@@ -139,6 +145,8 @@ internal sealed partial class ObjectEffectSources
     private void Collect(MapId map, Box2 area, Angle eyeRotation)
     {
         // Query the same tree as Clyde after the frame's container and transform updates.
+        _eyeRotation = eyeRotation;
+        _bottoms.Clear();
         _stacks.Clear();
         _pileLights.Clear();
         _spriteTree.QueryAabb(_nearby, map, area);
@@ -150,7 +158,8 @@ internal sealed partial class ObjectEffectSources
             var mountLayer = depth == (int) Depth.OverMobs || depth == (int) Depth.Overdoors;
             var canCast = _shadows &&
                           (regular || mountLayer || depth == (int) Depth.Doors || depth == (int) Depth.WallMountedItems);
-            if (!canCast && !CanCover(depth))
+            var canCover = CanCover(depth);
+            if (!canCast && !canCover)
                 continue;
 
             if (!sprite.AddToTree || sprite.Color.A <= 0f || xform.MapID != map ||
@@ -159,12 +168,19 @@ internal sealed partial class ObjectEffectSources
 
             var (position, rotation) = _transforms.GetWorldPositionRotation(xform);
             var kind = area.Contains(position) ? Classify(uid, xform, regular, mountLayer) : Kind.Cover;
-            if (kind == Kind.Cover && !CanCover(depth))
+            if (kind == Kind.Cover && !canCover)
                 continue;
 
-            var bottom = CanCover(depth) || kind == Kind.Item ? Bottom(uid, sprite, position, rotation, eyeRotation) : 0f;
+            // The slot follows the sprite even when sorting or replacing the front of a pile.
+            var bottomIndex = -1;
+            if (canCover || kind == Kind.Item)
+            {
+                bottomIndex = _bottoms.Count;
+                _bottoms.Add(null);
+            }
+
             var source = new Candidate(uid, sprite, xform, kind, position, rotation,
-                Vector2.DistanceSquared(position, area.Center), bottom);
+                Vector2.DistanceSquared(position, area.Center), bottomIndex);
             if (kind == Kind.Item && TryStack(source))
                 continue;
 
@@ -173,11 +189,7 @@ internal sealed partial class ObjectEffectSources
 
         _nearby.Clear();
         if (_glow)
-        {
-            _objects.Sort(static (a, b) => a.Distance != b.Distance
-                ? a.Distance.CompareTo(b.Distance)
-                : CompareFront(a, b));
-        }
+            _objects.Sort(_compareDistance);
     }
 
     private bool TryStack(in Candidate item)
@@ -213,22 +225,35 @@ internal sealed partial class ObjectEffectSources
         return false;
     }
 
-    // Clyde draws lower screen edges last. Cache that edge once per sprite.
-    private static int CompareFront(in Candidate a, in Candidate b)
+    private int CompareDistance(Candidate a, Candidate b) =>
+        a.Distance != b.Distance ? a.Distance.CompareTo(b.Distance) : CompareFront(a, b);
+
+    private int CompareFront(in Candidate a, in Candidate b)
     {
         if (a.Sprite.DrawDepth != b.Sprite.DrawDepth)
             return b.Sprite.DrawDepth.CompareTo(a.Sprite.DrawDepth);
         if (a.Sprite.RenderOrder != b.Sprite.RenderOrder)
             return b.Sprite.RenderOrder.CompareTo(a.Sprite.RenderOrder);
-        return a.Bottom != b.Bottom ? a.Bottom.CompareTo(b.Bottom) : b.Uid.CompareTo(a.Uid);
+        var bottomA = Bottom(a);
+        var bottomB = Bottom(b);
+        return bottomA != bottomB ? bottomA.CompareTo(bottomB) : b.Uid.CompareTo(a.Uid);
     }
 
-    private float Bottom(EntityUid uid, SpriteComponent sprite, Vector2 position, Angle worldRotation, Angle eyeRotation)
+    // Clyde draws lower edges last. Only ties need the projected edge, at most once per sprite per frame.
+    private float Bottom(in Candidate item)
     {
-        var rotation = sprite.NoRotation ? Angle.Zero : worldRotation + eyeRotation;
-        var box = _sprites.GetLocalBounds((uid, sprite));
-        return eyeRotation.RotateVec(position).Y + rotation.RotateVec(sprite.Offset).Y +
-               new Box2Rotated(box, rotation + sprite.Rotation).CalcBoundingBox().Bottom;
+        if (item.BottomIndex < 0)
+            return 0f;
+        if (_bottoms[item.BottomIndex] is { } cached)
+            return cached;
+
+        var sprite = item.Sprite;
+        var rotation = sprite.NoRotation ? Angle.Zero : item.Rotation + _eyeRotation;
+        var box = _sprites.GetLocalBounds((item.Uid, sprite));
+        var bottom = _eyeRotation.RotateVec(item.Position).Y + rotation.RotateVec(sprite.Offset).Y +
+                     new Box2Rotated(box, rotation + sprite.Rotation).CalcBoundingBox().Bottom;
+        _bottoms[item.BottomIndex] = bottom;
+        return bottom;
     }
 
     public bool Prepare(in OverlayDrawArgs args)

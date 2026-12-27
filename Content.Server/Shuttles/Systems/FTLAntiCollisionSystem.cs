@@ -1,7 +1,7 @@
 using System.Numerics;
 using Content.Server.Shuttles.Components;
 using Content.Server.Shuttles.Events;
-using Content.Shared.Maps;
+using Content.Server._SCM.Shuttles; // SCM
 using Content.Shared.Shuttles.Components;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -26,10 +26,7 @@ public sealed partial class FTLAntiCollisionSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapManager = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
-    [Dependency] private ShuttleSystem _shuttle = default!;
-    [Dependency] private TileSystem _tile = default!;
-    [Dependency] private DockingSystem _dockingSystem = default!;
-    [Dependency] private EntityLookupSystem _lookupSystem = default!;
+    [Dependency] private DockIndexSystem _dockIndex = default!; // SCM
 
     // How far to check for other ships
     private const float CollisionCheckRange = 30f;
@@ -64,7 +61,6 @@ public sealed partial class FTLAntiCollisionSystem : EntitySystem
     private void OnFTLCompleted(ref FTLCompletedEvent ev)
     {
         var shuttle = ev.Entity;
-        var mapUid = ev.MapUid;
 
         if (!_xformQuery.TryGetComponent(shuttle, out var xform) ||
             !_physicsQuery.TryGetComponent(shuttle, out var physics) ||
@@ -77,171 +73,94 @@ public sealed partial class FTLAntiCollisionSystem : EntitySystem
         if (TryComp<FTLComponent>(shuttle, out var ftlComp) && ftlComp.LinkedShuttle.HasValue)
             return;
 
-        // Get all docked ships to this shuttle to ignore them in collision checks
-        var dockedShips = new HashSet<EntityUid>();
-        _shuttle.GetAllDockedShuttles(shuttle, dockedShips);
+        // SCM-start: only the grids that made this jump may be repositioned together.
+        var group = ev.FlightGroup ?? new HashSet<EntityUid> { shuttle };
 
         // Check for nearby ships
         var shuttlePosition = _transform.GetWorldPosition(shuttle);
         var shuttleAABB = grid.LocalAABB.Translated(shuttlePosition);
         var range = shuttleAABB.MaxDimension + CollisionCheckRange;
 
-        // Find nearby grids
-        var nearbyGrids = new List<(EntityUid Entity, float Distance)>();
         var gridsInRange = new List<Entity<MapGridComponent>>();
         _mapManager.FindGridsIntersecting(mapId, new Box2(
             shuttlePosition - new Vector2(range, range),
             shuttlePosition + new Vector2(range, range)), ref gridsInRange);
+        var tooClose = false;
         foreach (var otherGrid in gridsInRange)
         {
-            // Skip self
-            if (otherGrid.Owner == shuttle)
-                continue;
-
-            // Skip ships that are docked to this shuttle
-            if (dockedShips.Contains(otherGrid.Owner))
-                continue;
-
-            // Check if this grid is docked to any other grids that are docked to our shuttle
-            bool isIndirectlyDocked = false;
-            foreach (var dockedShip in dockedShips)
-            {
-                var otherDockedShips = new HashSet<EntityUid>();
-                _shuttle.GetAllDockedShuttles(dockedShip, otherDockedShips);
-                if (otherDockedShips.Contains(otherGrid.Owner))
-                {
-                    isIndirectlyDocked = true;
-                    break;
-                }
-            }
-
-            if (isIndirectlyDocked)
-                continue;
-
-            // Only care about grids with physics (actual ships)
-            if (!_physicsQuery.TryGetComponent(otherGrid.Owner, out var otherPhysics) ||
+            if (group.Contains(otherGrid.Owner) || !_physicsQuery.HasComponent(otherGrid.Owner) ||
                 !_xformQuery.TryGetComponent(otherGrid.Owner, out var otherXform))
                 continue;
 
-            var otherPos = _transform.GetWorldPosition(otherGrid.Owner);
-            var distance = (otherPos - shuttlePosition).Length();
-
-            // If too close, add to the list for potential repositioning
-            if (distance < MinimumSafeDistance)
+            if (Vector2.DistanceSquared(_transform.GetWorldPosition(otherXform), shuttlePosition) <
+                MinimumSafeDistance * MinimumSafeDistance)
             {
-                nearbyGrids.Add((otherGrid.Owner, distance));
+                tooClose = true;
+                break;
             }
         }
 
-        // If no nearby grids, no need to reposition
-        if (nearbyGrids.Count == 0)
+        if (!tooClose)
             return;
 
-        // Sort by distance (closest first)
-        nearbyGrids.Sort((a, b) => a.Distance.CompareTo(b.Distance));
-
-        // Try to find a safe position away from other ships
-        var newPosition = FindSafePosition(shuttle, mapId, shuttlePosition, shuttleAABB.Size.X, dockedShips);
-
-        if (newPosition != shuttlePosition)
+        // Keep the original clearance around the leader and include
+        // the rotated hulls of every grid that will move with it.
+        var clearance = new Vector2(shuttleAABB.Size.X + MinimumSafeDistance);
+        var bounds = new Box2(shuttlePosition - clearance, shuttlePosition + clearance);
+        foreach (var member in group)
         {
-            // Move the ship to the new position
-            _transform.SetWorldPosition(shuttle, newPosition);
+            if (!_xformQuery.TryGetComponent(member, out var other) || other.MapID != mapId ||
+                !_gridQuery.TryGetComponent(member, out var hull))
+                return;
 
-            // Log the repositioning
-            Log.Info($"FTL Anti-Collision: Repositioned ship {ToPrettyString(shuttle)} to prevent collision");
-        }
-    }
-
-    /// <summary>
-    /// Find a safe position away from other ships by testing multiple positions
-    /// at increasing distances in random directions.
-    /// </summary>
-    /// <param name="shuttle">The shuttle entity to reposition</param>
-    /// <param name="mapId">The map ID where the shuttle is located</param>
-    /// <param name="originalPosition">The original position of the shuttle</param>
-    /// <param name="shipSize">The approximate size of the shuttle</param>
-    /// <param name="dockedShips">Ships docked to this shuttle to ignore in collision checks</param>
-    /// <returns>A new safe position, or the original position if no safe position could be found</returns>
-    private Vector2 FindSafePosition(EntityUid shuttle, MapId mapId, Vector2 originalPosition, float shipSize, HashSet<EntityUid> dockedShips)
-    {
-        // Try a few random directions at increasing distances
-        for (int attempt = 0; attempt < MaxRepositionAttempts; attempt++)
-        {
-            // Increase distance with each attempt
-            var distance = MinimumSafeDistance + (attempt * 15f);
-
-            // Pick a random direction
-            var angle = _random.NextAngle();
-            var offset = angle.ToVec() * distance;
-
-            var testPosition = originalPosition + offset;
-
-            // Check if this position is clear
-            if (IsPositionClear(shuttle, mapId, testPosition, shipSize, dockedShips))
+            // A station may have docked on arrival with FTL lock off. Never pull a port off its partner.
+            if (_dockIndex.DocksOn(member) is { } ports)
             {
-                return testPosition;
-            }
-        }
-
-        // If all attempts failed, try one more time with a much larger distance
-        var lastResortDistance = MinimumSafeDistance + (MaxRepositionAttempts * 30f);
-        var lastResortAngle = _random.NextAngle();
-        var lastResortOffset = lastResortAngle.ToVec() * lastResortDistance;
-
-        return originalPosition + lastResortOffset;
-    }
-
-    /// <summary>
-    /// Check if a position is clear of other ships by looking for grids in the area
-    /// </summary>
-    /// <param name="shuttle">The shuttle entity to check for</param>
-    /// <param name="mapId">The map ID where the shuttle is located</param>
-    /// <param name="position">The position to check</param>
-    /// <param name="shipSize">The approximate size of the shuttle</param>
-    /// <param name="dockedShips">Ships docked to this shuttle to ignore in collision checks</param>
-    /// <returns>True if the position is clear, false otherwise</returns>
-    private bool IsPositionClear(EntityUid shuttle, MapId mapId, Vector2 position, float shipSize, HashSet<EntityUid> dockedShips)
-    {
-        // Buffer around the ship
-        var checkSize = shipSize + MinimumSafeDistance;
-
-        // Check for grids in the area
-        var gridsInArea = new List<Entity<MapGridComponent>>();
-        _mapManager.FindGridsIntersecting(mapId, new Box2(
-            position - new Vector2(checkSize, checkSize),
-            position + new Vector2(checkSize, checkSize)), ref gridsInArea);
-        foreach (var otherGrid in gridsInArea)
-        {
-            // Skip self
-            if (otherGrid.Owner == shuttle)
-                continue;
-
-            // Skip ships that are docked to this shuttle
-            if (dockedShips.Contains(otherGrid.Owner))
-                continue;
-
-            // Check if this grid is docked to any other grids that are docked to our shuttle
-            bool isIndirectlyDocked = false;
-            foreach (var dockedShip in dockedShips)
-            {
-                var otherDockedShips = new HashSet<EntityUid>();
-                _shuttle.GetAllDockedShuttles(dockedShip, otherDockedShips);
-                if (otherDockedShips.Contains(otherGrid.Owner))
+                foreach (var port in ports)
                 {
-                    isIndirectlyDocked = true;
-                    break;
+                    if (_dockingQuery.TryGetComponent(port, out var dock) && dock.DockedWith is { } partner &&
+                        (!_xformQuery.TryGetComponent(partner, out var peer) ||
+                         peer.GridUid is not { } gridUid || !group.Contains(gridUid)))
+                        return;
                 }
             }
 
-            if (isIndirectlyDocked)
+            bounds = bounds.Union(_transform.GetWorldMatrix(other).TransformBox(hull.LocalAABB));
+        }
+
+        // Reuse the query buffer for all attempts, including the last resort.
+        for (var attempt = 0; attempt <= MaxRepositionAttempts; attempt++)
+        {
+            var distance = MinimumSafeDistance + attempt * (attempt == MaxRepositionAttempts ? 30f : 15f);
+            var offset = _random.NextAngle().ToVec() * distance;
+            gridsInRange.Clear();
+            if (!IsPositionClear(mapId, bounds.Translated(offset), group, gridsInRange))
                 continue;
 
-            // If we found another grid, position is not clear
-            if (_physicsQuery.HasComponent(otherGrid.Owner))
+            foreach (var member in group)
+            {
+                if (member != shuttle)
+                    _transform.SetWorldPosition(member, _transform.GetWorldPosition(member) + offset);
+            }
+
+            _transform.SetWorldPosition(shuttle, shuttlePosition + offset);
+            // Log the repositioning
+            Log.Info($"FTL Anti-Collision: Repositioned ship {ToPrettyString(shuttle)} to prevent collision");
+            return;
+        }
+    }
+
+    private bool IsPositionClear(MapId mapId, Box2 bounds, IReadOnlySet<EntityUid> moving,
+        List<Entity<MapGridComponent>> candidates)
+    {
+        _mapManager.FindGridsIntersecting(mapId, bounds, ref candidates);
+        foreach (var grid in candidates)
+        {
+            if (!moving.Contains(grid.Owner) && _physicsQuery.HasComponent(grid.Owner))
                 return false;
         }
 
         return true;
     }
+    // SCM-end
 }

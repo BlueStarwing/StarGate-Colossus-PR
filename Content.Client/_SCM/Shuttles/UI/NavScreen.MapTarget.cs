@@ -1,3 +1,5 @@
+using System.Numerics; // SCM
+using Robust.Client.UserInterface.Controls; // SCM
 using Robust.Shared.Map;
 
 namespace Content.Client.Shuttles.UI;
@@ -13,17 +15,44 @@ public sealed partial class NavScreen
     private void InitializeTargetControls()
     {
         TargetClear.OnPressed += _ => ClearTarget();
+        TargetX.OnTextEntered += _ => SetTargetCoords(); // SCM
+        TargetY.OnTextEntered += _ => SetTargetCoords(); // SCM
     }
+
+    // SCM-start
+    internal BoxContainer BookmarkHost => NavBookmarks;
+    internal Vector2? BookmarkPosition => ShuttleMarkerAutopilot.Parse(TargetX.Text, TargetY.Text);
+
+    internal void LoadBookmark(Vector2 position)
+    {
+        TargetX.Text = position.X.ToString("F1");
+        TargetY.Text = position.Y.ToString("F1");
+        _targetCoordsModified = true;
+    }
+
+    private void PlotCourse(MapCoordinates point)
+    {
+        CancelCourse();
+        if (_courseBlocked || !Visible ||
+            !ShuttleMarkerAutopilot.TryGetDestination(_entManager, _shuttleEntity, point.Position, out var destination, out var angle)
+            || destination.MapId != point.MapId)
+            return;
+
+        LoadBookmark(point.Position);
+        OnTargetAutopilot?.Invoke(destination, angle);
+    }
+    // SCM-end
 
     private void AutopilotToTarget()
     {
-        // Sets the marker from the fields first, so the pilot sees where the shuttle goes.
-        SetTargetCoords();
-
-        if (NavRadar.Target is not { } target
-            || !ShuttleMarkerAutopilot.TryGetDestination(_entManager, _shuttleEntity, target, out var destination, out var angle))
+        // SCM-start
+        if (_courseBlocked || BookmarkPosition is not { } target ||
+            !ShuttleMarkerAutopilot.TryGetDestination(_entManager, _shuttleEntity, target, out var destination, out var angle))
             return;
 
+        CancelCourse();
+        SetTargetCoords();
+        // SCM-end
         OnTargetAutopilot?.Invoke(destination, angle);
     }
 

@@ -7,6 +7,7 @@
 
 - type: decal
   id: AuroraDecalFloorDecalDune
+  painterSize: "2, 1" # SCM
   tags: [ station ]
   sprite:
     sprite: _WG/DecorImport/Decals/Flora/flora_planet_64x32.rsi
@@ -21,6 +22,7 @@
 
 - type: decal
   id: AuroraDecalFloorDecalSnowdriftLarge
+  painterSize: "2, 1" # SCM
   tags: [ station ]
   sprite:
     sprite: _WG/DecorImport/Decals/Flora/flora_planet_64x32.rsi
@@ -231,6 +233,7 @@
 
 - type: decal
   id: CitadelRPDecalTransmutationCircle
+  painterSize: "3, 3" # SCM
   tags: [ station ]
   sprite:
     sprite: _WG/DecorImport/Decals/transmutation_citadelrp.rsi

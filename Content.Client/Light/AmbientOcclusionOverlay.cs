@@ -31,6 +31,7 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
 
     // SCM-start
     private List<Entity<MapGridComponent>> _grids = new();
+    private readonly HashSet<Entity<OccluderComponent, TransformComponent>> _occluders = new();
     private Vector2[] _polygonVertices = Array.Empty<Vector2>();
     [Dependency] private Robust.Shared.Profiling.ProfManager _prof = default!;
     // SCM-end
@@ -94,16 +95,20 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
                 worldHandle.UseShader(_proto.Index<ShaderPrototype>(UnshadedShader).Instance());
                 var invMatrix = _aoTarget.GetWorldToLocalMatrix(viewport.Eye!, scale);
 
-                foreach (var entry in query.QueryAabb(mapId, worldBounds))
+                // SCM-start
+                _occluders.Clear();
+                query.QueryAabb(_occluders, mapId, worldBounds);
+                foreach (var (_, occluder, transform) in _occluders)
                 {
-                    DebugTools.Assert(entry.Component.Enabled);
-                    var matrix = xformSystem.GetWorldMatrix(entry.Transform);
+                    DebugTools.Assert(occluder.Enabled);
+                    var matrix = xformSystem.GetWorldMatrix(transform);
+                    // SCM-end
                     var localMatrix = Matrix3x2.Multiply(matrix, invMatrix);
 
                     worldHandle.SetTransform(localMatrix);
                     // 4 pixels
                     // SCM start: non-square occluders (diagonal walls) don't shade their empty part
-                    var polygon = entry.Component.Polygon;
+                    var polygon = occluder.Polygon; // SCM
                     if (polygon.Length == 4)
                     {
                         worldHandle.DrawRect(Box2.UnitCentered.Enlarged(distance / EyeManager.PixelsPerMeter), Color.White);
@@ -130,6 +135,8 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
                     worldHandle.DrawPrimitives(DrawPrimitiveTopology.TriangleFan, vertices, Color.White);
                     // SCM end
                 }
+
+                _occluders.Clear(); // SCM
             }, Color.Transparent);
 
         using (_prof.Group("AO blur submission")) // SCM

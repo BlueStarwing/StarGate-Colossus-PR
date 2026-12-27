@@ -98,23 +98,10 @@ public sealed partial class ParallaxOverlay : Overlay
         // SCM-end
         foreach (var layer in layers)
         {
-            ShaderInstance? shader;
-
-            if (!string.IsNullOrEmpty(layer.Config.Shader))
-                shader = _prototypeManager.Index<ShaderPrototype>(layer.Config.Shader).Instance();
-            else
-                shader = null;
-
-            worldHandle.UseShader(shader);
             var tex = layer.Texture;
 
             // Size of the texture in world units.
             var size = (tex.Size / (float) EyeManager.PixelsPerMeter) * layer.Config.Scale;
-
-            // SCM-start
-            if (layer.Config.Bake is { } bake)
-                tex = _entManager.System<ParallaxBakeSystem>().GetTexture(worldHandle, bake, tex, size.X);
-            // SCM-end
 
             // The "home" position is the effective origin of this layer.
             // Parallax shifting is relative to the home, and shifts away from the home and towards the Eye centre.
@@ -124,6 +111,23 @@ public sealed partial class ParallaxOverlay : Overlay
             var home = layer.Config.WorldHomePosition + _manager.ParallaxAnchor;
             if (layer.Config.Slowness != 0f) // SCM: слой с нулевым параллаксом закреплён в мире
                 home += skyOffset;
+
+            // SCM-start
+            ShaderInstance? shader = null;
+            if (layer.Config.Bake is { } bake)
+            {
+                var baker = _entManager.System<ParallaxBakeSystem>();
+                tex = baker.GetTexture(worldHandle, bake, tex, size.X);
+                if (layer.Config.Shader == ParallaxBakeSystem.StarShader)
+                    shader = baker.GetStarShader(position - home, size);
+            }
+
+            if (shader == null && !string.IsNullOrEmpty(layer.Config.Shader))
+                shader = _prototypeManager.Index<ShaderPrototype>(layer.Config.Shader).Instance();
+
+            worldHandle.UseShader(shader);
+            // SCM-end
+
             var scrolled = layer.Config.Scrolling * realTime;
 
             // Origin - start with the parallax shift itself.

@@ -345,7 +345,13 @@ void fragment()
 
     product = blendLinearBurn(product, browning * snoise((UV * 30.0)), 0.2);
     product = blendLinearBurn(product, edges, 0.6);
+    // SCM-start
+#ifdef HAS_VARYING_ATTRIBUTE
+    product = blendOverlay(product, browning3 * snoise(floor(UV * 50.0 + 0.5)), 0.2);
+#else
     product = blendOverlay(product, browning3 * snoise(round(UV * 50.0)), 0.2);
+#endif
+    // SCM-end
 
     COLOR = vec4(product, base.a);
 }

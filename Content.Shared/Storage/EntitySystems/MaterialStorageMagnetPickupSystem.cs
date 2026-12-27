@@ -8,8 +8,13 @@ using Content.Shared.Hands.Components;  // Frontier
 using Content.Shared.Verbs;     // Frontier
 using Robust.Shared.Utility;    // Frontier
 // SCM-start
+using Content.Shared._SCM.Materials;
+using Content.Shared.Materials.OreSilo;
 using Content.Shared.Popups;
+using Content.Shared.Stacks;
 using Content.Shared.Power.EntitySystems;
+using Content.Shared.Power.Generator;
+using Content.Shared.Xenoborgs.Components;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Network;
 using Robust.Shared.Random;
@@ -38,7 +43,11 @@ public sealed partial class MaterialStorageMagnetPickupSystem : EntitySystem
     private static readonly TimeSpan IdleScanDelay = TimeSpan.FromSeconds(1.5); // SCM
     private const int MaxEntitiesToInsert = 15; // Mono
 
-    private readonly HashSet<Entity<MaterialComponent>> _nearby = new(); // SCM
+    // SCM-start
+    private readonly HashSet<Entity<MaterialComponent>> _nearby = new();
+    private readonly HashSet<EntityUid> _fixtures = new();
+    private EntityQuery<MaterialComponent> _materials;
+    // SCM-end
     private readonly HashSet<string> _popups = new(); // SCM
     private EntityQuery<PhysicsComponent> _physicsQuery;
 
@@ -46,6 +55,7 @@ public sealed partial class MaterialStorageMagnetPickupSystem : EntitySystem
     {
         base.Initialize();
         _physicsQuery = GetEntityQuery<PhysicsComponent>();
+        _materials = GetEntityQuery<MaterialComponent>(); // SCM
         SubscribeLocalEvent<MaterialStorageMagnetPickupComponent, MapInitEvent>(OnMagnetMapInit);
         SubscribeLocalEvent<MaterialStorageMagnetPickupComponent, ExaminedEvent>(OnExamined);  // Frontier
         SubscribeLocalEvent<MaterialStorageMagnetPickupComponent, GetVerbsEvent<AlternativeVerb>>(AddToggleMagnetVerb);    // Frontier
@@ -100,6 +110,35 @@ public sealed partial class MaterialStorageMagnetPickupSystem : EntitySystem
         return comp.MagnetEnabled;
     }
 
+    // SCM-start
+    private void FindMaterials(EntityUid uid, TransformComponent xform, float range)
+    {
+        const LookupFlags flags = LookupFlags.Dynamic | LookupFlags.Sundries;
+        _nearby.Clear();
+        var materialCount = Count<MaterialComponent>();
+        if (materialCount == 0)
+            return;
+
+        var center = _transform.GetMapCoordinates(uid, xform);
+
+        // The typed query tests centers first when the component count is no larger
+        // than the search box area. In that case search fixtures so edge hits still count.
+        if (materialCount > 4f * range * range)
+        {
+            _lookup.GetEntitiesInRange(center, range, _nearby, flags);
+            return;
+        }
+
+        _fixtures.Clear();
+        _lookup.GetEntitiesInRange(center.MapId, center.Position, range, _fixtures, flags);
+        foreach (var near in _fixtures)
+        {
+            if (_materials.TryComp(near, out var material))
+                _nearby.Add((near, material));
+        }
+    }
+    // SCM-end
+
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
@@ -129,10 +168,15 @@ public sealed partial class MaterialStorageMagnetPickupSystem : EntitySystem
             var parentUid = xform.ParentUid;
             var count = 0; // Mono
 
-            // SCM-start: reused set, only entities that can be inserted at all
-            _nearby.Clear();
+            // SCM-start
+            FindMaterials(uid, xform, comp.Range);
+            if (_nearby.Count == 0)
+                continue;
+
+            var stationary = !HasComp<PortableGeneratorComponent>(uid) && !HasComp<MothershipCoreComponent>(uid);
+            var scan = new SharedMaterialStorageSystem.MagnetScan(_storage, xform.GridUid);
+            var isSilo = HasComp<OreSiloComponent>(uid);
             _popups.Clear();
-            _lookup.GetEntitiesInRange(_transform.GetMapCoordinates(uid, xform), comp.Range, _nearby, LookupFlags.Dynamic | LookupFlags.Sundries);
 
             foreach (var (near, material) in _nearby)
             // SCM-end
@@ -146,13 +190,27 @@ public sealed partial class MaterialStorageMagnetPickupSystem : EntitySystem
                 if (!_physicsQuery.TryGetComponent(near, out var physics) || physics.BodyStatus != BodyStatus.OnGround)
                     continue;
 
-                var popup = Loc.GetString("machine-insert-item", ("user", uid), ("machine", uid), ("item", near)); // SCM
+                if (stationary && !scan.CanTake(near, Transform(near))) // SCM
+                    continue; // SCM
+
+                // SCM-start: insertion deletes the source before it returns.
+                SiloMagnetDepositEvent deposit = default;
+                string? popup = null;
+                if (isSilo)
+                {
+                    deposit = TryComp<StackComponent>(near, out var stack)
+                        ? new(stack.StackTypeId, null, stack.Count)
+                        : new(null, MetaData(near).EntityName, 1);
+                }
+                else
+                    popup = Loc.GetString("machine-insert-item", ("user", uid), ("machine", uid), ("item", near));
 
                 if (!_storage.TryInsertMaterialEntity(uid, near, uid, storage, material)) // SCM: + material
                     continue;
 
-                // SCM-start: one popup per kind of item in a scan
-                if (_popups.Add(popup))
+                if (isSilo)
+                    RaiseLocalEvent(uid, ref deposit);
+                else if (popup != null && _popups.Add(popup))
                     _popup.PopupEntity(popup, uid);
                 // SCM-end
 

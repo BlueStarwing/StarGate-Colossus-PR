@@ -1,10 +1,11 @@
 ﻿<controls:ActionTooltip
     xmlns="https://spacestation14.io"
-    xmlns:controls="clr-namespace:Content.Client.UserInterface.Systems.Actions.Controls"
-    StyleClasses="StyleClassTooltipPanel">
+    xmlns:controls="clr-namespace:Content.Client.UserInterface.Systems.Actions.Controls">
+    <!-- SCM-start -->
     <BoxContainer Orientation="Vertical" RectClipContent="True">
-        <RichTextLabel MaxWidth="350" StyleClasses="StyleClassTooltipActionTitle"/>
-        <RichTextLabel MaxWidth="350" StyleClasses="StyleClassTooltipActionDescription"/>
-        <RichTextLabel MaxWidth="350" StyleClasses="StyleClassTooltipActionCharges"/>
+        <RichTextLabel Name="TitleLabel" MaxWidth="350"/>
+        <RichTextLabel Name="DescriptionLabel" MaxWidth="350"/>
+        <RichTextLabel Name="ChargesLabel" MaxWidth="350" Visible="False"/>
     </BoxContainer>
+    <!-- SCM-end -->
 </controls:ActionTooltip>

@@ -196,26 +196,20 @@ public sealed partial class WGPlanetNetworkSystem : EntitySystem
         pendingNetwork = network.Owner; // SCM
         _meta.SetEntityName(network, Loc.GetString("wg-planet-network-name", ("planet", displayName)));
 
+        // SCM-start: validate all depths together and rebuild the roof only once.
+        var depths = new Dictionary<EntityUid, int>(layers.Count + lower.Count);
         for (var depth = 0; depth < layers.Count; depth++)
-        {
-            if (_zLevels.TryAddMapsIntoNetwork(network, new Dictionary<EntityUid, int> { { layers[depth], depth } }))
-                continue;
-
-            Log.Error($"Failed to add depth {depth} to the planet network for \"{surface.ID}\"; unwinding.");
-            UnwindBuild(network, layers, lower);
-            return null;
-        }
-
+            depths[layers[depth]] = depth;
         for (var i = 0; i < lower.Count; i++)
-        {
-            var depth = -(i + 1);
-            if (_zLevels.TryAddMapsIntoNetwork(network, new Dictionary<EntityUid, int> { { lower[i], depth } }))
-                continue;
+            depths[lower[i]] = -(i + 1);
 
-            Log.Error($"Failed to add depth {depth} to the planet network for \"{surface.ID}\"; unwinding.");
+        if (depths.Count != layers.Count + lower.Count || !_zLevels.TryAddMapsIntoNetwork(network, depths))
+        {
+            Log.Error($"Failed to register layers for planet \"{surface.ID}\".");
             UnwindBuild(network, layers, lower);
             return null;
         }
+        // SCM-end
 
         _zLevels.InitializeZNetwork(network);
 

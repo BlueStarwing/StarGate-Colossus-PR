@@ -134,6 +134,11 @@ public sealed partial class MaterialReclaimerComponent : Component
     [DataField]
     public SoundSpecifier? Sound;
 
+    // SCM-start
+    [DataField]
+    public bool ProcessingAmbience;
+    // SCM-end
+
     /// <summary>
     /// whether or not we cut off the sound early when the reclaiming ends.
     /// </summary>

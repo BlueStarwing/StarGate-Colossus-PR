@@ -108,7 +108,7 @@ highp float splash(highp vec2 cell, highp vec2 f, highp float h) {
 // ground. Splashes invert the open ground, so they fade out where the ground stops.
 highp float cover(highp vec2 pos) {
     highp vec2 uv = pos / maskSize;
-    highp vec3 m = texture(mask, uv).rgb;
+    highp vec3 m = texture2D(mask, uv).rgb; // SCM
     highp float soft = invert > 0.5 ? 1.0 - m.b : m.r;
     return max(soft, m.g);
 }

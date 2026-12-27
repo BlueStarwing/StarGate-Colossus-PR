@@ -89,7 +89,7 @@ highp vec4 over(highp vec4 a, highp vec3 b, highp float bA) {
 }
 
 highp vec3 maskAt(highp vec2 local) {
-    return texture(mask, (local + maskOffset) / maskSize).rgb;
+    return texture2D(mask, (local + maskOffset) / maskSize).rgb; // SCM
 }
 
 // The mask filters linearly, so its 0.5 contour is the roof line; wetness fades in from it.
@@ -107,14 +107,14 @@ highp float puddleHeight(highp vec2 world) {
 
 // Returns height, level.
 highp vec2 puddleField(highp vec2 world, highp vec2 local) {
-    highp float h = useHeights > 0.5 ? texture(heights, (local + maskOffset) / maskSize).r : puddleHeight(world);
+    highp float h = useHeights > 0.5 ? texture2D(heights, (local + maskOffset) / maskSize).r : puddleHeight(world); // SCM
     highp float p = clamp(puddles, 0.0, 1.0);
     return vec2(h, (0.19 + 0.15 * p * p) * puddleCoverage);
 }
 
 highp float waterOf(highp vec2 field, highp vec3 m) {
     highp float aa = max(pixel * 0.3, 0.002);
-    return smoothstep(field.y + aa, field.y - aa, field.x) * smoothstep(0.75, 1.0, m.r);
+    return (1.0 - smoothstep(field.y - aa, field.y + aa, field.x)) * smoothstep(0.75, 1.0, m.r); // SCM
 }
 
 // Raindrop rings on water: x, y is the surface slope they add, z the light their crests catch, brightest on the side
@@ -215,7 +215,7 @@ highp vec4 ground(highp vec2 world, highp vec2 local, highp vec3 m, highp vec3 f
         highp vec2 field = puddleField(world, local);
         water = waterOf(field, m);
         // A damp rim round each puddle.
-        highp float damp = smoothstep(field.y + 0.035, field.y, field.x) * smoothstep(0.75, 1.0, m.r) * (1.0 - water);
+        highp float damp = (1.0 - smoothstep(field.y, field.y + 0.035, field.x)) * smoothstep(0.75, 1.0, m.r) * (1.0 - water); // SCM
         result *= 1.0 - 0.05 * damp * wetness * wetDarkening;
 
         if (water > 0.0) {

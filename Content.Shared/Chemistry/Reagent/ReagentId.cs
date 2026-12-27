@@ -51,6 +51,11 @@ public partial struct ReagentId : IEquatable<ReagentId>
         if (other.Data == null)
             return false;
 
+        // SCM-start
+        if (Data.Count == 0 && other.Data.Count == 0)
+            return true;
+        // SCM-end
+
         if (Data.Except(other.Data).Any() || other.Data.Except(Data).Any() || Data.Count != other.Data.Count)
             return false;
 

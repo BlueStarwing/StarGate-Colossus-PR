@@ -10,26 +10,18 @@ namespace Content.Client.Shuttles.UI;
 
 // SCM: the right column's target block and the one autopilot block of the NAV screen.
 // The radar picks the target (a click on a contact), the block shows it and follows or calls it.
-// The autopilot flies to the chosen source: the target (following), the radar marker, or the object picked on MAP.
+// SCM: Direct course, marker, approach and continuous follow have separate actions.
 public sealed partial class NavScreen
 {
-    public enum AutopilotSource : byte
-    {
-        Target,
-        Marker,
-        Object,
-    }
-
     private static readonly TimeSpan TargetQueryInterval = TimeSpan.FromSeconds(2);
-
-    // -- the choice lives for the client session, like the folding sections
-    private static AutopilotSource _autopilotSource = AutopilotSource.Marker;
 
     private Button _followButton = default!;
     private Button _callButton = default!;
     private Button _dismissButton = default!;
 
-    private bool _autopilotActive;
+    // SCM-start
+    private bool _courseBlocked;
+    // SCM-end
     private EntityUid? _following;
 
     private EntityUid? _targetQueryGrid;
@@ -82,56 +74,65 @@ public sealed partial class NavScreen
         _followButton.OnPressed += _ =>
         {
             _followButton.Pressed = _following != null && _following == NavTargetBlock.Entity;
-            SetAutopilotSource(AutopilotSource.Target);
+            CancelCourse(); // SCM
             FollowFocus();
         };
         _callButton.OnPressed += _ => CallFocus();
         _dismissButton.OnPressed += _ => NavRadar.DismissFocus();
         NavRadar.OnInspect += entity => OnSelectionChanged?.Invoke(entity);
 
-        AutopilotSourceTarget.OnPressed += _ => SetAutopilotSource(AutopilotSource.Target);
-        AutopilotSourceMarker.OnPressed += _ => SetAutopilotSource(AutopilotSource.Marker);
-        AutopilotSourceObject.OnPressed += _ => SetAutopilotSource(AutopilotSource.Object);
-        AutopilotStart.OnPressed += _ =>
+        // SCM-start
+        AutopilotObject.OnPressed += _ =>
         {
-            AutopilotStart.Pressed = _autopilotActive;
-            StartAutopilot();
+            CancelCourse();
+            if (!_courseBlocked && HasMapSelection?.Invoke() == true)
+                OnAutopilotObject?.Invoke();
         };
-        AutopilotStop.OnPressed += _ => OnAutopilotStop?.Invoke();
+        NavMarkerCourse.OnPressed += _ => AutopilotToTarget();
+        NavCourse.OnToggled += args => NavRadar.PlotCourse = args.Pressed;
+        NavRadar.OnPlotCourse += PlotCourse;
+        OnVisibilityChanged += _ =>
+        {
+            if (Visible)
+                return;
 
-        SetAutopilotSource(_autopilotSource);
+            CancelCourse();
+            NavRadar.CancelRadarPress();
+            CloseRadarMenu();
+            CloseCallMenu();
+        };
+        AutopilotStop.OnPressed += _ =>
+        {
+            CancelCourse();
+            OnAutopilotStop?.Invoke();
+        };
         UpdateTargetButtons();
     }
 
-    private void SetAutopilotSource(AutopilotSource source)
+    private void CancelCourse()
     {
-        // -- «К метке» и «Объект» слиты в одну кнопку
-        if (source == AutopilotSource.Object)
-            source = AutopilotSource.Marker;
+        NavRadar.CancelCourse();
+        if (!NavCourse.Pressed)
+            return;
 
-        _autopilotSource = source;
-        AutopilotSourceTarget.Pressed = source == AutopilotSource.Target;
-        AutopilotSourceMarker.Pressed = source == AutopilotSource.Marker;
-        AutopilotSourceObject.Pressed = source == AutopilotSource.Object;
+        NavCourse.Pressed = false;
     }
 
-    private void StartAutopilot()
+    internal void SetCourseBlocked(bool blocked)
     {
-        switch (_autopilotSource)
-        {
-            case AutopilotSource.Target:
-                FollowFocus();
-                break;
-            case AutopilotSource.Marker:
-            case AutopilotSource.Object:
-                // -- выбранный объект, без него метка
-                if (HasMapSelection?.Invoke() == true)
-                    OnAutopilotObject?.Invoke();
-                else
-                    AutopilotToTarget();
-                break;
-        }
+        if (_courseBlocked == blocked)
+            return;
+
+        _courseBlocked = blocked;
+        UpdateTargetButtons();
+        if (blocked)
+            CloseRadarMenu();
+        NavCourse.Disabled = NavMarkerCourse.Disabled = blocked;
+        if (blocked)
+            CancelCourse();
+        AutopilotObject.Disabled = blocked || HasMapSelection?.Invoke() != true;
     }
+    // SCM-end
 
     private void FollowFocus()
     {
@@ -143,10 +144,8 @@ public sealed partial class NavScreen
 
     private void UpdateAutopilotState(NavInterfaceState state)
     {
-        _autopilotActive = state.Autopilot;
         _following = _entManager.GetEntity(state.Following);
-        AutopilotStart.Pressed = _autopilotActive;
-        AutopilotStop.Disabled = !_autopilotActive;
+        AutopilotStop.Disabled = !state.Autopilot; // SCM
         UpdateTargetButtons();
     }
 
@@ -157,7 +156,7 @@ public sealed partial class NavScreen
         NavTargetBlock.Show(panel);
 
         var target = NavTargetBlock.Entity;
-        AutopilotSourceTarget.Disabled = target == null;
+        AutopilotObject.Disabled = _courseBlocked || HasMapSelection?.Invoke() != true; // SCM
         if (target != previous)
         {
             _targetCanFollow = true;
@@ -193,7 +192,7 @@ public sealed partial class NavScreen
     {
         var target = NavTargetBlock.Entity;
         _followButton.Pressed = target != null && _following == target;
-        _followButton.Disabled = target == null || !_targetCanFollow;
+        _followButton.Disabled = _courseBlocked || target == null || !_targetCanFollow; // SCM
         _dismissButton.Disabled = target == null;
 
         _callButton.Visible = _holoCommsAvailable;

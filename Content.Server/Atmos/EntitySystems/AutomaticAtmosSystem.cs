@@ -5,6 +5,12 @@ using Robust.Shared.Physics.Events;
 
 namespace Content.Server.Atmos.EntitySystems;
 
+// SCM-start
+/// <summary>Grids that always use the fixed atmosphere of their map, regardless of mass.</summary>
+[RegisterComponent]
+public sealed partial class SkipAutomaticAtmosphereComponent : Component;
+// SCM-end
+
 /// <summary>
 /// Handles automatically adding a grid atmosphere to grids that become large enough, allowing players to build shuttles
 /// with a sealed atmosphere from scratch.
@@ -25,7 +31,7 @@ public sealed partial class AutomaticAtmosSystem : EntitySystem
             return;
 
         // We can't actually count how many tiles there are efficiently, so instead estimate with the mass.
-        if (ev.NewMass / ShuttleSystem.TileDensityMultiplier >= 7.0f)
+        if (ev.NewMass / ShuttleSystem.TileDensityMultiplier >= 7.0f && !HasComp<SkipAutomaticAtmosphereComponent>(ent)) // SCM
         {
             AddComp<GridAtmosphereComponent>(ent);
             Log.Info($"Giving grid {ent} GridAtmosphereComponent.");

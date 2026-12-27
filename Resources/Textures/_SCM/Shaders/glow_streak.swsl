@@ -14,7 +14,12 @@ void fragment() {
     for (int i = -3; i <= 3; i++) {
         highp float fi = float(i);
         highp float weight = exp(-abs(fi) * 0.45);
-        highp vec3 color = texture2D(source, uv + vec2(fi * stride * sourceTexel.x, 0.0)).rgb;
+        // SCM-start
+        // Mirror only the streak taps. Clamping repeats the last bright column at every stride.
+        highp float x = uv.x + fi * stride * sourceTexel.x;
+        x = abs(x - 2.0 * floor(x * 0.5 + 0.5));
+        highp vec3 color = texture2D(source, vec2(x, uv.y)).rgb;
+        // SCM-end
         if (extract > 0.5)
             color *= smoothstep(0.15, 0.6, zGrayscale(color));
         sum += color * weight;

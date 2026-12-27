@@ -1,0 +1,107 @@
+# Same wall as WallPlastitaniumIndestructible, without per-tile air, weather or sale pricing.
+- type: entity
+  id: SCMBitrunWall
+  parent: BaseStructure
+  name: plastitanium wall
+  description: Skub knows this wall is too hard to destroy.
+  suffix: indestructible
+  categories: [ HideSpawnMenu ]
+  placement:
+    mode: SnapgridCenter
+    snap: [ Wall ]
+  components:
+  - type: Anchorable
+    flags: [ Anchorable ]
+  - type: Rotatable
+  - type: RangedDamageSound
+    soundGroups:
+      Brute:
+        collection: MetalBulletImpact
+    soundTypes:
+      Heat:
+        collection: MetalLaserImpact
+  - type: Tag
+    tags: [ Wall ]
+  - type: IsRoof
+  - type: RequiresGrid
+  - type: Sprite
+    drawdepth: Walls
+    sprite: Structures/Walls/plastitanium.rsi
+  - type: Icon
+    state: full
+    sprite: Structures/Walls/plastitanium.rsi
+  - type: IconSmooth
+    key: walls
+    base: plastitanium
+  - type: PlacementReplacement
+    key: walls
+  - type: Damageable
+    damageContainer: StructuralInorganic
+    damageModifierSet: StructuralMetallicStrong
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeAabb
+          bounds: "-0.5,-0.5,0.5,0.5"
+        mask: [ FullTileMask ]
+        layer: [ WallLayer ]
+        density: 9000
+  - type: Occluder
+  - type: RadiationBlocker
+    resistance: 5
+  - type: SunShadowCast
+  - type: ArmorThickness
+    thickness: 3
+    canBePierced: false
+
+- type: entity
+  id: SCMBitrunReceiver
+  name: archive terminal
+  description: Return the data module here to finish the exercise.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: BitrunReceiver
+  - type: Transform
+    anchored: true
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeAabb
+          bounds: "-0.45,-0.45,0.45,0.45"
+        mask:
+        - MachineMask
+        layer:
+        - HighImpassable
+        - MidImpassable
+        - LowImpassable
+  - type: Sprite
+    drawdepth: Objects
+    sprite: Structures/Machines/computers.rsi
+    layers:
+    - state: computer
+    - state: generic_keyboard
+    - state: holocontrol
+      shader: unshaded
+    - state: rd_key
+      shader: unshaded
+
+- type: entity
+  parent: BaseItem
+  id: SCMBitrunModule
+  name: archive data module
+  description: Follow the white stripe back to the blue pad and use the module on the terminal.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: BitrunModule
+  - type: Item
+    size: Huge
+  - type: Sprite
+    sprite: _SCM/Objects/Misc/module.rsi
+    layers:
+    - state: bluespace_electronics
+    - state: electronics-unlit
+      shader: unshaded

@@ -80,7 +80,7 @@ namespace Content.Server.Atmos.EntitySystems
 
                 if (shouldShareAir)
                 {
-                    var difference = Share(tile, enemyTile, adjacentTileLength);
+                    var difference = ShareInternal(tile, enemyTile, adjacentTileLength, !MonstermosEqualization); // SCM
 
                     // Monstermos already handles this, so let's not handle it ourselves.
                     if (!MonstermosEqualization)
@@ -197,6 +197,12 @@ namespace Content.Server.Atmos.EntitySystems
         ///     Shares gas between two tiles. Part of LINDA.
         /// </summary>
         public float Share(TileAtmosphere tileReceiver, TileAtmosphere tileSharer, int atmosAdjacentTurfs)
+            => ShareInternal(tileReceiver, tileSharer, atmosAdjacentTurfs, true); // SCM
+
+        // SCM-start
+        private float ShareInternal(TileAtmosphere tileReceiver, TileAtmosphere tileSharer, int atmosAdjacentTurfs,
+            bool calculatePressure)
+        // SCM-end
         {
             if (tileReceiver.Air is not {} receiver || tileSharer.Air is not {} sharer ||
                     tileReceiver.AirArchived == null || tileSharer.AirArchived == null)
@@ -271,6 +277,9 @@ namespace Content.Server.Atmos.EntitySystems
                     }
                 }
             }
+
+            if (!calculatePressure) // SCM
+                return 0f; // SCM
 
             if (!(temperatureDelta > Atmospherics.MinimumTemperatureToMove) &&
                 !(MathF.Abs(movedMoles) > Atmospherics.MinimumMolesDeltaToMove)) return 0f;

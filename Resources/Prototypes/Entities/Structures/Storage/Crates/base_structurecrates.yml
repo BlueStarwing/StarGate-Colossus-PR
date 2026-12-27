@@ -118,6 +118,7 @@
     sprite: Structures/Storage/Crates/secure.rsi
     layers:
     - state: base
+      map: ["enum.StorageVisualLayers.Base"] # SCM
     - state: closed
       map: ["enum.StorageVisualLayers.Door"]
     - state: welded

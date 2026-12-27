@@ -1,5 +1,6 @@
 using Content.Client._SCM.UserInterface.Hud;
 using Content.Client.Stylesheets;
+using Robust.Client.Graphics; // SCM
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 
@@ -7,7 +8,7 @@ namespace Content.Client.Shuttles.UI;
 
 // SCM: the selected target in the console's right column, the same kit panel on NAV and MAP.
 // The radar or the map fills a ContactPanel, this block only shows it; the host puts its buttons in Buttons.
-// With nothing selected the screen goes unpowered (hatched, "no target") but keeps its size, so the column never jumps.
+// SCM: Collapse the unused readout and actions when no contact is selected.
 public sealed class ContactTargetBlock : PanelContainer
 {
     private const int MaxRows = 6;
@@ -19,6 +20,7 @@ public sealed class ContactTargetBlock : PanelContainer
     private readonly MapGlyphIcon _glyph = new() { Visible = false, Margin = new Thickness(0, 0, 6, 0) };
     private readonly Label _empty;
     private readonly BoxContainer _data;
+    internal readonly ShuttleReadoutGrid Readings = new(); // SCM
     private readonly StyleBoxScreen _screen = new();
     private readonly Label[] _keys = new Label[MaxRows];
     private readonly Label[] _values = new Label[MaxRows];
@@ -51,6 +53,7 @@ public sealed class ContactTargetBlock : PanelContainer
 
         var header = HudThemeStyles.Header(null, true);
         header.Inset = 0;
+        header.LineColor = HudPalette.Fg; // SCM
         var head = new PanelContainer { PanelOverride = header };
         var headRow = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, SeparationOverride = 6 };
         _caption = new Label { StyleClasses = { ConsoleStyles.HeaderLabel }, HorizontalExpand = true };
@@ -64,14 +67,16 @@ public sealed class ContactTargetBlock : PanelContainer
         _data = new BoxContainer
         {
             Orientation = BoxContainer.LayoutOrientation.Vertical,
-            Margin = new Thickness(7, 4, 7, 5),
-            SeparationOverride = 1,
+            Margin = new Thickness(7, 1, 7, 1), // SCM
+            SeparationOverride = 0, // SCM
         };
         _title = new Label { StyleClasses = { ConsoleStyles.Value }, ClipText = true, FontColorOverride = HudPalette.Cream, Text = Blank };
         _title.HorizontalExpand = true;
+        _title.MinHeight = 22; // SCM
+        _title.VAlign = Label.VAlignMode.Center; // SCM
         _data.AddChild(new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, Children = { _glyph, _title } });
 
-        var grid = new GridContainer { Columns = 2, HorizontalExpand = true };
+        var grid = Readings; // SCM
         for (var i = 0; i < MaxRows; i++)
         {
             _keys[i] = new Label { StyleClasses = { ConsoleStyles.Key }, Text = Blank };
@@ -90,9 +95,10 @@ public sealed class ContactTargetBlock : PanelContainer
         _data.AddChild(grid);
         screen.AddChild(_data);
 
-        // -- надпись заглушки поверх пустых строк: строки держат высоту экрана
+        // SCM
         _empty = new Label
         {
+            Margin = new Thickness(0, 5), // SCM
             StyleClasses = { ConsoleStyles.HeaderLabel },
             FontColorOverride = HudPalette.TextDim,
             HorizontalAlignment = HAlignment.Center,
@@ -146,6 +152,7 @@ public sealed class ContactTargetBlock : PanelContainer
 
         for (var i = 0; i < MaxRows; i++)
         {
+            _keys[i].Visible = _values[i].Visible = i < panel.Rows.Count; // SCM
             if (i >= panel.Rows.Count)
             {
                 ContactHud.SetText(_keys[i], Blank);
@@ -156,7 +163,7 @@ public sealed class ContactTargetBlock : PanelContainer
             var row = panel.Rows[i];
             ContactHud.SetText(_keys[i], row.Label);
             ContactHud.SetText(_values[i], row.Value);
-            _values[i].FontColorOverride = row.Color;
+            _values[i].FontColorOverride = row.Color ?? ShuttleReadoutGrid.ValueInk; // SCM
         }
     }
 
@@ -164,8 +171,102 @@ public sealed class ContactTargetBlock : PanelContainer
     {
         _powered = powered;
         _screen.Unpowered = !powered;
-        _data.Modulate = powered ? Color.White : Color.Transparent;
+        _data.Visible = powered; // SCM
+        Buttons.Visible = powered; // SCM
         _empty.Visible = !powered;
         _kind.Visible = powered;
     }
 }
+
+// SCM-start
+/// <summary>Two-column readings on the flight display and the NAV/MAP contact cards.</summary>
+public sealed class ShuttleReadoutGrid : GridContainer
+{
+    internal static readonly Color ValueInk = Color.FromHex("#E2EEEE");
+    private static readonly Color KeyInk = Color.FromHex("#ABBDC2");
+    private static readonly Color Stripe = HudPalette.Fg.WithAlpha(0.105f);
+    private static readonly Color DimStripe = HudPalette.Fg.WithAlpha(0.035f);
+    private static readonly Color Rule = Color.FromHex("#28383C");
+    private static readonly Color HeadingRule = Color.FromHex("#486A6B");
+    private static readonly Color Divider = Color.FromHex("#304145");
+
+    public bool Continued { get; set; }
+    internal ShuttleReadoutGrid? AlignWith;
+    private int _rowHeight = 18;
+
+    internal int RowHeight
+    {
+        set
+        {
+            if (_rowHeight == value)
+                return;
+
+            _rowHeight = value;
+            foreach (var child in Children)
+                child.MinHeight = value;
+        }
+    }
+
+    public ShuttleReadoutGrid()
+    {
+        Columns = 2;
+        HorizontalExpand = true;
+        // GridContainer swaps non-uniform gaps during arrangement. Keep the gutter on the labels.
+        VSeparationOverride = HSeparationOverride = 0;
+    }
+
+    protected override void ChildAdded(Control child)
+    {
+        base.ChildAdded(child);
+        if (child is not Label label)
+            return;
+
+        label.MinHeight = _rowHeight;
+        label.VAlign = Label.VAlignMode.Center;
+        var caption = label.GetPositionInParent() % 2 == 0;
+        label.FontColorOverride = caption ? KeyInk : ValueInk;
+        if (caption)
+            label.Margin = new Thickness(0, 0, 10, 0);
+    }
+
+    protected override void Draw(DrawingHandleScreen handle)
+    {
+        base.Draw(handle);
+        if (PixelWidth <= 0 || PixelHeight <= 0)
+            return;
+
+        // Follow the arranged cells. The altimeter and shorter contacts can hide whole pairs.
+        var px = MathF.Max(1, MathF.Round(UIScale));
+        var pad = MathF.Round(5 * UIScale);
+        var row = Continued ? 1 : 0;
+        for (var i = 1; i < ChildCount; i += 2)
+        {
+            var value = GetChild(i);
+            if (!value.Visible || value.PixelHeight <= 0)
+                continue;
+
+            var top = value.PixelPosition.Y;
+            var bottom = top + value.PixelHeight;
+            var right = PixelWidth + pad;
+            handle.DrawRect(new UIBox2(-pad, top, right, bottom), row % 2 == 0 ? Stripe : DimStripe);
+            handle.DrawRect(new UIBox2(-pad, top, right, MathF.Min(top + px, bottom)), row == 0 ? HeadingRule : Rule);
+            row++;
+
+            if (!GetChild(i - 1).Visible)
+                continue;
+
+            // Coordinates use their own row to fit long positions. Keep its divider aligned
+            // with the display unless the numbers need that space.
+            var x = value.PixelPosition.X - pad;
+            if (AlignWith is { ChildCount: > 1 } display)
+            {
+                var split = display.GetChild(1).PixelPosition.X - pad;
+                x = MathF.Max(x, MathF.Min(split, PixelWidth - value.DesiredPixelSize.X - pad));
+            }
+
+            if (x > 0 && x + px < PixelWidth)
+                handle.DrawRect(new UIBox2(x, top, x + px, bottom), Divider);
+        }
+    }
+}
+// SCM-end

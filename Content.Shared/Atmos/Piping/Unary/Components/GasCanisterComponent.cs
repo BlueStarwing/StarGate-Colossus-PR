@@ -9,6 +9,8 @@ namespace Content.Shared.Atmos.Piping.Unary.Components;
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true)]
 public sealed partial class GasCanisterComponent : Component, IGasMixtureHolder
 {
+    public string? OriginalBodyState; // SCM: client-side sprite state before painting.
+
     [DataField("port")]
     public string PortName { get; set; } = "port";
 

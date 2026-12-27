@@ -10,24 +10,15 @@
                 <!-- SCM: Align="Center" on the root, nothing in this row stretches anymore -->
                 <!-- SCM: Dead Space 14 menu colors (SCMConsole* style classes) -->
                 <!-- Lua-start: NAV layout from sector-frontier; gunnery and shield on the left, flat settings column on the right -->
-                <controls:BoxContainer Name="WeaponsPanel"
-                                       Visible="False"
-                                       Orientation="Vertical"
-                                       MinWidth="280"
-                                       MaxWidth="280"
-                                       HorizontalExpand="False"
-                                       Margin="0 0 6 0">
+                <!-- SCM-start -->
+                <controls:BoxContainer Name="WeaponsPanel" Visible="False" Orientation="Vertical" MinWidth="280" MaxWidth="280"
+                                       Margin="0 0 6 0" SeparationOverride="4">
                     <controls:PanelContainer StyleClasses="SCMConsoleSection" VerticalExpand="True" HorizontalExpand="True">
                         <controls:BoxContainer Orientation="Vertical" Margin="4" SeparationOverride="4">
                             <!-- SCM: opens the holographic comms of the console -->
                             <controls:Button Name="HoloCommsButton" Text="{controls:Loc 'holo-comms-button'}"
                                              StyleClasses="SCMConsoleThin" Visible="False"/>
-                            <!-- Gunnery status -->
-                            <controls:BoxContainer Name="GunneryHeader" Orientation="Vertical" SeparationOverride="4">
-                                <hud:HudCallout Name="GunneryStatus"/> <!-- SCM: status callout like the lobby warnings -->
-                                <controls:Button Name="GunneryRefreshButton" Text="{controls:Loc admin-logs-refresh}"
-                                                 StyleClasses="SCMConsoleThin"/>
-                            </controls:BoxContainer>
+                            <!-- SCM-start -->
                             <!-- Forge-Change-Start -->
                             <controls:PanelContainer Name="ShieldPanel" Visible="False" StyleClasses="SCMConsoleInset" HorizontalExpand="True">
                                 <controls:BoxContainer Orientation="Vertical" HorizontalExpand="True" Margin="6 4 6 6">
@@ -36,7 +27,12 @@
                                 </controls:BoxContainer>
                             </controls:PanelContainer>
                             <!-- Forge-Change-End -->
-                            <!-- Gunnery weapons -->
+                            <controls:BoxContainer Name="GunneryHeader" Orientation="Horizontal" SeparationOverride="4">
+                                <hud:HudCallout Name="GunneryStatus"/> <!-- SCM: status callout like the lobby warnings -->
+                                <controls:Button Name="GunneryRefreshButton" Text="{controls:Loc admin-logs-refresh}"
+                                                 StyleClasses="SCMConsoleStick"/>
+                            </controls:BoxContainer>
+                            <!-- SCM-end -->
                             <controls:BoxContainer Name="GunneryControls" Orientation="Vertical" VerticalExpand="True" SeparationOverride="4">
                                 <controls:PanelContainer StyleClasses="SCMConsoleHazard"> <!-- SCM: hazard tape, full width like the buttons -->
                                     <controls:Label Text="{controls:Loc 'gunnery-guns'}" HorizontalAlignment="Center" StyleClasses="SCMConsoleHazardLabel"/>
@@ -47,16 +43,26 @@
                                     <controls:Button Name="GunneryUnselectAllButton" Text="{controls:Loc 'gunnery-unselect-all'}"
                                                      StyleClasses="SCMConsoleThin" HorizontalExpand="True" ClipText="True" MinWidth="0"/> <!-- SCM: ClipText, MinWidth -->
                                 </controls:BoxContainer>
-                                <controls:PanelContainer StyleClasses="SCMConsoleInset" HorizontalExpand="True">
-                                    <controls:BoxContainer Orientation="Vertical" Margin="4" SeparationOverride="4">
-                                        <controls:Button Name="GunneryBallisticButton" Text="{controls:Loc 'gunnery-select-ballistic'}"
-                                                         StyleClasses="SCMGunBallisticPick" HorizontalExpand="True"/>
-                                        <controls:Button Name="GunneryEnergyButton" Text="{controls:Loc 'gunnery-select-energy'}"
-                                                         StyleClasses="SCMGunEnergyPick" HorizontalExpand="True"/>
-                                        <controls:Button Name="GunneryMissileButton" Text="{controls:Loc 'gunnery-select-missiles'}"
-                                                         StyleClasses="SCMGunMissilePick" HorizontalExpand="True"/>
-                                    </controls:BoxContainer>
-                                </controls:PanelContainer>
+                                <controls:BoxContainer Orientation="Horizontal" SeparationOverride="3">
+                                    <controls:Button Name="GunneryBallisticButton" Text="{controls:Loc 'gunnery-select-ballistic'}"
+                                                     ToolTip="{controls:Loc 'gunnery-select-ballistic'}"
+                                                     StyleClasses="SCMGunBallisticPick" HorizontalExpand="True"/>
+                                    <controls:Button Name="GunneryEnergyButton" Text="{controls:Loc 'gunnery-select-energy'}"
+                                                     ToolTip="{controls:Loc 'gunnery-select-energy'}"
+                                                     StyleClasses="SCMGunEnergyPick" HorizontalExpand="True"/>
+                                    <controls:Button Name="GunneryMissileButton" Text="{controls:Loc 'gunnery-select-missiles'}"
+                                                     ToolTip="{controls:Loc 'gunnery-select-missiles'}"
+                                                     StyleClasses="SCMGunMissilePick" HorizontalExpand="True"/>
+                                </controls:BoxContainer>
+                                <!-- SCM-start -->
+                                <controls:BoxContainer SeparationOverride="5" Margin="4 0">
+                                    <controls:Label Name="GunSelectionCaption" Text="{controls:Loc 'shuttle-console-guns-selected'}" VerticalAlignment="Center" StyleClasses="SCMConsoleCaption"/>
+                                    <controls:Label Name="SelectedGuns" HorizontalExpand="True" VerticalAlignment="Center" StyleClasses="SCMConsoleValue"/>
+                                    <controls:Button Name="StoreGunGroup" MinHeight="27" MinWidth="104" StyleClasses="SCMConsoleStickToggle"
+                                                     Text="{controls:Loc 'shuttle-console-group-edit'}" ToolTip="{controls:Loc 'shuttle-console-group-hint'}"/>
+                                </controls:BoxContainer>
+                                <controls:BoxContainer Name="GunGroups" SeparationOverride="4" MinHeight="30"/>
+                                <!-- SCM-end -->
                                 <controls:PanelContainer StyleClasses="SCMConsoleInset" VerticalExpand="True">
                                     <controls:ScrollContainer VerticalExpand="True" HScrollEnabled="False">
                                         <controls:BoxContainer Name="GunneryWeaponsBox" Orientation="Vertical"
@@ -67,10 +73,11 @@
                         </controls:BoxContainer>
                     </controls:PanelContainer>
                 </controls:BoxContainer>
+                <!-- SCM-end -->
 
                 <!-- Mono - wrap -->
                 <controls:LayoutContainer Margin="0 0 6 0" HorizontalExpand="True" VerticalExpand="True"> <!-- Lua: the radar fills the free space -->
-                    <ui:ShuttleNavControl Name="NavRadar"
+                    <ui:ShuttleNavControl Name="NavRadar" MinSize="320 320"
                                      MouseFilter="Stop"
                                      VerticalAlignment="Stretch"
                                      VerticalExpand="True"
@@ -79,18 +86,17 @@
 
                 <!-- Nav controls -->
                 <controls:PanelContainer StyleClasses="SCMConsoleSection" VerticalExpand="True" HorizontalExpand="False">
-                <controls:ScrollContainer HScrollEnabled="False" VScrollEnabled="True" VerticalExpand="True" MinWidth="300"> <!-- SCM: scrolls only with the sections unfolded -->
                 <!-- SCM -->
                 <controls:BoxContainer Name="RightDisplayNav"
                       VerticalAlignment="Stretch"
                       HorizontalAlignment="Right"
                       VerticalExpand="True"
-                      MinWidth="280"
-                      MaxWidth="292"
+                      MinWidth="296"
+                      MaxWidth="296"
                       Margin="4"
                       SeparationOverride="4"
                       Orientation="Vertical">
-                    <controls:PanelContainer StyleClasses="SCMConsoleHeader">
+                    <controls:PanelContainer StyleClasses="SCMFlightHeading">
                         <controls:Label Name="NavDisplayLabel" Text="{controls:Loc 'shuttle-console-display-label'}"
                                StyleClasses="SCMConsoleHeaderLabel"
                                HorizontalAlignment="Center"/>
@@ -102,20 +108,17 @@
                         <controls:Label Name="GridSpeed" Text="0.0" StyleClasses="SCMConsoleReadout" HorizontalExpand="True"/>
                         <controls:Label Text="{controls:Loc 'shuttle-console-speed-unit'}" StyleClasses="SCMConsoleReadoutUnit" VAlign="Bottom" Margin="0 0 0 4"/>
                     </controls:BoxContainer>
-                    <!-- SCM: coordinates on a row of their own, the caption shortens for long numbers -->
-                    <controls:BoxContainer Name="GridPositionRow" Orientation="Horizontal" Margin="6 4 6 0" SeparationOverride="8">
+                    <!-- SCM-start -->
+                    <!-- Keep long coordinates independent of the other caption widths. -->
+                    <ui:ShuttleReadoutGrid Name="GridPositionRow" Margin="7 2 7 0">
                         <controls:Label Name="GridPositionCaption" Text="{controls:Loc 'shuttle-console-position'}" StyleClasses="SCMConsoleKey"/>
                         <controls:Label Name="GridPosition" StyleClasses="SCMConsoleValue"
                                Text="0.0, 0.0"
                                HorizontalExpand="True"
                                Align="Right"/>
-                    </controls:BoxContainer>
-                    <controls:GridContainer Columns="2"
-                                   HorizontalAlignment="Stretch"
-                                   VerticalAlignment="Top"
-                                   HorizontalExpand="True"
-                                   Margin="6 4 6 4"
-                                   Name="ReadonlyDisplay">
+                    </ui:ShuttleReadoutGrid>
+                    <ui:ShuttleReadoutGrid Name="ReadonlyDisplay" Continued="True" Margin="7 0 7 1">
+                        <!-- SCM-end -->
                         <controls:Label Text="{controls:Loc 'shuttle-console-designation'}" StyleClasses="SCMConsoleKey"/>
                         <controls:Label Name="ShuttleDesignation" StyleClasses="SCMConsoleValue" ClipText="True"
                                Text="{controls:Loc 'shuttle-console-designation-unknown'}"
@@ -161,38 +164,10 @@
                                HorizontalExpand="True"
                                Align="Right"
                                Visible="False"/>
-                    </controls:GridContainer>
+                    </ui:ShuttleReadoutGrid> <!-- SCM -->
                     </controls:BoxContainer>
                     </controls:PanelContainer>
-                    <!-- SCM-start: right column variant B: the selected target, one autopilot block, the marker, folding sections -->
-                    <ui:ContactTargetBlock Name="NavTargetBlock" Caption="{controls:Loc 'shuttle-console-target-header'}" EmptyText="{controls:Loc 'shuttle-console-target-none'}"/>
-                    <ui:ConsoleFold Foldable="False" Title="{controls:Loc 'shuttle-console-autopilot-header'}">
-                    <controls:BoxContainer Orientation="Vertical" HorizontalExpand="True" SeparationOverride="4">
-                    <controls:BoxContainer Orientation="Horizontal" HorizontalExpand="True" SeparationOverride="3">
-                        <controls:Button Name="AutopilotSourceTarget"
-                                         Text="{controls:Loc 'shuttle-console-autopilot-source-target'}"
-                                         ToolTip="{controls:Loc 'shuttle-console-autopilot-source-target-description'}"
-                                         TextAlign="Center"
-                                         ToggleMode="True"
-                                         HorizontalExpand="True"
-                                         StyleClasses="SCMConsoleToggle"/>
-                        <controls:Button Name="AutopilotSourceMarker"
-                                         Text="{controls:Loc 'shuttle-console-autopilot-source-marker'}"
-                                         ToolTip="{controls:Loc 'shuttle-console-autopilot-source-marker-description'}"
-                                         TextAlign="Center"
-                                         ToggleMode="True"
-                                         HorizontalExpand="True"
-                                         StyleClasses="SCMConsoleToggle"/>
-                        <controls:Button Name="AutopilotSourceObject"
-                                         Visible="False"
-                                         Text="{controls:Loc 'shuttle-console-autopilot-source-object'}"
-                                         ToolTip="{controls:Loc 'shuttle-console-autopilot-source-object-description'}"
-                                         TextAlign="Center"
-                                         ToggleMode="True"
-                                         HorizontalExpand="True"
-                                         StyleClasses="SCMConsoleToggle"/>
-                    </controls:BoxContainer>
-                    <!-- SCM-end -->
+                    <!-- SCM-start -->
                     <!-- Frontier - Inertia dampener controls-->
                     <controls:BoxContainer Name="DampenerModeButtons"
                                   Orientation="Horizontal"
@@ -221,25 +196,47 @@
                                          StyleClasses="SCMConsoleButton SCMLampBlue"/> <!-- SCM -->
                     </controls:BoxContainer>
                     <!-- End Frontier - Inertia dampener controls-->
-                    <!-- SCM-start -->
-                    <controls:BoxContainer Orientation="Horizontal" HorizontalExpand="True" SeparationOverride="3">
-                        <controls:Button Name="AutopilotStart"
-                                         Text="{controls:Loc 'shuttle-console-autopilot-start'}"
-                                         TextAlign="Center"
-                                         ToggleMode="True"
-                                         HorizontalExpand="True"
-                                         StyleClasses="SCMConsoleButton SCMLampGreen"/>
-                        <controls:Button Name="AutopilotStop"
-                                         Text="{controls:Loc 'shuttle-console-autopilot-stop'}"
-                                         ToolTip="{controls:Loc 'shuttle-console-autopilot-stop-description'}"
-                                         TextAlign="Center"
-                                         HorizontalExpand="True"
-                                         StyleClasses="SCMConsoleThin"/>
+                    <controls:BoxContainer Orientation="Horizontal" HorizontalExpand="True" MinHeight="30" SeparationOverride="3">
+                        <controls:Button Name="IFFToggle" ToolTip="{controls:Loc 'shuttle-console-iff-toggle'}"
+                                Text="{controls:Loc 'shuttle-console-labels'}"
+                                TextAlign="Center"
+                                HorizontalExpand="True"
+                                StyleClasses="SCMConsoleStickToggle"
+                                ToggleMode="True"/>
+                        <controls:Button Name="IFFDetailedToggle" ToolTip="{controls:Loc 'shuttle-console-data-tip'}"
+                                 Text="{controls:Loc 'shuttle-console-data'}"
+                                 TextAlign="Center"
+                                 HorizontalExpand="True"
+                                 StyleClasses="SCMConsoleStickToggle"
+                                 ToggleMode="True"/>
+                        <controls:Button Name="DockToggle"
+                                Text="{controls:Loc 'shuttle-console-dock-toggle-ports'}"
+                                ToolTip="{controls:Loc 'shuttle-console-dock-toggle'}"
+                                TextAlign="Center"
+                                HorizontalExpand="True"
+                                StyleClasses="SCMConsoleStickToggle"
+                                ToggleMode="True"/>
                     </controls:BoxContainer>
-                    </controls:BoxContainer>
+                    <ui:ConsoleFold Foldable="False" Title="{controls:Loc 'shuttle-console-autopilot-header'}">
+                        <controls:BoxContainer MinHeight="30" SeparationOverride="3">
+                            <controls:Button Name="AutopilotObject" HorizontalExpand="True" Disabled="True"
+                                             Text="{controls:Loc 'shuttle-console-fly-object'}" StyleClasses="SCMConsoleStick SCMLampGreen"/>
+                            <controls:Button Name="NavCourse" HorizontalExpand="True" ToggleMode="True"
+                                             Text="{controls:Loc 'shuttle-console-course'}" ToolTip="{controls:Loc 'shuttle-console-course-tip'}"
+                                             StyleClasses="SCMConsoleStickToggle SCMLampGreen"/>
+                            <controls:Button Name="AutopilotStop" HorizontalExpand="True"
+                                             Text="{controls:Loc 'shuttle-console-autopilot-stop'}"
+                                             ToolTip="{controls:Loc 'shuttle-console-autopilot-stop-description'}"
+                                             StyleClasses="SCMConsoleStick SCMLampRed"/>
+                        </controls:BoxContainer>
                     </ui:ConsoleFold>
                     <!-- SCM-end -->
 
+                    <controls:ScrollContainer HScrollEnabled="False" VerticalExpand="True">
+                    <controls:BoxContainer Orientation="Vertical" HorizontalExpand="True" SeparationOverride="5" Margin="0 0 10 0"> <!-- SCM -->
+                    <ui:ContactTargetBlock Name="NavTargetBlock" Caption="{controls:Loc 'shuttle-console-target-header'}" EmptyText="{controls:Loc 'shuttle-console-target-none'}"/>
+
+                    <!-- SCM-start -->
                     <!-- Frontier - settable target -->
                     <ui:ConsoleFold Foldable="False" Title="{controls:Loc 'shuttle-console-target'}"> <!-- SCM: a kit panel -->
                     <controls:BoxContainer Orientation="Vertical" HorizontalExpand="True" Name="TargetCoordsBox" SeparationOverride="3">
@@ -247,61 +244,47 @@
                                                HorizontalExpand="True"
                                                SeparationOverride="3">
                             <!-- SCM-start -->
+                            <controls:Label Text="X" StyleClasses="SCMConsoleValue" VerticalAlignment="Center"/>
                             <ui:CoordinateMarqueeInput Name="TargetX" HorizontalExpand="True" MinWidth="72"/>
+                            <controls:Label Text="Y" StyleClasses="SCMConsoleValue" VerticalAlignment="Center"/>
                             <ui:CoordinateMarqueeInput Name="TargetY" HorizontalExpand="True" MinWidth="72"/>
                             <controls:Button Name="TargetSet"
                                             TextAlign="Center"
-                                            MinWidth="26"
-                                            MaxWidth="26"
+                                            MinWidth="34"
+                                            MaxWidth="34"
                                             ToolTip="{controls:Loc 'shuttle-console-set-target-description'}"
                                             StyleClasses="SCMConsoleThin"/>
+                            <!-- SCM-end -->
+                        </controls:BoxContainer>
+                        <controls:BoxContainer Orientation="Horizontal" SeparationOverride="3" MinHeight="28">
                             <controls:Button Name="TargetHide"
                                             Text="{controls:Loc 'shuttle-console-hide-target'}"
                                             TextAlign="Center"
                                             ToggleMode="True"
-                                            MinWidth="20"
+                                            HorizontalExpand="True"
                                             ToolTip="{controls:Loc 'shuttle-console-hide-target-description'}"
-                                            StyleClasses="SCMConsoleToggle"/>
-                            <!-- SCM-end -->
-                        </controls:BoxContainer>
-                        <!-- SCM: the autopilot to the marker moved into the autopilot block -->
-                        <controls:Button Name="TargetClear"
-                                        Text="{controls:Loc 'shuttle-console-clear-target'}"
+                                            StyleClasses="SCMConsoleStickToggle"/>
+                            <controls:Button Name="NavMarkerCourse" Text="{controls:Loc 'shuttle-console-fly-marker'}"
+                                             ToolTip="{controls:Loc 'shuttle-console-target-autopilot-description'}"
+                                             HorizontalExpand="True" StyleClasses="SCMConsoleStick SCMLampGreen"/>
+                            <controls:Button Name="TargetClear"
+                                        Text="{controls:Loc 'shuttle-console-marker-clear-short'}"
                                         ToolTip="{controls:Loc 'shuttle-console-clear-target-description'}"
                                         TextAlign="Center"
                                         HorizontalExpand="True"
-                                        StyleClasses="SCMConsoleThin"/>
+                                        StyleClasses="SCMConsoleStick SCMLampRed"/>
+                        </controls:BoxContainer>
+                        <controls:BoxContainer Name="NavBookmarks" Orientation="Vertical" SeparationOverride="3" Margin="0 3 0 0"/>
                     </controls:BoxContainer>
                     </ui:ConsoleFold>
                     <!-- End Frontier - settable target -->
+                    <!-- SCM-end -->
 
                     <!-- SCM-start: folding sections, folded by default -->
-                    <ui:ConsoleFold Name="DisplayFold" FoldKey="nav-display" Title="{controls:Loc 'shuttle-console-fold-display'}">
+                    <ui:ConsoleFold Name="DisplayFold" FoldKey="nav-display" Title="{controls:Loc 'shuttle-console-maximum-iff-distance'}">
                         <controls:BoxContainer Orientation="Vertical" HorizontalExpand="True" SeparationOverride="3">
-                            <controls:BoxContainer Orientation="Horizontal" HorizontalExpand="True" SeparationOverride="3">
-                                <controls:Button Name="IFFToggle"
-                                        Text="{controls:Loc 'shuttle-console-iff-toggle-short'}"
-                                        TextAlign="Center"
-                                        HorizontalExpand="True"
-                                        StyleClasses="SCMConsoleToggle"
-                                        ToggleMode="True"/>
-                                <controls:Button Name="IFFDetailedToggle"
-                                         Text="{controls:Loc 'shuttle-console-iff-detailed-short'}"
-                                         TextAlign="Center"
-                                         HorizontalExpand="True"
-                                         StyleClasses="SCMConsoleToggle"
-                                         ToggleMode="True"/>
-                                <controls:Button Name="DockToggle"
-                                        Text="{controls:Loc 'shuttle-console-dock-toggle-ports'}"
-                                        ToolTip="{controls:Loc 'shuttle-console-dock-toggle'}"
-                                        TextAlign="Center"
-                                        HorizontalExpand="True"
-                                        StyleClasses="SCMConsoleToggle"
-                                        ToggleMode="True"/>
-                            </controls:BoxContainer>
                             <!-- Frontier - Maximum IFF Distance -->
                             <controls:BoxContainer Orientation="Vertical" HorizontalExpand="True" Name="MaximumIFFDistanceBox">
-                                <controls:Label Text="{controls:Loc 'shuttle-console-maximum-iff-distance'}" StyleClasses="SCMConsoleCaption"/>
                                 <controls:SliderIntInput Name="MaximumIFFDistanceValue"
                                                          Access="Public"
                                                          MinValue="0"
@@ -388,8 +371,9 @@
                         </controls:GridContainer>
                     </ui:ConsoleFold>
                     <!-- SCM-end -->
+                    </controls:BoxContainer>
+                    </controls:ScrollContainer>
                 </controls:BoxContainer>
-                </controls:ScrollContainer>
                 </controls:PanelContainer>
                 <!-- Lua-end -->
 </controls:BoxContainer>

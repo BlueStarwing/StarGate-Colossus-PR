@@ -3,6 +3,7 @@ using Content.Shared.GameTicking;
 using Robust.Shared.Configuration;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
+using Robust.Shared.Timing; // SCM
 using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace Content.Server._SCM.Maps;
@@ -15,9 +16,16 @@ public sealed partial class GradualMapDeletionSystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private IGameTiming _timing = default!; // SCM
 
-    private readonly Dictionary<EntityUid, Stack<EntityUid>> _pending = new();
-    private readonly HashSet<EntityUid> _expandedGrids = new();
+    // SCM-start
+
+    private readonly record struct PendingDeletion(Stack<EntityUid>? Children, TimeSpan? Budget, GameTick? QueuedAt);
+    private readonly Dictionary<EntityUid, PendingDeletion> _pending = new();
+
+    // The ID directly below this marker is the grid to delete after its children.
+    private static readonly EntityUid GridChildrenDone = EntityUid.Invalid;
+    // SCM-end
     private readonly List<EntityUid> _maps = new();
     private EntityQuery<MapGridComponent> _gridQuery;
     private TimeSpan _budget;
@@ -27,11 +35,7 @@ public sealed partial class GradualMapDeletionSystem : EntitySystem
         base.Initialize();
         _gridQuery = GetEntityQuery<MapGridComponent>();
         Subs.CVar(_cfg, PerformanceCVars.MapDeletionBudgetMs, v => _budget = TimeSpan.FromMilliseconds(v), true);
-        SubscribeLocalEvent<RoundRestartCleanupEvent>(_ =>
-        {
-            _pending.Clear();
-            _expandedGrids.Clear();
-        });
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(_ => _pending.Clear()); // SCM
     }
 
     public bool IsDeleting(EntityUid map)
@@ -39,16 +43,31 @@ public sealed partial class GradualMapDeletionSystem : EntitySystem
         return _pending.ContainsKey(map);
     }
 
-    public void QueueDelete(EntityUid map)
+    // SCM-start
+    /// <summary>
+    /// An optional per-map limit shares the global budget. A deferred map pauses immediately,
+    /// but destruction cannot start in the tick that returned its players.
+    /// </summary>
+    public void QueueDelete(EntityUid map, TimeSpan? perMapBudget = null, bool deferUntilNextTick = false)
+    // SCM-end
     {
         if (TerminatingOrDeleted(map) || _pending.ContainsKey(map))
             return;
 
+        // SCM-start
+        GameTick? queuedAt = deferUntilNextTick ? _timing.CurTick : null;
         if (_budget <= TimeSpan.Zero)
         {
-            QueueDel(map);
+            if (deferUntilNextTick)
+            {
+                _map.SetPaused(map, true);
+                _pending.Add(map, new PendingDeletion(null, null, queuedAt));
+            }
+            else
+                QueueDel(map);
             return;
         }
+        // SCM-end
 
         _map.SetPaused(map, true);
 
@@ -63,12 +82,16 @@ public sealed partial class GradualMapDeletionSystem : EntitySystem
                 children.Push(actor);
         }
 
-        _pending.Add(map, children);
+        _pending.Add(map, new PendingDeletion(children, perMapBudget, queuedAt)); // SCM
     }
 
     private void PushChildren(EntityUid uid, Stack<EntityUid> stack)
     {
-        var enumerator = Transform(uid).ChildEnumerator;
+        // SCM-start
+        var transform = Transform(uid);
+        stack.EnsureCapacity(stack.Count + transform.ChildCount);
+        var enumerator = transform.ChildEnumerator;
+        // SCM-end
         while (enumerator.MoveNext(out var child))
         {
             stack.Push(child);
@@ -86,7 +109,7 @@ public sealed partial class GradualMapDeletionSystem : EntitySystem
 
         foreach (var map in _maps)
         {
-            if (!_pending.TryGetValue(map, out var children))
+            if (!_pending.TryGetValue(map, out var entry) || entry.QueuedAt == _timing.CurTick) // SCM
                 continue;
 
             if (TerminatingOrDeleted(map))
@@ -95,27 +118,44 @@ public sealed partial class GradualMapDeletionSystem : EntitySystem
                 continue;
             }
 
+            // SCM-start
+            if (entry.Children is not { } children)
+            {
+                _pending.Remove(map);
+                QueueDel(map);
+                continue;
+            }
+
+            var mapStart = entry.Budget.HasValue ? Stopwatch.GetTimestamp() : started;
+            // SCM-end
             while (children.TryPop(out var child))
             {
+                // SCM-start
+                var expanded = child == GridChildrenDone;
+                if (expanded)
+                    child = children.Pop();
+
                 if (TerminatingOrDeleted(child))
-                {
-                    _expandedGrids.Remove(child);
                     continue;
-                }
 
                 // -- Грид разбирается по частям: сначала его дети, потом он сам
-                if (_gridQuery.HasComp(child) && _expandedGrids.Add(child))
+                if (!expanded && _gridQuery.HasComp(child))
                 {
                     children.Push(child);
+                    children.Push(GridChildrenDone);
                     PushChildren(child, children);
                     continue;
                 }
+                // SCM-end
 
-                _expandedGrids.Remove(child);
                 Del(child);
 
-                if (Stopwatch.GetElapsedTime(started) >= _budget)
+                // SCM-start
+                var now = Stopwatch.GetTimestamp();
+                if (Stopwatch.GetElapsedTime(started, now) >= _budget ||
+                    entry.Budget is { } limit && Stopwatch.GetElapsedTime(mapStart, now) >= limit)
                     break;
+                // SCM-end
             }
 
             if (children.Count == 0)

@@ -19,6 +19,7 @@ using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface.XAML;
 using Robust.Shared.Input;
+using Robust.Client.Input; // SCM
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
@@ -64,7 +65,6 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
     private Dictionary<NetEntity, List<DockingPortState>> _docks = new();
 
     // temporary buffers to avoid per-frame heap churn
-    private readonly List<BlipData> _tempBlipDataList = new();
     private readonly HashSet<EntityUid> _visibleGridsSet = new();
     private static readonly Vector2[] RadarPosVertsCache =
     [
@@ -487,7 +487,8 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
         if (_isMouseInside)
             _lastMousePos = args.RelativePosition;
 
-        UpdateGunneryCursor(); // Lua: guided missiles follow the cursor
+        if (!PlotCourse && _coursePress == null && !_input.IsKeyDown(Keyboard.Key.Shift)) // SCM
+            UpdateGunneryCursor(); // Lua: guided missiles follow the cursor
 
         if (!_draggin || _coordinates == null)
             return;
@@ -503,6 +504,25 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
         _wasPanned = true;
     }
 
+    // SCM-start
+    internal bool PlotCourse;
+    internal event Action<MapCoordinates>? OnPlotCourse;
+    private Vector2? _coursePress;
+
+    internal void CancelRadarPress()
+    {
+        _isMouseDown = false;
+        _scopePressedAt = null;
+        _draggin = false;
+    }
+
+    internal void CancelCourse()
+    {
+        PlotCourse = false;
+        _coursePress = null;
+    }
+    // SCM-end
+
     protected override void KeyBindDown(GUIBoundKeyEventArgs args)
     {
         if (TryRequestRadarMenu(args)) // SCM
@@ -512,6 +532,17 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
 
         if (args.Function != EngineKeyFunctions.UIClick)
             return;
+
+        // SCM-start
+        _coursePress = null;
+        if (OnPlotCourse != null && (PlotCourse || _input.IsKeyDown(Keyboard.Key.Shift)))
+        {
+            _isMouseDown = false;
+            _coursePress = args.RelativePixelPosition;
+            args.Handle();
+            return;
+        }
+        // SCM-end
 
         _isMouseDown = true;
         _lastMousePos = args.RelativePosition;
@@ -525,6 +556,24 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
         base.KeyBindUp(args);
 
         if (args.Function != EngineKeyFunctions.UIClick)
+            return;
+
+        // SCM-start
+        if (_coursePress is { } start)
+        {
+            _coursePress = null;
+            args.Handle();
+            if (!_draggin && VisibleInTree && UIBox2i.FromDimensions(Vector2i.Zero, PixelSize).Contains(args.RelativePixelPosition.Floored()) &&
+                Vector2.Distance(start, args.RelativePixelPosition) <= 5f * UIScale &&
+                _rotation != null && _coordinates is { } origin && EntManager.EntityExists(origin.EntityId))
+            {
+                var point = _transform.ToMapCoordinates(GetMouseEntityCoordinates(args.RelativePosition));
+                OnPlotCourse?.Invoke(point);
+            }
+            return;
+        }
+        // SCM-end
+        if (!_isMouseDown) // SCM
             return;
 
         _isMouseDown = false;
@@ -653,20 +702,15 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
             Draggable = radar.Pannable;
         }
 
-        ResetFrameGridCaches(); // SCM
-        // Mono - TODO: remove _rotation and make it a method instead
-        var coordEnt = _coordinates.Value.EntityId;
-        var coordEntRot = _transform.GetWorldRotation(coordEnt);
-        if (_angleFollow && EntManager.TryGetComponent<TransformComponent>(coordEnt, out var coordXform))
-            _rotation = coordEntRot;
-        else
-            _rotation = Angle.Zero;
-
-        var worldRot = _rotation.Value;
-        var mapPos = _transform.ToMapCoordinates(_coordinates.Value).Offset(_rotation.Value.RotateVec(Offset));
+        // SCM-start
+        ResetFrameGridCaches();
+        var coordEntRot = _transform.GetWorldRotation(xform);
+        var worldRot = _angleFollow ? coordEntRot : Angle.Zero;
+        _rotation = worldRot;
+        var mapPos = _frameRadarPos.Offset(worldRot.RotateVec(Offset));
+        // SCM-end
         var mapCoord = _transform.ToCoordinates(mapPos);
         var worldToShuttle = Matrix3Helpers.CreateTranslation(-mapCoord.Position) * Matrix3Helpers.CreateRotation(-worldRot);
-        Matrix3x2.Invert(worldToShuttle, out var shuttleToWorld);
         var shuttleToView = Matrix3x2.CreateScale(new Vector2(MinimapScale, -MinimapScale)) * Matrix3x2.CreateTranslation(MidPointVector);
         var worldToView = worldToShuttle * shuttleToView;
 
@@ -727,7 +771,7 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
 
         // Draw radar position on the station
         // Mono - use precalculated verts and scale each point rather than allocating a fresh array
-        var radarPosVerts = new Vector2[RadarPosVertsCache.Length];
+        var radarPosVerts = _shapeScratch.AsSpan(0, RadarPosVertsCache.Length); // SCM
         for (var i = 0; i < radarPosVerts.Length; i++)
         {
             radarPosVerts[i] = ScalePosition(RadarPosVertsCache[i]);
@@ -735,13 +779,10 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
 
         handle.DrawPrimitives(DrawPrimitiveTopology.TriangleFan, radarPosVerts, Color.Lime);
 
-        // Mono edited: Frontier - collect blip location data outside foreach - more changes ahead
-        _tempBlipDataList.Clear();
-
         _visibleGridsSet.Clear();
         _radarMenuTargets.Clear(); // SCM
 
-        DrawGrids(_grids, handle, (ourGrid != null && ourGridId.HasValue) ? (ourGridId.Value, ourGrid) : null); // SCM: one pass
+        DrawGrids(handle, ourGrid == null ? null : ourGridId, worldToView, mapPos.Position, worldRot); // SCM
         DrawConsoleMarker(handle, worldToView); // SCM: drawn once, it used to be drawn for every grid
 
 // SCM-start: the map target is a scope contact
@@ -939,43 +980,41 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
             if (!friendly.AlwaysVisible
                 || gridXform.MapID != mapId
                 || !_friendlyIff.IsFriendlyToLocalPlayer(uid)
-                || _grids.Exists(g => g.Owner == uid))
+                || ContainsRadarGrid(uid)) // SCM
                 continue;
 
             _grids.Add((uid, grid));
         }
     }
 
-    private void DrawGrids(List<Entity<MapGridComponent>> _grids, DrawingHandleScreen handle, Entity<MapGridComponent>? ourGrid) // SCM: renderFill pass removed
+    // SCM-start
+    private bool ContainsRadarGrid(EntityUid uid)
     {
-        var xformQuery = EntManager.GetEntityQuery<TransformComponent>();
+        foreach (var grid in _grids)
+        {
+            if (grid.Owner == uid)
+                return true;
+        }
+
+        return false;
+    }
+
+    private void DrawGrids(DrawingHandleScreen handle, EntityUid? ownGrid, Matrix3x2 worldToView, Vector2 centre, Angle worldRot)
+    {
         var fixturesQuery = EntManager.GetEntityQuery<FixturesComponent>();
         var bodyQuery = EntManager.GetEntityQuery<PhysicsComponent>();
-
-        var worldRot = _rotation!.Value;
-        var mapPos = _transform.ToMapCoordinates(_coordinates!.Value).Offset(_rotation.Value.RotateVec(Offset));
-//        var radarPos = _transform.ToMapCoordinates(_coordinates.Value); // SCM: stealth fields are checked from the radar itself, not the panned view // Commented by SCM: cached for the frame in _frameRadarPos
-        var mapCoord = _transform.ToCoordinates(mapPos);
-        var worldToShuttle = Matrix3Helpers.CreateTranslation(-mapCoord.Position) * Matrix3Helpers.CreateRotation(-worldRot);
-        Matrix3x2.Invert(worldToShuttle, out var shuttleToWorld);
-        var shuttleToView = Matrix3x2.CreateScale(new Vector2(MinimapScale, -MinimapScale)) * Matrix3x2.CreateTranslation(MidPointVector);
-        var worldToView = worldToShuttle * shuttleToView;
-
-//        var viewBounds = new Box2Rotated(new Box2(-WorldRange, -WorldRange, WorldRange, WorldRange).Translated(mapPos.Position), worldRot, mapPos.Position); // Commented by SCM
-// SCM-start: the view box covers the whole control, the radar can be wider than tall now
         var viewHalfExtents = MinimapScale > 0f
             ? new Vector2(PixelWidth, PixelHeight) * 0.5f / MinimapScale
             : new Vector2(WorldRange, WorldRange);
-        var viewBounds = new Box2Rotated(new Box2(-viewHalfExtents, viewHalfExtents).Translated(mapPos.Position), worldRot, mapPos.Position);
-// SCM-end
+        var viewBounds = new Box2Rotated(new Box2(-viewHalfExtents, viewHalfExtents).Translated(centre), worldRot, centre);
         var viewAABB = viewBounds.CalcBoundingBox();
-        var scaledMousePosition = GetMouseCoordinatesFromCenter().Position * UIScale; // SCM: once per pass, was computed for every grid
+        // SCM-end
 
         foreach (var grid in _grids)
         {
             { // SCM: former else branch of the removed renderFill pass
                 var gUid = grid.Owner;
-                if (ourGrid != null && gUid == ourGrid.Value.Owner || !fixturesQuery.HasComponent(gUid))
+                if (gUid == ownGrid || !fixturesQuery.HasComponent(gUid)) // SCM
                     continue;
 
                 var gridBody = bodyQuery.GetComponent(gUid);
@@ -1012,7 +1051,7 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
                 // Frontier: range checks // Mono
                 var gridMapPos = _transform.ToMapCoordinates(new EntityCoordinates(gUid, gridBody.LocalCenter)).Position;
                 var inIffRange = hideLabel || alwaysVisible // Mono - show thermal signatures even at long range // SCM: alwaysVisible
-                    || NfCheckShouldDrawIffRangeCondition(true, mapPos.Position - gridMapPos);
+                    || NfCheckShouldDrawIffRangeCondition(true, centre - gridMapPos);
                 // End Frontier
 
                 var label = !noLabel && inIffRange // SCM: IFF off hides only the labels, the contact stays
@@ -1039,11 +1078,10 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
                     if (selected && kind != ScopeKind.Enemy)
                         kind = ScopeKind.Target;
 
-                    var contact = AddScopeContact(anchor, Vector2.Distance(gridMapPos, mapPos.Position), label!.ScopeName, displayColor, displayColor, kind,
+                    var contact = AddScopeContact(anchor, Vector2.Distance(gridMapPos, centre), label!.ScopeName, displayColor, displayColor, kind,
                         blipOnly ? ScopeMarker.Blip : ScopeMarker.None);
                     contact.Uid = gUid;
                     contact.Selected = selected;
-                    contact.ShowLabel = ShowIFF;
                     contact.Menu = !hideLabel && !noLabel;
                     contact.Hull = hullBox is { } hull ? new Box2(hull.BottomLeft, hull.TopRight) : null;
                     if (hullBox is { } screenHull)
@@ -1053,7 +1091,7 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
                         contact.Box = new UIBox2(anchor - half, anchor + half);
                     }
 
-                    contact.Company = hideLabel ? Loc.GetString("shuttle-console-company-unknown") : label.ScopeCompany;
+                    contact.Company = label.ScopeCompany;
                     contact.Coords = gridMapPos;
                     contact.Glyph = label.Glyph;
                     contact.Priority = ShuttleContacts.Priority(label.Glyph, kind == ScopeKind.Enemy, selected);
@@ -1157,23 +1195,25 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
 
         public string? Name;
         public Color? CompanyColor;
-        public string TrackId = string.Empty;
-
-        public string? TextName;
-        public int DistanceKey = int.MinValue;
-        public bool TextHideLabel;
-        public string MainLabel = string.Empty;
-        public string CompanyLabel = string.Empty;
         public string ScopeName = string.Empty; // SCM
         public string ScopeCompany = string.Empty; // SCM
         public MapGlyphKind Glyph = MapGlyphKind.Ship; // SCM
-        public Vector2 LabelSize;
-        public Vector2 MainLabelSize;
-        public Vector2 CompanyLabelSize;
+    }
 
-        public long CoordsKey = long.MinValue;
-        public string Coords = string.Empty;
-        public Vector2 CoordsSize;
+    // Radar and sector map display the same first two lines. Most labels are a single name.
+    internal static (string Name, string? Company) SplitIffLabel(string text, bool hideLabel)
+    {
+        var separator = text.IndexOf('\n');
+        if (separator < 0)
+            return (text, null);
+
+        var name = text[..separator];
+        if (hideLabel)
+            return (name, null);
+
+        var start = separator + 1;
+        var end = text.IndexOf('\n', start);
+        return (name, end < 0 ? text[start..] : text[start..end]);
     }
 
     private void ResetFrameGridCaches()
@@ -1227,7 +1267,7 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
     }
 
     /// <summary>
-    /// The grid name for its radar label, null if the grid has no label. The name, company and track ID are refreshed once a second
+    /// The grid name for its radar label, null if the grid has no label. The name and company are refreshed once a second
     /// or right away when the kind of label changes (IFF flags, detection, faction).
     /// </summary>
     private RadarGridLabel GetGridLabel(EntityUid grid, IFFComponent? iff, bool hideLabel, bool friendly, DetectionLevel detectionLevel)
@@ -1260,74 +1300,21 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
             : _shuttles.GetIFFLabel(grid, self: false, component: iff, ignoreHidden: friendly);
 
         // SCM-start
-        var nameLines = label.Name?.Split('\n');
-        label.ScopeName = nameLines?[0] ?? string.Empty;
-        label.ScopeCompany = nameLines is { Length: > 1 } ? nameLines[1] : Loc.GetString("shuttle-console-company-unknown");
-        // SCM-end
-
-        label.TrackId = iff != null
-            ? Loc.GetString("shuttle-console-track-label") + $"{iff.Address}"
-            : Loc.GetString("shuttle-console-track-unknown-label");
+        var (name, company) = SplitIffLabel(label.Name ?? string.Empty, hideLabel);
+        label.ScopeName = name;
+        label.ScopeCompany = company ?? Loc.GetString("shuttle-console-company-unknown");
 
         label.CompanyColor = null;
-        if (EntManager.TryGetComponent(grid, out CompanyComponent? companyComp)
+        if (!hideLabel && EntManager.TryGetComponent(grid, out CompanyComponent? companyComp)
             && !string.IsNullOrEmpty(companyComp.CompanyName)
-            && IoCManager.Resolve<IPrototypeManager>().TryIndex(companyComp.CompanyName, out CompanyPrototype? prototype))
+            && PrototypeManager.TryIndex(companyComp.CompanyName, out CompanyPrototype? prototype))
         {
             label.CompanyColor = prototype.Color;
         }
 
-        // SCM-start
         label.Glyph = MapGlyphs.Classify(EntManager, grid, null, hideLabel);
         // SCM-end
-
-        // the text has to be rebuilt with the new name
-        label.TextName = null;
         return label;
-    }
-
-    /// <summary>
-    /// Rebuilds the label text and its sizes only when what's shown changes: the name, the shown distance or the shown coordinates.
-    /// </summary>
-    private void UpdateGridLabelText(DrawingHandleScreen handle, RadarGridLabel label, float distance, Vector2 gridMapPos, bool hideLabel)
-    {
-        // Shows decimal when distance is < 50m, otherwise pointless to show it.
-        var distanceKey = distance < 50f
-            ? (int) MathF.Round(distance * 10f, MidpointRounding.AwayFromZero)
-            : distance < 1000
-                ? 1_000 + (int) MathF.Round(distance, MidpointRounding.AwayFromZero)
-                : 1_000_000 + (int) MathF.Round(distance / 100f, MidpointRounding.AwayFromZero);
-
-        if (!ReferenceEquals(label.TextName, label.Name) || label.DistanceKey != distanceKey || label.TextHideLabel != hideLabel)
-        {
-            label.TextName = label.Name;
-            label.DistanceKey = distanceKey;
-            label.TextHideLabel = hideLabel;
-
-            var displayedDistance = distance < 50f ? $"{distance:0.0}" : distance < 1000 ? $"{distance:0}" : $"{distance / 1000:0.0}k";
-            var labelText = Loc.GetString("shuttle-console-iff-label", ("name", label.Name)!, ("distance", displayedDistance));
-            var lines = labelText.Split('\n');
-
-            label.MainLabel = lines[0];
-            label.CompanyLabel = !hideLabel && lines.Length > 1 ? lines[1] : Loc.GetString("shuttle-console-company-unknown");
-
-            // Why are the magic numbers 0.9 and 0.7 used? I have no fucking clue.
-            label.LabelSize = handle.GetDimensions(Font, labelText, 0.9f);
-            label.MainLabelSize = handle.GetDimensions(Font, label.MainLabel, 0.9f);
-            label.CompanyLabelSize = handle.GetDimensions(Font, label.CompanyLabel, 0.7f);
-        }
-
-        if (!ShowIFFDetailed)
-            return;
-
-        var coordsKey = ((long) MathF.Round(gridMapPos.X * 10f, MidpointRounding.AwayFromZero) << 32)
-            ^ (uint) (int) MathF.Round(gridMapPos.Y * 10f, MidpointRounding.AwayFromZero);
-        if (label.CoordsKey == coordsKey)
-            return;
-
-        label.CoordsKey = coordsKey;
-        label.Coords = $"({gridMapPos.X:0.0}, {gridMapPos.Y:0.0})";
-        label.CoordsSize = handle.GetDimensions(Font, label.Coords, 0.7f);
     }
 // SCM-end
 

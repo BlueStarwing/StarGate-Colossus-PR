@@ -222,6 +222,7 @@ public sealed partial class EntityShadowOverlay : Overlay
         foreach (var (uid, shadow) in _shadows)
         {
             if (!_entities.TryGetComponent(uid, out TransformComponent? xform) || xform.MapID != args.MapId
+                || xform.GridUid == null // SCM
                 || !_entities.TryGetComponent(uid, out SpriteComponent? sprite) || !sprite.AddToTree
                 || sprite.Color.A <= 0f || _entities.TryGetComponent(uid, out StealthComponent? stealth) && stealth.Enabled)
             {
@@ -788,12 +789,13 @@ public sealed partial class EntityShadowOverlay : Overlay
     // Консервативно укорачиваем проекцию; это не обрезка полного контура по геометрии стен.
     private void UpdateSurfaceLimits(MobShadow shadow, Vector2 feet, TransformComponent xform, float now)
     {
-        if (now < shadow.NextSurfaceCheck)
+        if (shadow.Casts.Count == 0 || now < shadow.NextSurfaceCheck)
             return;
         shadow.NextSurfaceCheck = now + SurfaceCheckInterval;
         if (xform.GridUid is not { } gridUid || !_entities.TryGetComponent(gridUid, out MapGridComponent? grid))
             return;
 
+        var worldToGrid = _transforms.GetInvWorldMatrix(gridUid);
         for (var i = 0; i < shadow.Casts.Count; i++)
         {
             var cast = shadow.Casts[i];
@@ -807,12 +809,16 @@ public sealed partial class EntityShadowOverlay : Overlay
                     extent = MathF.Max(0f, obstacle.Distance - 0.05f);
 
                 var across = new Vector2(direction.Y, -direction.X) * shadow.Width * 0.5f;
+                // Keep one known floor tile per probe, only for this cast.
+                Vector2i? middle = null, left = null, right = null;
                 var safe = 0f;
                 for (var step = SurfaceStep; step <= extent + SurfaceStep; step += SurfaceStep)
                 {
                     var distance = MathF.Min(step, extent);
                     var point = feet + direction * distance;
-                    if (!HasFloor(point) || !HasFloor(point - across) || !HasFloor(point + across))
+                    if (!HasFloor(point, ref middle) ||
+                        !HasFloor(point - across, ref left) ||
+                        !HasFloor(point + across, ref right))
                         break;
                     safe = distance;
                     if (distance >= extent)
@@ -823,8 +829,18 @@ public sealed partial class EntityShadowOverlay : Overlay
             shadow.Casts[i] = cast;
         }
 
-        bool HasFloor(Vector2 point)
-            => _maps.TryGetTileRef(gridUid, grid, point, out var tile) && !tile.Tile.IsEmpty;
+        bool HasFloor(Vector2 point, ref Vector2i? previous)
+        {
+            var indices = (Vector2.Transform(point, worldToGrid) / grid.TileSize).Floored();
+            if (previous == indices)
+                return true;
+
+            if (!_maps.TryGetTile(grid, indices, out var tile) || tile.IsEmpty)
+                return false;
+
+            previous = indices;
+            return true;
+        }
     }
     // SCM-end
 

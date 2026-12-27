@@ -40,29 +40,17 @@ public sealed partial class CEZLevelsSystem
                && !_wgCavernEyes.SeesCavern(viewer, level, position, GetZEyePvsScale(viewerMap, level, pvsScale));
     }
 
-    /// <summary>The ground layer a viewer's downward eye walk reaches and the view scale of an eye on it, or null.</summary>
-    public (EntityUid Ground, float Scale)? WgGroundInView(EntityUid viewer)
+    // SCM-start: SeesCavern only accepts an observer on the surface itself.
+    public (EntityUid Ground, Vector2 Position, float Scale)? WgGroundInView(EntityUid viewer)
     {
-        if (Transform(viewer).MapUid is not { } map)
+        var xform = Transform(viewer);
+        if (MaxZLevelsBelowRendering == 0 || xform.MapUid is not { } map || !HasComp<CEZGroundLayerComponent>(map))
             return null;
 
-        var pvsScale = TryComp<EyeComponent>(viewer, out var eye) ? eye.PvsScale * GetViewerZoom(viewer, eye) : 1f;
-        var level = map;
-
-        // The same walk as UpdateViewer's.
-        for (var i = 1; i <= MaxZLevelsBelowRendering; i++)
-        {
-            if (HasComp<CEZGroundLayerComponent>(level))
-                return (level, GetZEyePvsScale(map, level, pvsScale));
-
-            if (!TryMapOffset(map, -i, out var below))
-                return null;
-
-            level = below;
-        }
-
-        return null;
+        var (position, scale) = ViewerOrigin(viewer, xform, CompOrNull<EyeComponent>(viewer));
+        return (map, position, scale);
     }
+    // SCM-end
 
     /// <summary>Rebuilds a viewer's z-level eyes on the next tick.</summary>
     public void WgQueueViewerUpdate(EntityUid viewer)

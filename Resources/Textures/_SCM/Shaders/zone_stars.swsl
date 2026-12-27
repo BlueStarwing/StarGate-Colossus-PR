@@ -1,5 +1,5 @@
 // Procedural star field. ParallaxBakeSystem renders it once per screen density, one quad is one seamless tile.
-// The result is plain light on black, meant to be added to the background.
+// SCM: RGB stores distant stars, alpha stores the brighter foreground in the same tile.
 light_mode unshaded;
 blend_mode none;
 
@@ -28,19 +28,25 @@ highp float tileNoise(highp vec2 uv, highp float period, highp float salt) {
     highp vec2 i = floor(p);
     highp vec2 f = p - i;
     f = f * f * (3.0 - 2.0 * f);
-    highp float a = hash42(mod(i, period) + salt).x;
-    highp float b = hash42(mod(i + vec2(1.0, 0.0), period) + salt).x;
-    highp float c = hash42(mod(i + vec2(0.0, 1.0), period) + salt).x;
-    highp float d = hash42(mod(i + vec2(1.0, 1.0), period) + salt).x;
+    // SCM-start
+    // Cell centres are in [0, 1). Only the high neighbours can cross the tile edge.
+    highp vec2 next = i + 1.0;
+    next -= step(vec2(period), next) * period;
+    highp float a = hash42(i + salt).x;
+    highp float b = hash42(vec2(next.x, i.y) + salt).x;
+    highp float c = hash42(vec2(i.x, next.y) + salt).x;
+    highp float d = hash42(next + salt).x;
+    // SCM-end
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
 // Light of the star in one cell.
-highp vec3 starLight(highp vec2 grid, highp vec2 corner, highp float count, highp float salt) {
+// SCM-start
+highp vec4 starLight(highp vec2 grid, highp vec2 corner, highp float count, highp float salt) {
     highp vec2 id = mod(corner, count);
     highp vec4 look = hash42(id + salt + 71.0);
     if (look.x > chance) {
-        return vec3(0.0);
+        return vec4(0.0);
     }
 
     highp vec4 place = hash42(id + salt);
@@ -48,38 +54,47 @@ highp vec3 starLight(highp vec2 grid, highp vec2 corner, highp float count, high
     highp float reach = 0.5 * cellSize;
     highp float dist = length(grid - corner - place.xy) * cellSize;
     if (dist > reach) {
-        return vec3(0.0);
+        return vec4(0.0);
     }
 
     // Clusters and voids.
     highp vec2 center = (id + 0.5) / count;
     highp float density = tileNoise(center, 5.0, seed + 11.0) * 0.5 + tileNoise(center, 11.0, seed + 29.0) * 0.3 + tileNoise(center, 31.0, seed + 47.0) * 0.2;
     if (look.x > chance * mix(0.12, 1.0, smoothstep(0.3, 0.68, density))) {
-        return vec3(0.0);
+        return vec4(0.0);
     }
 
     // One continuous range of brightness: many dim stars, few bright ones.
     highp float slope = 1.6;
     highp float flux = fluxMin * pow(1.0 - place.z * (1.0 - pow(fluxMin / fluxMax, slope)), -1.0 / slope);
 
-    // The size is fixed in meters and stays below a screen pixel at the usual zoom. A pixel takes the light at its
-    // center, so a star between pixels is dim or lost, and the field looks the same before and after a new bake.
+    // Keep a sparse set of bright stars legible between texels, even after a zoom change.
+    bool foreground = flux > 0.27 || (flux > 0.16 && place.w < 0.30);
     highp float grow = smoothstep(0.2, 1.0, flux / fluxMax);
     highp float size = starSize * (1.0 + 0.4 * grow);
+    if (foreground) {
+        // Compensate for the larger footprint so zooming out does not brighten the sky.
+        highp float radius = size * 1.46;
+        size = max(radius, min(tile * SCREEN_PIXEL_SIZE.x * 0.40, reach * 0.20));
+        flux *= (radius * radius) / (size * size);
+    }
     highp float light = flux * exp(-dist * dist / (2.0 * size * size));
 
     highp float soft = dist / (starSize * 2.8);
     light += glow * flux * smoothstep(0.5, 1.0, flux / fluxMax) * exp(-soft * soft * 0.5);
     light *= 1.0 - smoothstep(0.6, 1.0, dist / reach);
 
+    if (foreground)
+        return vec4(0.0, 0.0, 0.0, light);
+
     highp vec3 tint = look.y < 0.12
         ? mix(vec3(1.0, 0.82, 0.64), vec3(1.0, 0.95, 0.9), look.y / 0.12)
         : mix(vec3(0.95, 0.98, 1.0), vec3(0.7, 0.85, 1.0), smoothstep(0.4, 1.0, look.y));
-    return tint * light;
+    return vec4(tint * light, 0.0);
 }
 
 // A star may lie anywhere in its cell, so the four nearest cells are checked.
-highp vec3 starGrid(highp vec2 uv, highp float count, highp float salt) {
+highp vec4 starGrid(highp vec2 uv, highp float count, highp float salt) {
     highp vec2 grid = uv * count;
     highp vec2 base = floor(grid - 0.5);
     return starLight(grid, base, count, salt)
@@ -90,6 +105,8 @@ highp vec3 starGrid(highp vec2 uv, highp float count, highp float salt) {
 
 void fragment() {
     // Two grids of different pitch hide the order of a single one.
-    highp vec3 light = starGrid(UV2, cells, seed) + starGrid(UV2, cells + 31.0, seed + 131.0);
-    COLOR = vec4(1.0 - exp(-light), 1.0);
+    highp vec4 light = starGrid(UV2, cells, seed) + starGrid(UV2, cells + 31.0, seed + 131.0);
+    // Give faint distant stars more of the linear 8-bit range.
+    COLOR = (1.0 - exp(-light)) * vec4(4.0, 4.0, 4.0, 1.0);
 }
+// SCM-end

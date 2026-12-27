@@ -98,6 +98,7 @@ public sealed partial class CEZGridConnectorSystem : EntitySystem
 
     private void OnGridTerminating(Entity<CEZGridComponent> ent, ref EntityTerminatingEvent args)
     {
+        _zLevels.TryRemoveGridFromNetwork(ent.Owner); // SCM: membership is no longer available on the next tick.
         _dirty = true;
     }
 

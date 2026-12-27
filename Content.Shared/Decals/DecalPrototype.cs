@@ -29,6 +29,15 @@ namespace Content.Shared.Decals
         [DataField]
         public bool DefaultCustomColor;
 
+        // SCM-start
+        [DataField]
+        public string? Stencil;
+
+        // Sprite dimensions in tiles for validating clicks without client textures.
+        [DataField]
+        public System.Numerics.Vector2 PainterSize = System.Numerics.Vector2.One;
+        // SCM-end
+
         /// <summary>
         /// True if this decal snaps to a tile by default
         /// </summary>

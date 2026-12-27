@@ -99,6 +99,10 @@ public sealed class WGPlanetScopeSprites
         shader.SetParameter("parallaxCenter", planet.Position);
         shader.SetParameter("viewportMin", planet.Position - new Vector2(reach));
         shader.SetParameter("viewportSize", new Vector2(reach * 2f));
+        // SCM-start
+        if (planet.Shader == "RockyPlanet")
+            shader.SetParameter("plotPixelWidth", 1f / MathF.Max(radius, 0.0001f));
+        // SCM-end
 
 //        // Lit from where the star lies on this plot, which turns with the ship; the shader's y runs up the screen.
 //        var toStar = star - centre;

@@ -32,6 +32,7 @@ public sealed partial class CEZLevelShadowOverlay : Overlay
     private List<Entity<MapGridComponent>> _grids = new();
     private readonly List<(Entity<MapGridComponent> Grid, float Height)> _shadowGrids = new();
     private readonly Dictionary<EntityUid, float> _shadowMapGaps = new();
+    private readonly List<EntityUid> _shadowLevels = new(); // SCM
 
     public Color Color = Color.Black;
 
@@ -58,7 +59,7 @@ public sealed partial class CEZLevelShadowOverlay : Overlay
     protected override void Draw(in OverlayDrawArgs args)
     {
         var eye = args.Viewport.Eye;
-        if (eye == null || !_entManager.HasComponent<MapLightComponent>(args.MapUid))
+        if (MaxShadowAlpha <= 0f || eye == null || !_entManager.HasComponent<MapLightComponent>(args.MapUid)) // SCM
             return;
 
         if (!_entManager.TryGetComponent(args.MapUid, out CEZMapComponent? zComp))
@@ -74,7 +75,8 @@ public sealed partial class CEZLevelShadowOverlay : Overlay
         _shadowMapGaps[args.MapUid] = 0f;
 
         var gap = 1f;
-        foreach (var aboveMap in _zLevel.GetAllMapsAbove((args.MapUid, zComp)))
+        _zLevel.GetAllMapsAbove((args.MapUid, zComp), _shadowLevels); // SCM
+        foreach (var aboveMap in _shadowLevels) // SCM
         {
             // WOLFGATE(Planets) START: orbit is above the atmosphere, not a storey up.
             // A hull parked there shadowed the planet under it as a black patch at every zoom the projection happened

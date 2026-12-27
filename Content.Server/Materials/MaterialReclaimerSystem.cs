@@ -4,7 +4,6 @@ using Content.Server.Fluids.EntitySystems;
 using Content.Server.Ghost;
 using Content.Server.Popups;
 using Content.Shared.Repairable;
-using Content.Server.Stack;
 using Content.Server.Wires;
 using Content.Shared.Body.Systems;
 using Content.Shared.Chemistry.Components;
@@ -22,7 +21,6 @@ using Content.Shared.Nutrition.EntitySystems;
 using Content.Shared.Power;
 using Content.Shared.Stacks; // SCM
 using Robust.Server.GameObjects;
-using Robust.Shared.Map; // SCM
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
@@ -42,15 +40,8 @@ public sealed partial class MaterialReclaimerSystem : SharedMaterialReclaimerSys
     [Dependency] private SharedSolutionContainerSystem _solutionContainer = default!;
     [Dependency] private SharedBodySystem _body = default!; //bobby
     [Dependency] private PuddleSystem _puddle = default!;
-    [Dependency] private StackSystem _stack = default!;
     [Dependency] private SharedMindSystem _mind = default!;
     [Dependency] private IAdminLogManager _adminLogger = default!;
-    [Dependency] private EntityLookupSystem _lookup = default!; // SCM
-
-    // SCM-start
-    private const float StackMergeRange = 0.3f;
-    private readonly HashSet<Entity<StackComponent>> _nearbyStacks = new();
-    // SCM-end
 
     /// <inheritdoc/>
     public override void Initialize()
@@ -83,8 +74,8 @@ public sealed partial class MaterialReclaimerSystem : SharedMaterialReclaimerSys
 
     private void OnPowerChanged(Entity<MaterialReclaimerComponent> entity, ref PowerChangedEvent args)
     {
-        AmbientSound.SetAmbience(entity.Owner, entity.Comp.Enabled && args.Powered);
         entity.Comp.Powered = args.Powered;
+        UpdateAmbience(entity.Owner, entity.Comp); // SCM
         Dirty(entity);
     }
 
@@ -262,63 +253,26 @@ public sealed partial class MaterialReclaimerSystem : SharedMaterialReclaimerSys
         }
 
         // SCM-start
-        if (CompOrNull<MaterialReclaimerComponent>(reclaimer)?.StoreMaterials == true)
+        if (reclaimerComp?.StoreMaterials == true)
             return;
-        // SCM-end
 
         foreach (var (storedMaterial, storedAmount) in storage.Storage)
         {
-            var merged = MergeIntoNearbyStacks(storedMaterial, storedAmount, xform.Coordinates); // SCM
-            var stacks = _materialStorage.SpawnMultipleFromMaterial(storedAmount - merged, // SCM: storedAmount > storedAmount - merged
-                storedMaterial,
-                xform.Coordinates,
-                out var materialOverflow);
-            var amountConsumed = storedAmount - materialOverflow;
-            _materialStorage.TryChangeMaterialAmount(reclaimer, storedMaterial, -amountConsumed, storage);
-            foreach (var stack in stacks)
+            if (!_prototype.TryIndex(storedMaterial, out var material))
             {
-                _stack.TryMergeToContacts(stack);
+                Log.Error($"Failed to index material prototype {storedMaterial}");
+                _materialStorage.TryChangeMaterialAmount(reclaimer, storedMaterial, -storedAmount, storage, localOnly: true);
+                continue;
             }
-        }
-    }
 
-    // SCM-start
-    private int MergeIntoNearbyStacks(string material, int amount, EntityCoordinates coordinates)
-    {
-        if (!_prototype.TryIndex<MaterialPrototype>(material, out var materialProto) || materialProto.StackEntity == null)
-            return 0;
-
-        var stackProto = _prototype.Index<EntityPrototype>(materialProto.StackEntity);
-        if (!stackProto.TryComp<PhysicalCompositionComponent>(out var composition, EntityManager.ComponentFactory)
-            || !stackProto.TryComp<StackComponent>(out var stackComp, EntityManager.ComponentFactory))
-            return 0;
-
-        var materialPerStack = composition.MaterialComposition[materialProto.ID];
-        var sheets = amount / materialPerStack;
-        if (sheets <= 0)
-            return 0;
-
-        _nearbyStacks.Clear();
-        _lookup.GetEntitiesInRange(coordinates, StackMergeRange, _nearbyStacks, LookupFlags.Dynamic | LookupFlags.Sundries);
-
-        var merged = 0;
-        foreach (var (uid, stack) in _nearbyStacks)
-        {
-            if (stack.StackTypeId != stackComp.StackTypeId || TerminatingOrDeleted(uid) || EntityManager.IsQueuedForDeletion(uid))
+            // Reserve only whole units from this machine before stack events can run.
+            var units = _materialStorage.GetMaterialUnits(storedAmount, material, out var remainder);
+            if (units <= 0 || material.StackEntity is not { } output ||
+                !_materialStorage.TryChangeMaterialAmount(reclaimer, storedMaterial, remainder - storedAmount, storage, localOnly: true))
                 continue;
 
-            var toAdd = Math.Min(sheets - merged, _stack.GetAvailableSpace(stack));
-            if (toAdd <= 0)
-                continue;
-
-            _stack.SetCount(uid, stack.Count + toAdd, stack);
-            merged += toAdd;
-
-            if (merged == sheets)
-                break;
+            _materialStorage.DispenseReclaimed(output, units, xform.Coordinates, item);
         }
-
-        return merged * materialPerStack;
     }
     // SCM-end
 

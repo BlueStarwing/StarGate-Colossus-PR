@@ -3,6 +3,7 @@ using Content.Shared.Decals;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Shared.Enums;
+using Robust.Shared.Graphics; // SCM
 using Robust.Shared.Map;
 using Robust.Shared.Map.Enumerators;
 using Robust.Shared.Prototypes;
@@ -29,6 +30,21 @@ namespace Content.Client.Decals.Overlays
             _prototypeManager = prototypeManager;
         }
 
+        // SCM-start
+        internal void ClearTextureCache() => _cachedTextures.Clear();
+
+        // Rendering, preview and sampling must use the same pixel-snapped grid origin.
+        internal static Vector2 PixelOffset(Vector2 origin, IEye eye, Vector2 renderScale, Vector2i size)
+        {
+            var scale = eye.Scale * renderScale * new Vector2(EyeManager.PixelsPerMeter, -EyeManager.PixelsPerMeter);
+            var pixel = eye.Rotation.RotateVec(origin - (eye.Position.Position + eye.Offset)) * scale + size / 2f;
+            return (-eye.Rotation).RotateVec((pixel.Rounded() - pixel) / scale);
+        }
+
+        internal static Angle DrawAngle(Angle angle, bool snapCardinals, Angle viewRotation)
+            => snapCardinals ? angle - viewRotation.GetCardinalDir().ToAngle() : angle;
+        // SCM-end
+
         protected override void Draw(in OverlayDrawArgs args)
         {
             if (args.MapId == MapId.Nullspace)
@@ -45,7 +61,6 @@ namespace Content.Client.Decals.Overlays
             if (xform.MapID != args.MapId)
                 return;
 
-            // Shouldn't need to clear cached textures unless the prototypes get reloaded.
             var handle = args.WorldHandle;
             var xformSystem = _entManager.System<TransformSystem>();
             var eyeAngle = args.Viewport.Eye?.Rotation ?? Angle.Zero;
@@ -82,16 +97,9 @@ namespace Content.Client.Decals.Overlays
             });
 
             var (_, worldRot, worldMatrix) = xformSystem.GetWorldPositionRotationMatrix(xform);
-            // SCM-start: use the same grid origin as Clyde.GridRendering.GetPixelSnapOffset.
-            // A fractional difference exposes the base tile along the edge of a decal when the eye rotates.
+            // SCM-start
             if (args.Viewport.Eye is { } eye)
-            {
-                var scale = eye.Scale * args.Viewport.RenderScale *
-                    new Vector2(EyeManager.PixelsPerMeter, -EyeManager.PixelsPerMeter);
-                var relative = worldMatrix.Translation - (eye.Position.Position + eye.Offset);
-                var pixel = eye.Rotation.RotateVec(relative) * scale + args.Viewport.Size / 2f;
-                worldMatrix.Translation += (-eye.Rotation).RotateVec((pixel.Rounded() - pixel) / scale);
-            }
+                worldMatrix.Translation += PixelOffset(worldMatrix.Translation, eye, args.Viewport.RenderScale, args.Viewport.Size);
             // SCM-end
             handle.SetTransform(worldMatrix);
 
@@ -109,15 +117,7 @@ namespace Content.Client.Decals.Overlays
                     _cachedTextures[decal.Id] = cache;
                 }
 
-                var cardinal = Angle.Zero;
-
-                if (cache.SnapCardinals)
-                {
-                    var worldAngle = eyeAngle + worldRot;
-                    cardinal = worldAngle.GetCardinalDir().ToAngle();
-                }
-
-                var angle = decal.Angle - cardinal;
+                var angle = DrawAngle(decal.Angle, cache.SnapCardinals, eyeAngle + worldRot); // SCM
 
                 if (angle.Equals(Angle.Zero))
                     handle.DrawTexture(cache.Texture, decal.Coordinates, decal.Color);

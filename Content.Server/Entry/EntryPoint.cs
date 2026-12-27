@@ -165,6 +165,13 @@ namespace Content.Server.Entry
 
                 _euiManager.Initialize();
 
+                // SCM-start
+                var pvs = IoCManager.Resolve<IEntitySystemManager>().GetEntitySystem<Robust.Server.GameStates.PvsOverrideSystem>();
+                pvs.ShareGeneratedState<Content.Shared.Nutrition.Components.ThirstComponent>();
+                pvs.ShareGeneratedState<Content.Shared.Chemistry.Components.SolutionComponent>();
+                pvs.ShareMotionStates();
+                // SCM-end
+
                 IoCManager.Resolve<CompanyManager>().Initialize(); // Mono
                 IoCManager.Resolve<MonoCoinsManager>().Initialize(); // Mono
                 IoCManager.Resolve<IGameMapManager>().Initialize();

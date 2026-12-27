@@ -1,40 +1,44 @@
-﻿uniform sampler2D SCREEN_TEXTURE;
-uniform highp vec2 renderScale;
+﻿// SCM-start
+light_mode unshaded;
+blend_mode none;
+
+uniform sampler2D SCREEN_TEXTURE;
 uniform lowp int count;
 uniform highp vec2[10] position;
-uniform highp float[10] sharpness;
-uniform highp float[10] width;
-uniform highp float[10] falloffPower;
+uniform highp vec2[10] shape;
+uniform highp vec2[10] wave;
+uniform highp float[10] inverseFalloff;
 
 void fragment() {
-    highp vec2 coord = FRAGCOORD.xy * SCREEN_PIXEL_SIZE.xy;
-    highp float ratio = SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x * 0.6;
+    highp vec2 offset = vec2(0.0);
+    highp float boost = 0.0;
+    for (int i = 0; i < 10; ++i) {
+        if (i >= count) break;
 
-    for (int i = 0; i < count; ++i) {
-        highp vec2 WaveCentre = position[i];
+        // Measure both axes in pixels, keeping the original horizontal speed.
+        highp vec2 delta = FRAGCOORD.xy - position[i];
+        highp float radius = length(delta) * SCREEN_PIXEL_SIZE.x;
+        highp float diff = radius - wave[i].x;
+        if (abs(diff) > 0.1) continue;
 
-        highp float Dist = distance(
-            vec2(coord.x, coord.y * ratio),
-            vec2(WaveCentre.x, WaveCentre.y * ratio)
-        );
-
-        // removes the first few frames of the "animation"
-        Dist = max(Dist, 0.13);
-
-        highp float offset = (TIME - floor(TIME)) / TIME;
-        highp float CurrentTime = TIME * offset;
-
-        if (Dist <= (CurrentTime + 0.1) && Dist >= (CurrentTime - 0.1)) {
-            highp float Diff = Dist - CurrentTime;
-            highp float ScaleDiff = 1.0 - pow(abs(Diff * sharpness[i]), width[i]);
-            highp float DiffTime = Diff * ScaleDiff;
-            highp vec2 DiffTexCoord = normalize(coord - WaveCentre);
-            coord += (DiffTexCoord * DiffTime) / (CurrentTime * Dist * falloffPower[i]);
-            highp vec4 Color = texture(SCREEN_TEXTURE, coord);
-            Color += (Color * ScaleDiff) / (CurrentTime * Dist * 40.0);
-            COLOR = Color;
-        } else {
-            COLOR = texture(SCREEN_TEXTURE, UV);
-        }
+        highp float envelope = max(0.0, 1.0 - pow(abs(diff) * shape[i].x, shape[i].y));
+        highp float attenuation = max(radius, 0.13);
+        highp float amplitude = envelope * wave[i].y / attenuation;
+        // Taper refraction to zero with a flat slope at both edges of the lit band.
+        offset += delta * (diff * amplitude * envelope * inverseFalloff[i] / attenuation);
+        boost = max(boost, amplitude * 0.025);
     }
+
+    // The overlay preserves the scene outside the rings.
+    if (boost <= 0.0) discard;
+
+    // Ease refraction to zero before it could stretch the last row or column.
+    highp vec2 uv = FRAGCOORD.xy * SCREEN_PIXEL_SIZE;
+    highp vec2 shift = offset * SCREEN_PIXEL_SIZE;
+    highp vec2 edge = min(uv, 1.0 - uv) - 1.5 * SCREEN_PIXEL_SIZE;
+    highp vec2 ramp = clamp(edge / (3.0 * abs(shift) + SCREEN_PIXEL_SIZE), 0.0, 1.0);
+    uv += shift * ramp * (2.0 - ramp);
+    highp vec4 color = zTextureSpec(SCREEN_TEXTURE, uv);
+    COLOR = vec4(color.rgb * (1.0 + boost), color.a);
 }
+// SCM-end

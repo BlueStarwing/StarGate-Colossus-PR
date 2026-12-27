@@ -1,0 +1,11 @@
+﻿ent-SCMBitrunConsole = bitrunning terminal
+    .desc = Opens sign-up for a virtual mission and dispenses the reward on success.
+ent-SCMBitrunPod = bitrunning pod
+    .desc = Connects you to a virtual avatar. Your body and equipment stay inside the pod.
+ent-SCMBitrunConsoleFlatpack = bitrunning terminal flatpack
+    .desc = A flatpack for installing a bitrunning terminal.
+ent-SCMBitrunPodFlatpack = bitrunning pod flatpack
+    .desc = A flatpack for installing a bitrunning pod.
+ent-ActionSCMBitrunDisconnect = Disconnect from simulation
+    .desc = Leave the virtual mission and return to your body in the pod.
+scm-bitrun-shipyard-pod-occupied = An occupied bitrunning pod prevents the sale of this ship.

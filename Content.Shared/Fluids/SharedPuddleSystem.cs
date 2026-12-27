@@ -22,6 +22,7 @@ public abstract partial class SharedPuddleSystem : EntitySystem
     [Dependency] private SharedSolutionContainerSystem _solutionContainerSystem = default!;
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!; // SCM
+    [Dependency] private MetaDataSystem _puddleMetadata = default!; // SCM
 
     /// <summary>
     /// The lowest threshold to be considered for puddle sprite states as well as slipperiness of a puddle.
@@ -92,6 +93,28 @@ public abstract partial class SharedPuddleSystem : EntitySystem
         }
     }
 
+    // SCM-start
+    protected TimeSpan PuddleTime(EntityUid uid) => _gameTiming.CurTime - _puddleMetadata.GetPauseTime(uid);
+
+    protected (bool Evaporates, bool Dries) ClassifyPuddle(Solution solution)
+    {
+        var water = false;
+        var residue = false;
+        foreach (var (id, _) in solution.Contents)
+        {
+            if (_prototypeManager.Index<ReagentPrototype>(id.Prototype).EvaporationSpeed > FixedPoint2.Zero)
+                water = true;
+            else
+                residue = true;
+
+            if (water && residue)
+                break;
+        }
+
+        return (water, residue);
+    }
+    // SCM-end
+
     private void HandlePuddleExamined(Entity<PuddleComponent> entity, ref ExaminedEvent args)
     {
         using (args.PushGroup(nameof(PuddleComponent)))
@@ -101,32 +124,32 @@ public abstract partial class SharedPuddleSystem : EntitySystem
                 args.PushMarkup(Loc.GetString("puddle-component-examine-is-slippery-text"));
             }
 
-            // SCM-start: puddles that don't fully evaporate on their own dry out some time after being spilled
-            if (TryComp<PuddleDryingComponent>(entity, out var drying) &&
-                _solutionContainerSystem.ResolveSolution(entity.Owner, entity.Comp.SolutionName,
-                    ref entity.Comp.Solution, out var dryingSolution) &&
-                !CanFullyEvaporate(dryingSolution))
+            // SCM-start
+            if (!_solutionContainerSystem.ResolveSolution(entity.Owner, entity.Comp.SolutionName,
+                    ref entity.Comp.Solution, out var solution))
+                return;
+
+            var (water, residue) = ClassifyPuddle(solution);
+            var evaporating = water && TryComp<EvaporationComponent>(entity, out var evaporation) &&
+                              evaporation.EvaporationAmount > FixedPoint2.Zero;
+            if (evaporating)
             {
-                var left = drying.DryingStart - _gameTiming.CurTime;
+                args.PushMarkup(Loc.GetString(residue
+                    ? "puddle-component-examine-evaporating-partial"
+                    : "puddle-component-examine-evaporating"));
+            }
+
+            if (residue && TryComp<PuddleDryingComponent>(entity, out var drying) &&
+                drying.Speed > FixedPoint2.Zero && drying.DryingStart is { } start)
+            {
+                var left = start - PuddleTime(entity);
                 args.PushMarkup(left > TimeSpan.Zero
                     ? Loc.GetString("scm-puddle-examine-drying-soon", ("seconds", (int) System.Math.Ceiling(left.TotalSeconds)))
                     : Loc.GetString("scm-puddle-examine-drying"));
             }
-            else
-            // SCM-end
-            if (HasComp<EvaporationComponent>(entity) &&
-                _solutionContainerSystem.ResolveSolution(entity.Owner, entity.Comp.SolutionName,
-                    ref entity.Comp.Solution, out var solution))
-            {
-                if (CanFullyEvaporate(solution))
-                    args.PushMarkup(Loc.GetString("puddle-component-examine-evaporating"));
-                else if (solution.GetTotalPrototypeQuantity(GetEvaporatingReagents(solution)) > FixedPoint2.Zero)
-                    args.PushMarkup(Loc.GetString("puddle-component-examine-evaporating-partial"));
-                else
-                    args.PushMarkup(Loc.GetString("puddle-component-examine-evaporating-no"));
-            }
-            else
+            else if (!evaporating)
                 args.PushMarkup(Loc.GetString("puddle-component-examine-evaporating-no"));
+            // SCM-end
         }
     }
 

@@ -155,6 +155,16 @@ public abstract partial class SharedSolutionContainerSystem : EntitySystem
         return true;
     }
 
+    // SCM-start
+    // Reuse only the common slot names. The container and access checks still run for every request.
+    private static string SolutionSlotId(string name) => name switch
+    {
+        "chemicals" => "solution@chemicals",
+        "Lung" => "solution@Lung",
+        _ => $"solution@{name}",
+    };
+    // SCM-end
+
     /// <inheritdoc cref="TryGetSolution"/>
     public bool TryGetSolution(
         Entity<SolutionContainerManagerComponent?> container,
@@ -166,7 +176,7 @@ public abstract partial class SharedSolutionContainerSystem : EntitySystem
         if (name is null)
             uid = container;
         else if (
-            ContainerSystem.TryGetContainer(container, $"solution@{name}", out var solutionContainer) &&
+            ContainerSystem.TryGetContainer(container, SolutionSlotId(name), out var solutionContainer) && // SCM
             solutionContainer is ContainerSlot solutionSlot &&
             solutionSlot.ContainedEntity is { } containedSolution
         )

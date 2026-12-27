@@ -1,3 +1,8 @@
+// SCM-start
+using System.Text;
+using Content.Shared.Popups;
+using Robust.Shared.Prototypes;
+// SCM-end
 using Content.Shared._SCM.Materials;
 using Content.Shared.Examine;
 using Content.Shared.Interaction.Components;
@@ -30,6 +35,19 @@ public sealed partial class SiloMagnetPickupSystem : EntitySystem
     [Dependency] private SharedOreSiloSystem _silo = default!;
     [Dependency] private SharedPowerReceiverSystem _power = default!;
 
+    // SCM-start
+    [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private IPrototypeManager _prototypes = default!;
+
+    private static readonly TimeSpan SummaryDelay = TimeSpan.FromSeconds(3);
+    private static readonly string[] OreOrder =
+    [
+        "SteelOre", "ScrapOre", "CopperOre", "LithiumOre", "GoldOre", "SilverOre",
+        "DiamondOre", "SpaceQuartz", "UraniumOre", "PlasmaOre", "BananiumOre", "BluespaceOre",
+        "Coal", "SaltOre",
+    ];
+    // SCM-end
+
     private static readonly TimeSpan ScanDelay = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan IdleScanDelay = TimeSpan.FromSeconds(1.5);
 
@@ -54,6 +72,7 @@ public sealed partial class SiloMagnetPickupSystem : EntitySystem
         _materialQuery = GetEntityQuery<MaterialComponent>();
         _compositionQuery = GetEntityQuery<PhysicalCompositionComponent>();
 
+        SubscribeLocalEvent<OreSiloComponent, SiloMagnetDepositEvent>(OnDeposit); // SCM
         SubscribeLocalEvent<SiloMagnetPickupComponent, MapInitEvent>(OnMapInit);
         SubscribeLocalEvent<SiloMagnetPickupComponent, ExaminedEvent>(OnExamined);
         SubscribeLocalEvent<SiloMagnetPickupComponent, ItemToggledEvent>(OnToggled);
@@ -89,6 +108,7 @@ public sealed partial class SiloMagnetPickupSystem : EntitySystem
         base.Update(frameTime);
 
         var now = _timing.CurTime;
+        ShowSummaries(now); // SCM
         var query = EntityQueryEnumerator<SiloMagnetPickupComponent, OreSiloClientComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var magnet, out var client, out var xform))
         {
@@ -110,6 +130,7 @@ public sealed partial class SiloMagnetPickupSystem : EntitySystem
             _nearby.Clear();
             _lookup.GetEntitiesInRange(uid, magnet.Range, _nearby, LookupFlags.Approximate | LookupFlags.Dynamic | LookupFlags.Sundries);
 
+            var scan = new SharedMaterialStorageSystem.MagnetScan(_materialStorage, xform.GridUid); // SCM
             var count = 0;
             foreach (var near in _nearby)
             {
@@ -126,8 +147,11 @@ public sealed partial class SiloMagnetPickupSystem : EntitySystem
                 if (_whitelist.IsWhitelistFail(magnet.Whitelist, near))
                     continue;
 
-                if ((_transform.GetWorldPosition(near) - position).LengthSquared() > rangeSquared)
+                // SCM-start
+                var item = Transform(near);
+                if ((_transform.GetWorldPosition(item) - position).LengthSquared() > rangeSquared || !scan.CanTake(near, item))
                     continue;
+                // SCM-end
 
                 if (TryInsertIntoSilo(silo, near))
                     count++;
@@ -159,7 +183,7 @@ public sealed partial class SiloMagnetPickupSystem : EntitySystem
     /// </summary>
     private bool TryInsertIntoSilo(Entity<MaterialStorageComponent> silo, EntityUid item)
     {
-        if (!_compositionQuery.TryComp(item, out var composition) || !HasComp<MaterialComponent>(item))
+        if (!_compositionQuery.TryComp(item, out var composition)) // SCM: material already checked in the scan
             return false;
 
         if (_whitelist.IsWhitelistFail(silo.Comp.Whitelist, item) || HasComp<UnremoveableComponent>(item))
@@ -183,7 +207,72 @@ public sealed partial class SiloMagnetPickupSystem : EntitySystem
             _materialStorage.TryChangeMaterialAmount(silo, material, volume * multiplier, silo.Comp);
         }
 
+        // SCM-start
+        var deposit = new SiloMagnetDepositEvent(stack?.StackTypeId, stack == null ? MetaData(item).EntityName : null, multiplier);
+        RaiseLocalEvent(silo.Owner, ref deposit);
+        // SCM-end
         Del(item);
         return true;
     }
+
+    // SCM-start
+    private void OnDeposit(Entity<OreSiloComponent> silo, ref SiloMagnetDepositEvent args)
+    {
+        if (args.Count <= 0)
+            return;
+
+        var pending = EnsureComp<PendingSiloSummaryComponent>(silo);
+        var key = (args.Stack, args.ItemName);
+        pending.Totals[key] = pending.Totals.GetValueOrDefault(key) + args.Count;
+        pending.ShowAt = _timing.CurTime + SummaryDelay;
+    }
+
+    private void ShowSummaries(TimeSpan now)
+    {
+        var query = EntityQueryEnumerator<PendingSiloSummaryComponent>();
+        while (query.MoveNext(out var uid, out var pending))
+        {
+            if (pending.ShowAt > now)
+                continue;
+
+            if (HasComp<OreSiloComponent>(uid) && !EntityManager.IsQueuedForDeletion(uid))
+                _popup.PopupEntity(FormatSummary(pending), uid, PopupType.SiloSummary);
+
+            RemComp<PendingSiloSummaryComponent>(uid);
+        }
+    }
+
+    private string FormatSummary(PendingSiloSummaryComponent pending)
+    {
+        var entries = new List<(int Order, string Name, long Count)>(pending.Totals.Count);
+        foreach (var ((stack, itemName), count) in pending.Totals)
+        {
+            var name = itemName ?? string.Empty;
+            var order = -1;
+            if (stack is { } id)
+            {
+                order = Array.IndexOf(OreOrder, id.Id);
+                // StackPrototype.Name is not localized on this fork.
+                name = _prototypes.TryIndex(id, out var type) && _prototypes.TryIndex(type.Spawn, out var item)
+                    ? item.Name
+                    : id.Id;
+            }
+
+            entries.Add((order < 0 ? int.MaxValue : order, name, count));
+        }
+
+        entries.Sort(static (a, b) => a.Order == b.Order
+            ? StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name)
+            : a.Order.CompareTo(b.Order));
+
+        var text = new StringBuilder();
+        for (var i = 0; i < entries.Count; i++)
+        {
+            if (i > 0)
+                text.Append(i % 2 == 0 ? "\n" : "  ·  ");
+            text.Append(entries[i].Name).Append(" × ").Append(entries[i].Count);
+        }
+        return text.ToString();
+    }
+    // SCM-end
 }

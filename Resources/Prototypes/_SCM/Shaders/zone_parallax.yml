@@ -19,9 +19,10 @@
 
 - type: shader
   id: SCMZoneStarsBaked
-  kind: canvas
-  light_mode: unshaded
-  blend_mode: Add
+  # SCM-start
+  kind: source
+  path: "/Textures/_SCM/Shaders/zone_stars_baked.swsl"
+  # SCM-end
 
 - type: shader
   id: SCMZoneRocks

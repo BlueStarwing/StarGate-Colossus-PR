@@ -103,7 +103,7 @@ public sealed partial class RadioSystem : EntitySystem
             }
             // SCM-end
 
-            _netMan.ServerSendMessage(new MsgChatMessage { Message = msg }, actor.PlayerSession.Channel);
+            _netMan.ServerSendMessage(args.GetPacket(msg), actor.PlayerSession.Channel); // SCM
             // Einstein Engines - Languages end
 
             // Send radio noise event to client for IPCs

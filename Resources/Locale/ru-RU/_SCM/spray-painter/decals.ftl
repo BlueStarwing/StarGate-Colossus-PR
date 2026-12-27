@@ -1,4 +1,4 @@
-spray-painter-tab-styles = Шлюзы и трубы
+﻿spray-painter-tab-styles = Шлюзы
 spray-painter-tab-category-decals = Декали
 
 spray-painter-verb-toggle-decals = Переключить режим декалей
@@ -19,3 +19,9 @@ spray-painter-angle-rotation-90-add = +90°
 spray-painter-decal-mode-hint = Альт-клик по краскопульту переключает режим: рисовать, стирать, выкл.
 
 spray-painter-interact-no-charges = В краскопульте не хватает краски.
+
+spray-painter-stencils = Трафареты
+spray-painter-stencil-name = Трафарет «{ $glyph }»
+spray-painter-draw = Рисовать
+spray-painter-decal-sampling = Нажмите на рисунок, чтобы взять его цвет, форму и угол.
+spray-painter-decal-miss = Здесь нет доступного рисунка.

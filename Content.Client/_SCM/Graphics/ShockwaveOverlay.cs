@@ -16,6 +16,7 @@ public sealed partial class ShockwaveOverlay : Overlay
     private const float MaxRadius = 20f;
     private const float StrengthMeters = 0.35f;
     private const float ThicknessMeters = 0.9f;
+    private const float MaxCompression = 0.8f; // SCM: at least 20% of the original spacing at the front.
     private static readonly ProtoId<ShaderPrototype> Shader = "SCMShockwave";
 
     [Dependency] private IEyeManager _eye = default!;
@@ -24,6 +25,10 @@ public sealed partial class ShockwaveOverlay : Overlay
     [Dependency] private IPrototypeManager _prototypes = default!;
 
     private readonly ShaderInstance _shader;
+    // SCM-start
+    private Box2 _pixels;
+    private readonly RefractionRing[] _rings = new RefractionRing[MaxWaves];
+    // SCM-end
     private readonly Vector2[] _centers = new Vector2[MaxWaves];
     private readonly float[] _radii = new float[MaxWaves];
     private readonly float[] _thickness = new float[MaxWaves];
@@ -52,7 +57,7 @@ public sealed partial class ShockwaveOverlay : Overlay
         if (args.Viewport.Eye == null || args.Viewport.Eye != _eye.CurrentEye)
             return false;
 
-        var now = (float) _timing.RealTime.TotalSeconds;
+        var now = _timing.RealTime.TotalSeconds; // SCM: subtract before narrowing to float.
         for (var i = _waves.Count - 1; i >= 0; i--)
         {
             if (_waves[i].Map != args.MapId || now - _waves[i].Start >= Duration)
@@ -60,23 +65,48 @@ public sealed partial class ShockwaveOverlay : Overlay
         }
 
         TrackExplosions(now, args.MapId, args.WorldAABB);
+        // SCM-start
+        var viewport = args.Viewport;
+        if (_waves.Count == 0 || viewport.Size.X <= 0 || viewport.Size.Y <= 0)
+            return false;
+
+        var half = (Vector2) viewport.Size * 0.5f;
+        var pixelsPerMeter = Vector2.TransformNormal(Vector2.UnitX, viewport.GetWorldToLocalMatrix()).Length();
+        var index = 0;
         foreach (var wave in _waves)
         {
-            if (TouchesView(wave, now, args.WorldAABB))
-                return true;
+            var t = Math.Clamp((float) (now - wave.Start) / Duration, 0f, 1f);
+            var remaining = 1f - t;
+            var radius = wave.Radius * (1f - remaining * remaining * remaining) * pixelsPerMeter;
+            var thickness = ThicknessMeters * (0.6f + 0.4f * t) * pixelsPerMeter;
+            var width = MathF.Max(1f, thickness);
+            var center = viewport.WorldToLocal(wave.Center);
+            center.Y = viewport.Size.Y - center.Y;
+            if (remaining <= 0f ||
+                !ScreenWorldMapping.TryGetRingBounds(center, half, radius, width * 3f, out var ring))
+                continue;
+
+            _pixels = index == 0 ? ring : _pixels.Union(ring);
+            _centers[index] = center;
+            _radii[index] = radius;
+            _thickness[index] = thickness;
+            _strength[index] = StrengthMeters * pixelsPerMeter * MathF.Pow(remaining, 1.5f) * MathF.Min(1f, wave.Radius / 8f);
+            // The strongest compression of x * exp(-2.5 * x²) is at the front.
+            _rings[index] = new RefractionRing(radius, width * 3f, _strength[index] / (width * MaxCompression));
+            index++;
         }
 
-        return false;
+        if (index > 1)
+            RefractionRing.Limit(index, _centers, _rings, _strength);
+
+        // The shader stops at the first zero. No copy is needed if the entire viewport is inside a ring.
+        if (index < MaxWaves)
+            _strength[index] = 0f;
+        return index > 0;
+        // SCM-end
     }
 
-    private static bool TouchesView(in Wave wave, float now, Box2 bounds)
-    {
-        var t = Math.Clamp((now - wave.Start) / Duration, 0f, 1f);
-        var extent = wave.Radius * (1f - MathF.Pow(1f - t, 3f)) + ThicknessMeters * (0.6f + 0.4f * t) * 3f;
-        return bounds.Enlarged(extent).Contains(wave.Center);
-    }
-
-    private void TrackExplosions(float now, MapId map, Box2 bounds)
+    private void TrackExplosions(double now, MapId map, Box2 bounds) // SCM
     {
         _alive.Clear();
         var query = _entities.EntityQueryEnumerator<ExplosionVisualsComponent>();
@@ -103,38 +133,6 @@ public sealed partial class ShockwaveOverlay : Overlay
         if (ScreenTexture == null)
             return;
 
-        var viewport = args.Viewport;
-        var pixelsPerMeter = ScreenWorldMapping.From(viewport).PixelsPerMeter;
-        var now = (float) _timing.RealTime.TotalSeconds;
-        Array.Clear(_strength);
-        var index = 0;
-        foreach (var wave in _waves)
-        {
-            if (wave.Map != args.MapId)
-                continue;
-
-            var t = Math.Clamp((now - wave.Start) / Duration, 0f, 1f);
-            var grow = 1f - MathF.Pow(1f - t, 3f);
-            var fade = MathF.Pow(1f - t, 1.5f);
-            var radius = wave.Radius * grow;
-            var thickness = ThicknessMeters * (0.6f + 0.4f * t);
-            var extent = radius + thickness * 3f;
-            if (!args.WorldAABB.Intersects(Box2.CenteredAround(wave.Center, new Vector2(extent * 2f))))
-                continue;
-
-            var center = viewport.WorldToLocal(wave.Center);
-            center.Y = viewport.Size.Y - center.Y;
-            _centers[index] = center;
-            _radii[index] = radius * pixelsPerMeter;
-            _thickness[index] = thickness * pixelsPerMeter;
-            _strength[index] = StrengthMeters * pixelsPerMeter * fade * MathF.Min(1f, wave.Radius / 8f);
-            index++;
-        }
-
-        if (index == 0)
-            return;
-
-        // -- Все волны в одном полноэкранном проходе: смещения складываются, перекрытия без швов
         _shader.SetParameter("sceneTexture", ScreenTexture);
         _shader.SetParameter("center", _centers);
         _shader.SetParameter("radius", _radii);
@@ -142,7 +140,10 @@ public sealed partial class ShockwaveOverlay : Overlay
         _shader.SetParameter("strength", _strength);
         var world = args.WorldHandle;
         world.UseShader(_shader);
-        world.DrawRect(args.WorldBounds, Color.White);
+        // SCM-start
+        var bounds = ScreenWorldMapping.ToWorldBounds(args.WorldBounds, args.Viewport.Size, _pixels);
+        world.DrawRect(bounds, Color.White);
+        // SCM-end
         world.UseShader(null);
     }
 
@@ -152,5 +153,5 @@ public sealed partial class ShockwaveOverlay : Overlay
         base.DisposeBehavior();
     }
 
-    private readonly record struct Wave(MapId Map, Vector2 Center, float Radius, float Start);
+    private readonly record struct Wave(MapId Map, Vector2 Center, float Radius, double Start); // SCM
 }

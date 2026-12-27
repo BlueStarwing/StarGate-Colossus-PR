@@ -3,6 +3,8 @@ using Content.Client._SCM.UserInterface.Hud;
 using Content.Shared._WG.PlanetScan;
 using Robust.Client.Graphics;
 using Robust.Shared.Physics.Components;
+using Robust.Client.Input; // SCM
+using Robust.Shared.Map; // SCM
 
 namespace Content.Client.Shuttles.UI;
 
@@ -51,10 +53,18 @@ public sealed partial class ShuttleMapControl
         _mapZonePinned = null;
     }
 
-    private bool StartMapInfoClick(Vector2 position)
+    // SCM-start
+    internal event Action<MapCoordinates>? OnPlotCourse;
+    private bool _forceCourse;
+    private MapId _pressMap;
+
+    internal void CancelMapClick() => _mapClickStart = null;
+
+    private void StartMapInfoClick(Vector2 position)
     {
-        _mapClickStart = position;
-        return false;
+        _mapClickStart = _draggin ? null : position;
+        _pressMap = ViewingMap;
+        _forceCourse = _inputs.IsKeyDown(Keyboard.Key.Shift);
     }
 
     private void FinishMapInfoClick(Vector2 position)
@@ -63,10 +73,28 @@ public sealed partial class ShuttleMapControl
             return;
 
         _mapClickStart = null;
-        if ((position - start).Length() > MapInfoClickSlack * UIScale)
+        if (_draggin || !VisibleInTree || ViewingMap != _pressMap || !UIBox2i.FromDimensions(Vector2i.Zero, PixelSize).Contains(position.Floored()) ||
+            Vector2.Distance(position, start) > MapInfoClickSlack * UIScale)
             return;
 
+        if (_forceCourse && OnPlotCourse != null)
+        {
+            PlotMapCourse(position);
+            return;
+        }
+
+        if (FtlMode)
+        {
+            RequestAimedJump(position);
+            return;
+        }
+
+        if (TryPickBookmark(position))
+            return;
+
+        SelectMapObject(null);
         var target = FindMapInfoIcon(position);
+        // SCM-end
         var planet = target == null ? _wgScanner?.Hovered : null;
         if ((target?.Entity ?? planet) is { } entity)
         {
@@ -82,7 +110,16 @@ public sealed partial class ShuttleMapControl
         }
 
         CloseMapInfo();
-        PinMapZone(position);
+        // SCM-start
+        if (!PinMapZone(position))
+            PlotMapCourse(position);
+    }
+
+    private void PlotMapCourse(Vector2 position)
+    {
+        if (!InFtl && ViewingMap != MapId.Nullspace && _mapObjects.Count != 0)
+            OnPlotCourse?.Invoke(new MapCoordinates(InverseMapPosition(position), ViewingMap));
+        // SCM-end
     }
 
     private void CloseMapInfo()

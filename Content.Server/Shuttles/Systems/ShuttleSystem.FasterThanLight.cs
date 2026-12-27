@@ -102,6 +102,7 @@ public sealed partial class ShuttleSystem
     {
         SubscribeLocalEvent<StationPostInitEvent>(OnStationPostInit);
         SubscribeLocalEvent<FTLComponent, ComponentShutdown>(OnFtlShutdown);
+        SubscribeLocalEvent<UndockEvent>(OnFlightUndock); // SCM
 
         _bodyQuery = GetEntityQuery<BodyComponent>();
         _immuneQuery = GetEntityQuery<FTLSmashImmuneComponent>();
@@ -118,6 +119,7 @@ public sealed partial class ShuttleSystem
 
     private void OnFtlShutdown(Entity<FTLComponent> ent, ref ComponentShutdown args)
     {
+        InvalidateFlight(ent.Owner, ent.Comp); // SCM: handle a lost leader or an intermediate grid.
         QueueDel(ent.Comp.VisualizerEntity);
         ent.Comp.VisualizerEntity = null;
     }
@@ -699,8 +701,23 @@ public sealed partial class ShuttleSystem
         comp.StateTime = StartEndTime.FromCurTime(_gameTiming, DefaultArrivalTime);
         comp.State = FTLState.Arriving;
 
-        // Create visualizer if it doesn't exist
-        if (comp.VisualizerProto != null && comp.VisualizerEntity == null)
+        // SCM-start: keep the original deadline if a group splits during arrival.
+        if (_flightGroups.TryGetValue(entity.Owner, out var group))
+        {
+            foreach (var grid in group)
+            {
+                if (grid == entity.Owner || !TryComp<FTLComponent>(grid, out var follower))
+                    continue;
+
+                follower.State = FTLState.Arriving;
+                follower.StateTime = comp.StateTime;
+            }
+        }
+
+        // A destination can disappear during the flight. The arrival path handles a missing target.
+        if (comp.VisualizerProto != null && comp.VisualizerEntity == null &&
+            comp.TargetCoordinates.IsValid(EntityManager) && !TerminatingOrDeleted(comp.TargetCoordinates.EntityId))
+        // SCM-end
         {
             comp.VisualizerEntity = SpawnAttachedTo(entity.Comp1.VisualizerProto, entity.Comp1.TargetCoordinates);
             DebugTools.Assert(Transform(comp.VisualizerEntity.Value).ParentUid == entity.Comp1.TargetCoordinates.EntityId);
@@ -755,9 +772,16 @@ public sealed partial class ShuttleSystem
         }
 
 
-        // Get all docked shuttles
-        var dockedShuttles = new HashSet<EntityUid>();
-        GetAllDockedShuttles(uid, dockedShuttles);
+        // SCM-start: instant jumps have no transit phase and therefore no saved group.
+        if (!_flightGroups.Remove(uid, out var dockedShuttles))
+        {
+            dockedShuttles = new HashSet<EntityUid>();
+            if (comp.State == FTLState.Starting)
+                GetAllDockedShuttles(uid, dockedShuttles);
+            else
+                dockedShuttles.Add(uid);
+        }
+        // SCM-end
         // Store relative positions before moving main shuttle
         // evil and intimidating copypaste, TODO: uncopypaste
         var relativeTransforms = new Dictionary<EntityUid, (Vector2 Position, Angle Rotation)>();
@@ -789,7 +813,7 @@ public sealed partial class ShuttleSystem
         QueueDel(comp.VisualizerEntity);
         comp.VisualizerEntity = null;
 
-        if (!Exists(comp.TargetCoordinates.EntityId))
+        if (!comp.TargetCoordinates.IsValid(EntityManager) || TerminatingOrDeleted(comp.TargetCoordinates.EntityId)) // SCM
         {
             // Uhh good luck
             // Pick earliest map?
@@ -824,7 +848,7 @@ public sealed partial class ShuttleSystem
             _transform.SetCoordinates(uid, xform, target, rotation: comp.TargetAngle.Reduced());
         }
 
-        var handledShuttles = new HashSet<EntityUid>();
+        // SCM: restore connections once the whole group is on the destination map.
         // Now move all docked shuttles to maintain their relative positions
         var mainNewPos = _transform.GetWorldPosition(uid);
         var mainNewRot = _transform.GetWorldRotation(uid);
@@ -864,7 +888,7 @@ public sealed partial class ShuttleSystem
                 else
                     Enable(dockedUid, component: dockedBody, shuttle: dockedShuttle);
             }
-            _dockSystem.RedockDocks(dockedUid);
+            // SCM: defer joint creation until both endpoints have moved.
 
             // Put linked shuttles in cooldown state instead of immediately removing the component
             if (ftlCooldown > 0f && TryComp<FTLComponent>(dockedUid, out var dockedFtl))
@@ -880,6 +904,8 @@ public sealed partial class ShuttleSystem
             // Refresh consoles for this docked shuttle as well
             _console.RefreshShuttleConsoles(dockedUid);
         }
+
+        RedockFlight(dockedShuttles); // SCM
 
         // Only remove visualizer after everything is in position
         QueueDel(comp.VisualizerEntity);
@@ -910,7 +936,7 @@ public sealed partial class ShuttleSystem
             RemComp(uid, comp);
         }
 
-        var ftlEvent = new FTLCompletedEvent(uid, _mapSystem.GetMap(mapId));
+        var ftlEvent = new FTLCompletedEvent(uid, _mapSystem.GetMap(mapId)) { FlightGroup = dockedShuttles }; // SCM
         RaiseLocalEvent(uid, ref ftlEvent, true);
         _console.RefreshShuttleConsoles(uid);
 
@@ -956,22 +982,30 @@ public sealed partial class ShuttleSystem
     {
         var curTime = _gameTiming.CurTime;
 
-        // Create a list to store entities that need to be processed to avoid collection modification issues
-        var entitiesToProcess = new List<(EntityUid Uid, FTLComponent Comp, ShuttleComponent Shuttle)>();
+        // SCM-start
+        UpdateFlightGroups();
+        List<(EntityUid Uid, FTLComponent Comp, ShuttleComponent Shuttle)>? entitiesToProcess = null;
 
         // First, gather all entities to process
         var query = EntityQueryEnumerator<FTLComponent, ShuttleComponent>();
         while (query.MoveNext(out var uid, out var comp, out var shuttle))
         {
-            if (curTime >= comp.StateTime.End)
-            {
-                entitiesToProcess.Add((uid, comp, shuttle));
-            }
+            if (curTime < comp.StateTime.End ||
+                comp.LinkedShuttle != null && comp.State is FTLState.Travelling or FTLState.Arriving)
+                continue;
+
+            (entitiesToProcess ??= new()).Add((uid, comp, shuttle));
         }
 
-        // Then process them separately to avoid modifying the collection during enumeration
+        if (entitiesToProcess == null)
+            return;
+
         foreach (var (uid, comp, shuttle) in entitiesToProcess)
         {
+            // An earlier entry may have removed the grid or assigned a new cooldown.
+            if (curTime < comp.StateTime.End || comp.Deleted || shuttle.Deleted || TerminatingOrDeleted(uid))
+                continue;
+            // SCM-end
             var entity = (uid, comp, shuttle);
 
             switch (comp.State)
@@ -1603,6 +1637,11 @@ public sealed partial class ShuttleSystem
         // Get all docked shuttles
         var dockedShuttles = new HashSet<EntityUid>();
         GetAllDockedShuttles(uid, dockedShuttles);
+        // SCM-start: save the actual passengers and a map-relative destination for each.
+        comp.StateTime = StartEndTime.FromCurTime(_gameTiming, comp.TravelTime - DefaultArrivalTime);
+        if (dockedShuttles.Count > 1)
+            _flightGroups[uid] = dockedShuttles;
+        // SCM-end
         // For docked shuttles, we want to move them as a single unit
         // So we'll store their relative transforms to the main shuttle before moving
         var relativeTransforms = new Dictionary<EntityUid, (Vector2 Position, Angle Rotation)>();
@@ -1657,6 +1696,24 @@ public sealed partial class ShuttleSystem
             _index -= CoordRollover;
         // End Frontier
 
+        // SCM-start
+        // A detached follower lands in map coordinates. Dock configurations store the
+        // heading relative to the destination grid, just as in FTLDock.
+        var arrivalAngle = comp.TargetAngle;
+        EntityUid? arrivalMap = null;
+        var arrivalPosition = Vector2.Zero;
+        if (dockedShuttles.Count > 1 && comp.TargetCoordinates.IsValid(EntityManager) &&
+            _xformQuery.TryComp(comp.TargetCoordinates.EntityId, out var targetTransform) &&
+            targetTransform.MapUid is { } targetMap)
+        {
+            arrivalMap = targetMap;
+            arrivalPosition = _transform.ToMapCoordinates(comp.TargetCoordinates).Position;
+            if (HasComp<MapGridComponent>(comp.TargetCoordinates.EntityId) &&
+                !HasComp<MapComponent>(comp.TargetCoordinates.EntityId))
+                arrivalAngle += _transform.GetWorldRotation(targetTransform);
+        }
+        // SCM-end
+
         // Move all docked shuttles maintaining their relative positions
         foreach (var dockedUid in dockedShuttles)
         {
@@ -1682,7 +1739,17 @@ public sealed partial class ShuttleSystem
             var dockedComp = EnsureComp<FTLComponent>(dockedUid);
             dockedComp.LinkedShuttle = uid;
             dockedComp.State = FTLState.Travelling;
-            dockedComp.TargetAngle = comp.TargetAngle + relativeRot;
+            // SCM-start: a detached ship must not aim for the leader's docking port.
+            dockedComp.TargetAngle = arrivalAngle + relativeRot;
+            dockedComp.StateTime = comp.StateTime;
+            dockedComp.TravelTime = comp.TravelTime;
+            if (arrivalMap is { } destination)
+            {
+                dockedComp.TargetCoordinates = new EntityCoordinates(destination,
+                    arrivalPosition + arrivalAngle.RotateVec(relativePos));
+            }
+            Dirty(dockedUid, dockedComp);
+            // SCM-end
 
             if (TryComp<PhysicsComponent>(dockedUid, out var dockedBody))
             {
@@ -1690,14 +1757,13 @@ public sealed partial class ShuttleSystem
                 _physics.SetLinearVelocity(dockedUid, new Vector2(0f, 20f), body: dockedBody);
                 _physics.SetAngularVelocity(dockedUid, 0f, body: dockedBody);
             }
-            _dockSystem.RedockDocks(dockedUid);
+            // SCM: defer joint creation until both endpoints have moved.
 
             // Refresh consoles for this docked shuttle as well
             _console.RefreshShuttleConsoles(dockedUid);
         }
 
-        comp.StateTime = StartEndTime.FromCurTime(_gameTiming, comp.TravelTime - DefaultArrivalTime);
-
+        RedockFlight(dockedShuttles); // SCM
         Enable(uid, component: body);
         _physics.SetLinearVelocity(uid, new Vector2(0f, 20f), body: body);
         _physics.SetAngularVelocity(uid, 0f, body: body);

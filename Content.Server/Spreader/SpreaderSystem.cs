@@ -57,7 +57,7 @@ public sealed partial class SpreaderSystem : EntitySystem
         SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypeReload);
 
         SubscribeLocalEvent<EdgeSpreaderComponent, EntityTerminatingEvent>(OnTerminating);
-        SubscribeLocalEvent<ActiveEdgeSpreaderComponent, MapInitEvent>(OnActiveInit);
+        SubscribeLocalEvent<ActiveEdgeSpreaderComponent, ComponentStartup>(OnActiveInit); // SCM: saved grids skip MapInit
         SetupPrototypes();
 
         _activeQuery = GetEntityQuery<ActiveEdgeSpreaderComponent>();
@@ -106,7 +106,7 @@ public sealed partial class SpreaderSystem : EntitySystem
         ActivateSpreadableNeighbors(entity);
     }
 
-    private void OnActiveInit(Entity<ActiveEdgeSpreaderComponent> entity, ref MapInitEvent args)
+    private void OnActiveInit(Entity<ActiveEdgeSpreaderComponent> entity, ref ComponentStartup args) // SCM
     {
         InitSpreader(entity);
     }

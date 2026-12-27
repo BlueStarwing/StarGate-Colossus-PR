@@ -35,6 +35,94 @@ public sealed partial class WGOceanOverlay : Overlay
     private readonly record struct Print(Vector2 Position, float Angle, TimeSpan Born, float Strength);
     private readonly Queue<Print> _prints = new(8);
     private static readonly ResPath Fish = new("/Textures/_Goobstation/Objects/Specific/Fishing/fish.rsi");
+    // SCM-start
+    // A sliding 3x3 neighbourhood. Reuse slots as schools leave the visible area.
+    private const int SchoolSize = 6;
+    private readonly FishMotion[] _fish = new FishMotion[9 * SchoolSize];
+
+    private struct FishMotion
+    {
+        private Vector2i _cell;
+        private Vector2 _avoidance;
+        private Vector2 _previous;
+        private Vector2 _target;
+        private float _lastTime;
+        public float Angle;
+        private float _verticalScale;
+
+        public float VerticalScale(float screenAngle)
+        {
+            // Keep the fin on the same side while the nose sways around vertical.
+            var horizontal = MathF.Cos(screenAngle);
+            if (_verticalScale == 0f || MathF.Abs(horizontal) > 0.12f)
+                _verticalScale = horizontal < 0f ? -1f : 1f;
+            return _verticalScale;
+        }
+
+        public Vector2 Advance(Vector2i cell, Vector2 pos, Vector2 tangent, Vector2 away,
+            float range, float alertRadius, float time)
+        {
+            var dt = time - _lastTime;
+            if (_cell != cell || _lastTime <= 0f || dt > 0.25f || dt < 0f)
+            {
+                _cell = cell;
+                _avoidance = Vector2.Zero;
+                _target = pos;
+                _verticalScale = 0f;
+                Angle = MathF.Atan2(-tangent.Y, -tangent.X);
+            }
+            else
+            {
+                if (dt == 0f)
+                    return _previous;
+
+                // Ease out of the swimmer's path and take longer to regroup.
+                if (range < alertRadius || _avoidance != Vector2.Zero)
+                {
+                    var flee = MathF.Max(0f, 1f - range / alertRadius);
+                    var target = away * (1.45f * flee * flee / MathF.Max(0.48f, range));
+                    var rate = target.LengthSquared() > _avoidance.LengthSquared() ? 5f : 1.65f;
+                    _avoidance = Vector2.Lerp(_avoidance, target, 1f - MathF.Exp(-rate * dt));
+                    if (flee == 0f && _avoidance.LengthSquared() < 0.000001f)
+                        _avoidance = Vector2.Zero;
+                    pos += _avoidance;
+                }
+
+                // Recover a missed turn over several frames, even at high refresh rates.
+                var movement = pos - _target + (_target - _previous) * MathF.Min(1f, 8f * dt);
+                _target = pos;
+                var distanceSq = movement.LengthSquared();
+                if (distanceSq > 0.0001f * dt * dt)
+                {
+                    var course = MathF.Atan2(-movement.Y, -movement.X);
+                    var turn = MathF.IEEERemainder(course - Angle, MathF.Tau);
+                    var maxTurn = 7f * dt;
+                    var maxStep = 3f * dt;
+                    Angle += Math.Clamp(turn, -maxTurn, maxTurn);
+
+                    // During a sharp turn, glide along the nose and brake instead of sliding sideways.
+                    if (MathF.Abs(turn) > maxTurn || distanceSq > maxStep * maxStep)
+                    {
+                        var (sin, cos) = MathF.SinCos(Angle);
+                        var forward = new Vector2(-cos, -sin);
+                        movement = forward * Math.Clamp(Vector2.Dot(movement, forward), 0f, maxStep);
+                    }
+                }
+                else
+                {
+                    movement = Vector2.Zero;
+                }
+
+                pos = _previous + movement;
+            }
+
+            _previous = pos;
+            _lastTime = time;
+            return pos;
+        }
+    }
+    // SCM-end
+
     private Texture? _print;
     private Texture? _clown;
     private Texture? _tropical;
@@ -70,6 +158,10 @@ public sealed partial class WGOceanOverlay : Overlay
     public void Clear()
     {
         _prints.Clear();
+        // SCM-start
+        if (_grid != null)
+            Array.Clear(_fish);
+        // SCM-end
         _grid = null;
         _view = default;
         _wetUntil = _stirred = TimeSpan.Zero;
@@ -163,34 +255,52 @@ public sealed partial class WGOceanOverlay : Overlay
     /// <summary>Sample only the nine neighbouring schools, anchored to their own patch of ocean.</summary>
     private void DrawSchools(in OverlayDrawArgs args, Entity<MapGridComponent> grid, Vector2 swimmer, Matrix3x2 matrix, float t)
     {
-        var sprites = _entities.System<SpriteSystem>();
-        _clown ??= sprites.Frame0(new SpriteSpecifier.Rsi(Fish, "clown"));
-        _tropical ??= sprites.Frame0(new SpriteSpecifier.Rsi(Fish, "tropical"));
+        // SCM-start
+        if (_clown == null || _tropical == null)
+        {
+            var sprites = _entities.System<SpriteSystem>();
+            _clown ??= sprites.Frame0(new SpriteSpecifier.Rsi(Fish, "clown"));
+            _tropical ??= sprites.Frame0(new SpriteSpecifier.Rsi(Fish, "tropical"));
+        }
+
         var origin = (swimmer / 9f).Floored();
         var camera = (float) (args.Viewport.Eye?.Rotation ?? Angle.Zero);
+        var gridAngle = MathF.Atan2(matrix.M12, matrix.M11);
         for (var x = -1; x <= 1; x++)
         for (var y = -1; y <= 1; y++)
         {
             var cell = origin + new Vector2i(x, y);
-            var seed = cell.X * 73 + cell.Y * 139;
-            var phase = t * 0.4f + seed;
-            var centre = ((Vector2) cell + new Vector2(0.5f)) * 9f +
-                         new Vector2(2.8f * MathF.Sin(phase), 1.65f * MathF.Sin(phase * 2f));
-            var travel = new Vector2(MathF.Cos(phase), MathF.Cos(phase * 2f) * 0.8f);
+            var centre = ((Vector2) cell + new Vector2(0.5f)) * 9f;
+            // Skip distant schools before evaluating their individual paths.
+            if (Vector2.DistanceSquared(centre, swimmer) > 14f * 14f)
+                continue;
+
+            var seed = (cell.X * 73 + cell.Y * 139) & 1023;
+            var phase = t * (0.29f + (seed % 11) * 0.013f) + seed;
+            var (sin, cos) = MathF.SinCos(seed * 2.4f);
+            var axis = new Vector2(cos, sin);
+            var lateral = new Vector2(-sin, cos);
             var texture = (seed & 1) == 0 ? _clown : _tropical;
-            for (var i = 0; i < 6; i++)
+            var slot = ((cell.X % 3 + 3) % 3 + 3 * ((cell.Y % 3 + 3) % 3)) * SchoolSize;
+            for (var i = 0; i < SchoolSize; i++)
             {
-                var beat = t * 4f + i * 2.4f;
-                var offset = new Vector2(MathF.Sin(i * 2.4f + seed), MathF.Cos(i * 2.4f + seed)) * (0.25f + i * 0.2f);
-                var pos = centre + offset + new Vector2(0.09f * MathF.Sin(beat), 0.13f * MathF.Cos(beat * 0.6f));
+                // A loose formation follows the same bend with staggered turns and individual bursts.
+                var id = (seed + i * 19) % 31;
+                var (beat, glide) = MathF.SinCos(t * (0.95f + id * 0.022f) + id);
+                var (along, across) = MathF.SinCos(phase - 0.21f * i + 0.10f * beat);
+                var lane = (i % 3 - 1) * 0.47f + 0.11f * glide;
+                var major = axis * (2.43f + lane);
+                var minor = lateral * (1.35f + lane);
+                var pos = centre + major * along + minor * across;
                 var away = pos - swimmer;
-                var range = away.Length();
-                if (range > 10f)
+                var rangeSq = away.LengthSquared();
+                if (rangeSq >= 100f)
                     continue;
 
-                var flee = Math.Clamp(1f - range / 3f, 0f, 1f);
-                var scatter = away / Math.Max(0.3f, range) * (flee * 2.3f);
-                pos += scatter;
+                ref var motion = ref _fish[slot + i];
+                var range = MathF.Sqrt(rangeSq);
+                var tangent = major * across - minor * along;
+                pos = motion.Advance(cell, pos, tangent, away, range, 2.1f + id * 0.025f, t);
                 var world = Vector2.Transform(pos, matrix);
                 if (!args.WorldAABB.Contains(world) || !_map.TryGetTile(grid.Comp, pos.Floored(), out var tile))
                     continue;
@@ -201,17 +311,17 @@ public sealed partial class WGOceanOverlay : Overlay
                 if (!_map.TryFindGridAt(args.MapId, world, out var surface, out _) || surface != grid.Owner)
                     continue;
 
-                var heading = travel + scatter;
-                var angle = MathF.Atan2(-heading.Y, -heading.X) + 0.13f * MathF.Sin(beat * 2f);
-                var size = 0.46f + i * 0.045f;
+                var angle = motion.Angle + gridAngle + 0.045f * MathF.Sin(t * (5.4f + id * 0.06f) + id);
+                var size = 0.46f + id * 0.007f;
                 var alpha = Math.Clamp((10f - range) * 0.5f, 0f, 1f) * (def.WGBedDepth > 0f ? 0.82f : 0.44f);
                 // The source art faces left. Keep the dorsal fin on top on a turn.
-                var flip = Matrix3x2.CreateScale(1f, MathF.Cos(angle + camera) < 0f ? -1f : 1f);
+                var flip = Matrix3x2.CreateScale(1f, motion.VerticalScale(angle + camera));
                 args.WorldHandle.SetTransform(flip * Matrix3x2.CreateRotation(angle) * Matrix3x2.CreateTranslation(world));
                 args.WorldHandle.DrawTextureRect(texture, Box2.CenteredAround(Vector2.Zero, new Vector2(size)),
                     new Color(0.65f, 0.93f, 1f, alpha));
             }
         }
+        // SCM-end
     }
 
     /// <summary>Darken the periphery, leaving the diver and the terrain immediately around them clear.</summary>

@@ -392,16 +392,25 @@ public sealed partial class BluespaceErrorRule : StationEventSystem<BluespaceErr
         component.SpawnMap = null;
     }
 
-    // -- Файл читается в основном потоке: менеджер ресурсов не потокобезопасен, в фоне только разбор YAML
+    // Менеджер ресурсов работает в основном потоке. В фоне декодируем и разбираем готовый буфер.
     private void StartParsing(PendingBluespaceSpawn pending, ResPath path)
     {
         using var profile = _prof.Group("Bluespace read file"); // SCM
         if (!_resources.TryContentFileRead(path.ToRootedPath(), out var stream))
             return;
 
-        string text;
-        using (var reader = new StreamReader(stream))
-            text = reader.ReadToEnd();
+        // SCM-start
+        // Packaged maps already arrive in a private buffer. Snapshot loose files before leaving the main thread.
+        if (stream is not MemoryStream buffer)
+        {
+            using (stream)
+            {
+                buffer = new MemoryStream(stream.CanSeek ? checked((int)stream.Length) : 0);
+                stream.CopyTo(buffer);
+                buffer.Position = 0;
+            }
+        }
+        // SCM-end
 
         pending.Parsing = true;
         Task.Run(() =>
@@ -409,7 +418,10 @@ public sealed partial class BluespaceErrorRule : StationEventSystem<BluespaceErr
             var started = System.Diagnostics.Stopwatch.GetTimestamp(); // SCM
             try
             {
-                var documents = DataNodeParser.ParseYamlStream(new StringReader(text)).ToArray();
+                // SCM-start
+                using var reader = new StreamReader(buffer);
+                var documents = DataNodeParser.ParseYamlStream(reader).ToArray();
+                // SCM-end
                 pending.Parsed = documents.Length == 1 ? documents[0].Root as MappingDataNode : null;
             }
             catch (Exception e)
@@ -671,9 +683,21 @@ public sealed partial class BluespaceErrorRule : StationEventSystem<BluespaceErr
             return 0;
 
         // -- Игроков на борту перед удалением снимают с грида, поэтому они и их вещи не входят в оценку
-        var aboard = _linkedLifecycleGrid.GetEntitiesToReparent(gridUid).Select(mob => mob.Entity.Owner).ToHashSet();
+        var passengers = _linkedLifecycleGrid.GetEntitiesToReparent(gridUid);
+        Func<EntityUid, bool>? include = null;
+        if (passengers.Count > 0)
+        {
+            var aboard = new HashSet<EntityUid>(passengers.Count);
+            foreach (var passenger in passengers)
+            {
+                aboard.Add(passenger.Entity.Owner);
+            }
+
+            include = child => !aboard.Contains(child);
+        }
+
         using var appraise = _prof.Group("Bluespace end appraise");
-        return _pricing.AppraiseGrid(gridUid, child => !aboard.Contains(child));
+        return _pricing.AppraiseGrid(gridUid, include);
     }
 
     private void EndGrid(EntityUid uid, BluespaceErrorRuleComponent component, EntityUid gridUid, double gridValue)

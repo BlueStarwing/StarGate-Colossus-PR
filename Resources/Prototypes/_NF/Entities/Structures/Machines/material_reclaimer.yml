@@ -83,19 +83,21 @@
       - Brain
       tags:
       - HighRiskItem
-    soundCooldown: 0
-    sound:
-      path: /Audio/Ambience/Objects/crushing.ogg
-      params:
-        volume: 5
-        maxDistance: 5
-        loop: true
+    processingAmbience: true # SCM
     useOldSolutionLogic: true
     solutionContainerId: output
     storeMaterials: true # SCM
     recipeReturn: 0.5 # SCM
     recipeReturnBlacklist: # SCM
     - Bluespace
+  # SCM-start
+  - type: AmbientSound
+    enabled: false
+    range: 5
+    volume: 5
+    sound:
+      path: /Audio/Ambience/Objects/crushing.ogg
+  # SCM-end
   - type: MaterialStorage
     insertOnInteract: false
   # SCM start: stored materials are ejected from the UI and can be shared with a material silo

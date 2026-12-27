@@ -7,7 +7,7 @@
 //   PIXELS_PER_TILE - render-target pixels one world tile covers.
 //   GROUND          - the sprite's bottom edge, in tiles from the sprite's centre.
 //   TILE_RECT       - xy = bottom-left, zw = top-right of the run of tiles sharing this shader
-//                     around the entity, in tiles from the sprite's centre.
+//                     in grid axes relative to the entity. // SCM
 
 // Not a stylistic choice. Clyde renders the sprite into the post-shader target with lighting already
 // applied (Clyde.HLR.cs: "necessary for light application"), then blits that target through this
@@ -19,6 +19,8 @@ uniform highp float PIXELS_PER_TILE;
 uniform highp float GROUND;
 uniform highp float WG_VERTICAL_OFFSET; // WOLFGATE(Liquids): bob and sink loose objects without moving hitboxes
 uniform highp vec4 TILE_RECT;
+uniform highp mat3 SCREEN_TO_TILE; // SCM
+uniform highp vec4 DRY_CORNERS; // SCM: SW, SE, NW, NE
 
 // How far up from the bottom of the sprite the liquid comes, in tiles.
 uniform highp float SUBMERGE_HEIGHT;
@@ -79,9 +81,19 @@ void fragment()
     // Only treat this fragment as wet if it is actually over liquid. This is the clamp: without it
     // the submerged band runs the full width of the sprite and spills over dry neighbouring tiles
     // when standing at the water's edge.
+    // SCM-start
+    highp vec2 tilePos = (SCREEN_TO_TILE * vec3(SCREEN_UV, 1.0)).xy;
     highp float inside =
-        step(TILE_RECT.x, pos.x) * step(pos.x, TILE_RECT.z) *
-        step(TILE_RECT.y, pos.y) * step(pos.y, TILE_RECT.w);
+        step(TILE_RECT.x, tilePos.x) * step(tilePos.x, TILE_RECT.z) *
+        step(TILE_RECT.y, tilePos.y) * step(tilePos.y, TILE_RECT.w);
+    // Each extended side adds one tile. Remove dry corners shared by two wet sides.
+    if (dot(DRY_CORNERS, vec4(1.0)) > 0.0)
+    {
+        highp vec2 low = 1.0 - step(TILE_RECT.xy + 1.0, tilePos);
+        highp vec2 high = step(TILE_RECT.zw - 1.0, tilePos);
+        inside *= 1.0 - dot(DRY_CORNERS, vec4(low.x, high.x, low.x, high.x) * vec4(low.yy, high.yy));
+    }
+    // SCM-end
 
     highp float below = step(pos.y, line);
     highp float submerged = below * inside;

@@ -8,9 +8,8 @@ using Content.Shared._CE.ZLevels.Core.Components;
 using Content.Shared._CE.ZLevels.Core.EntitySystems;
 using Content.Shared._WG.Planets; // WOLFGATE(Planets)
 using Content.Shared.Actions;
-using Content.Shared._SCM.Vehicles.Components; // SCM
 using Content.Shared.IdentityManagement;
-using Content.Shared.Movement.Components;
+using Content.Shared.Movement.Components; // SCM
 using Content.Shared.Popups;
 using Robust.Server.GameObjects;
 using Robust.Shared.Map;
@@ -34,7 +33,11 @@ public sealed partial class CEZLevelsSystem
     private TimeSpan _nextZLevelViewerUpdate = TimeSpan.Zero;
 
     private readonly HashSet<EntityUid> _dirtyViewers = new();
-    private bool _refreshAllViewers; // SCM
+    // SCM-start
+    private bool _refreshAllViewers;
+    private readonly HashSet<EntityUid> _changedViewNetworks = new();
+    private TimeSpan _nextCeilingCheck;
+    // SCM-end
 
     private void InitView()
     {
@@ -52,6 +55,23 @@ public sealed partial class CEZLevelsSystem
     {
         UpdateDirtyViewers();
 
+        // SCM-start: a deck can move or be rebuilt over a stationary observer.
+        if (_timing.CurTime >= _nextCeilingCheck)
+        {
+            _nextCeilingCheck = _timing.CurTime + TimeSpan.FromSeconds(0.2);
+            var looking = EntityQueryEnumerator<CEZLevelViewerComponent>();
+            while (looking.MoveNext(out var observer, out var view))
+            {
+                if (!view.LookUp || Transform(observer).MapUid is { } map &&
+                    TryMapUp(map, out _) && !HasOpaqueAbove(observer, map))
+                    continue;
+
+                view.LookUp = false;
+                DirtyField(observer, view, nameof(CEZLevelViewerComponent.LookUp));
+            }
+        }
+        // SCM-end
+
         if (_timing.CurTime < _nextZLevelViewerUpdate)
             return;
         _nextZLevelViewerUpdate = _timing.CurTime + _zLevelViewerUpdateRate;
@@ -59,18 +79,21 @@ public sealed partial class CEZLevelsSystem
         var query = EntityQueryEnumerator<CEZLevelViewerComponent, EyeComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var viewer, out var srcEye, out var xform))
         {
+            // SCM-start
+            if (viewer.Eyes.Count == 0)
+                continue;
+
+            var (position, baseScale) = ViewerOrigin(uid, xform, srcEye);
+            // SCM-end
             foreach (var eye in viewer.Eyes)
             {
                 // Eyes die with their map.
                 if (TerminatingOrDeleted(eye))
                     continue;
 
-                _transform.SetWorldPosition(eye, _transform.GetWorldPosition(xform));
-
-                // Zoom propagation.
-                var baseScale = srcEye.PvsScale * GetViewerZoom(uid, srcEye);
+                _transform.SetWorldPosition(eye, position); // SCM
                 var eyeMap = Transform(eye).MapUid;
-                _eyeSystem.SetPvsScale(eye,
+                SetViewerEyeScale(eye, // SCM
                     xform.MapUid is { } viewerMap && eyeMap is { } eyeMapUid
                         ? GetZEyePvsScale(viewerMap, eyeMapUid, baseScale)
                         : baseScale);
@@ -78,21 +101,40 @@ public sealed partial class CEZLevelsSystem
         }
     }
 
-    private float GetViewerZoom(EntityUid uid, EyeComponent srcEye)
+    // SCM-start
+    private (Vector2 Position, float Scale) ViewerOrigin(EntityUid uid, TransformComponent xform, EyeComponent? eye)
     {
-        // SCM-start
-        // У экипажа масштаб камеры уже включён в PvsScale основного глаза.
-        if (HasComp<VehicleOccupantComponent>(uid))
-            return 1f;
-        // SCM-end
+        // The helm already folds its zoom into PvsScale. Remote views put it on the camera.
+        if (ShuttleCameraOrigin(uid, xform.MapUid, eye) is { } camera)
+            return camera;
 
-        var zoom = TryComp<ContentEyeComponent>(uid, out var contentEye)
-            ? contentEye.TargetZoom
-            : srcEye.Zoom;
-        return Math.Max(zoom.X, zoom.Y);
+        var position = _transform.GetWorldPosition(xform);
+        if (eye == null)
+            return (position, 1f);
+
+        // Mechs and observers can expand the viewport independently of PVS.
+        // Vehicles and helms already include that distance in their eye scale.
+        var zoom = TryComp<ContentEyeComponent>(uid, out var content) ? content.TargetZoom : eye.Zoom;
+        return (position, MathF.Max(eye.PvsScale, MathF.Max(zoom.X, zoom.Y)));
     }
 
-    // SCM-start
+    private void QueueMapViewerUpdates(EntityUid? map)
+    {
+        if (TryComp<CEZMapComponent>(map, out var level))
+            _changedViewNetworks.Add(level.NetworkUid);
+        else
+            QueueAllViewerUpdates();
+    }
+
+    private bool ViewerNetworkChanged(EntityUid uid)
+    {
+        var map = Transform(uid).MapUid;
+        if (TryComp<CEZTransitMapComponent>(map, out var transit))
+            map = transit.LowerMap ?? transit.UpperMap;
+
+        return TryComp<CEZMapComponent>(map, out var level) && _changedViewNetworks.Contains(level.NetworkUid);
+    }
+
     private void QueueAllViewerUpdates()
     {
         _refreshAllViewers = true;
@@ -101,12 +143,17 @@ public sealed partial class CEZLevelsSystem
     private void UpdateDirtyViewers()
     {
         // A convoy can create and retire several transit maps before one view update.
-        if (_refreshAllViewers)
+        if (_refreshAllViewers || _changedViewNetworks.Count != 0)
         {
-            _refreshAllViewers = false;
             var query = AllEntityQuery<CEZLevelViewerComponent>();
             while (query.MoveNext(out var uid, out _))
-                _dirtyViewers.Add(uid);
+            {
+                if (_refreshAllViewers || ViewerNetworkChanged(uid))
+                    _dirtyViewers.Add(uid);
+            }
+
+            _changedViewNetworks.Clear();
+            _refreshAllViewers = false;
         }
         // SCM-end
 
@@ -132,7 +179,15 @@ public sealed partial class CEZLevelsSystem
 
     private void OnCompRemove(Entity<CEZLevelViewerComponent> ent, ref ComponentRemove args)
     {
-        _actions.RemoveAction(ent.Comp.ActionEntity);
+        // SCM-start: this action belongs to the viewer, not to the body left behind.
+        if (ent.Comp.ActionEntity is { } id && _actions.TryGetActionData(id, out var action, false) &&
+            (action.AttachedEntity == null || action.AttachedEntity == ent.Owner))
+        {
+            _actions.RemoveAction(id);
+            if (action.AttachedEntity == null && !TerminatingOrDeleted(id) && Transform(id).ParentUid == ent.Owner)
+                QueueDel(id);
+        }
+        // SCM-end
         _meta.RemoveFlag(ent, MetaDataFlags.ExtraTransformEvents);
         _dirtyViewers.Remove(ent.Owner);
 
@@ -173,6 +228,9 @@ public sealed partial class CEZLevelsSystem
             return;
         }
 
+        if (eyes.Count == 0 && !HasComp<CEZMapComponent>(map) && !HasComp<CEZTransitMapComponent>(map))
+            return;
+
         Dictionary<EntityUid, EntityUid>? previous = null;
         if (eyes.Count > 0)
         {
@@ -192,10 +250,7 @@ public sealed partial class CEZLevelsSystem
         }
         // SCM-end
 
-        var globalPos = _transform.GetWorldPosition(xform);
-        var pvsScale = TryComp<EyeComponent>(ent, out var srcEye)
-            ? srcEye.PvsScale * GetViewerZoom(ent, srcEye)
-            : 1f;
+        var (globalPos, pvsScale) = ViewerOrigin(ent, xform, CompOrNull<EyeComponent>(ent)); // SCM
         var coveredMaps = new HashSet<EntityUid> { map.Value };
 
         var wgAbove = map.Value; // WOLFGATE(Caverns): the level above the next eye, for the ground cap below.
@@ -250,7 +305,7 @@ public sealed partial class CEZLevelsSystem
         if (previous != null && previous.Remove(targetMap, out var existing))
         {
             _transform.SetWorldPosition(existing, globalPos);
-            _eyeSystem.SetPvsScale(existing, GetZEyePvsScale(viewerMap, targetMap, pvsScale));
+            SetViewerEyeScale(existing, GetZEyePvsScale(viewerMap, targetMap, pvsScale));
             eyes.Add(existing);
             return;
         }
@@ -259,10 +314,25 @@ public sealed partial class CEZLevelsSystem
         var newEye = SpawnAtPosition(_zEyeProto, new EntityCoordinates(targetMap, globalPos));
 
         Transform(newEye).GridTraversal = false;
-        _eyeSystem.SetPvsScale(newEye, GetZEyePvsScale(viewerMap, targetMap, pvsScale));
+        SetViewerEyeScale(newEye, GetZEyePvsScale(viewerMap, targetMap, pvsScale)); // SCM
         _viewSubscriber.AddViewSubscriber(newEye, actor.PlayerSession);
         eyes.Add(newEye);
     }
+
+    // SCM-start: without an Eye the server uses scale 1. Only add the component when zoom requires it.
+    private void SetViewerEyeScale(EntityUid uid, float scale)
+    {
+        if (!TryComp<EyeComponent>(uid, out var eye))
+        {
+            if (scale == 1f)
+                return;
+
+            eye = EnsureComp<EyeComponent>(uid);
+        }
+
+        _eyeSystem.SetPvsScale((uid, eye), scale);
+    }
+    // SCM-end
 
     private float GetZEyePvsScale(EntityUid viewerMap, EntityUid eyeMap, float baseScale)
     {

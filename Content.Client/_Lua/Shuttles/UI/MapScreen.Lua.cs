@@ -2,8 +2,6 @@ using System.Numerics;
 using Content.Client._Lua.UserInterface;
 using Content.Client.Stylesheets;
 using Content.Client._SCM.UserInterface.Hud; // SCM
-using Content.Shared._SCM.Shuttles; // SCM
-using Content.Shared._NF.Shipyard.Components;
 using Content.Shared.Shuttles.UI.MapObjects;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
@@ -19,8 +17,6 @@ public sealed partial class MapScreen
 {
     private Font _mapObjectFont = default!;
     private Font _mapCompactFont = default!;
-
-    private readonly record struct MapObjectSortKey(int Group, string Name, bool Header = false); // SCM: + Header
 
     private void InitializeMapControls()
     {
@@ -110,20 +106,24 @@ public sealed partial class MapScreen
     /// <summary>
     /// Builds one row of the sector object list: icon, name button and the track button for grids.
     /// </summary>
-    private BoxContainer CreateMapObjectRow(IMapObject mapObj)
+    private ContainerButton CreateMapObjectRow(IMapObject mapObj) // SCM
     {
+        var (kind, color) = GetMapObjectAppearance(mapObj); // SCM
         var gridButton = new Button()
         {
             Text = mapObj.Name,
             HorizontalExpand = true,
-            MinHeight = 22f,
+            MinHeight = 24f, // SCM
         };
-        gridButton.AddStyleClass(HudThemeStyles.ListRow);
+        gridButton.AddStyleClass(ConsoleStyles.MapContact); // SCM
         gridButton.Label.ClipText = true;
         gridButton.Label.Align = Label.AlignMode.Left;
-        gridButton.Label.FontColorOverride = GetMapObjectColor(mapObj); // SCM: имя в цвете объекта
+        gridButton.Label.FontColorOverride = color; // SCM: имя в цвете объекта
         gridButton.Label.FontOverride = _mapCompactFont; // SCM: строка списка моноширинным, как в ките
-        gridButton.OnPressed += _ => OnMapObjectPress(mapObj);
+        // SCM-start
+        void SelectContact(BaseButton.ButtonEventArgs _) => OnMapObjectPress(mapObj);
+        gridButton.OnPressed += SelectContact;
+        // SCM-end
         Content.Client._SCM.UserInterface.Hud.HudMarquee.Attach(gridButton); // SCM
 
         var iconSlot = new CenterContainer()
@@ -135,13 +135,13 @@ public sealed partial class MapScreen
             HorizontalAlignment = HAlignment.Center,
             Children =
             {
-                CreateMapObjectIcon(mapObj),
+                new MapGlyphIcon(kind, color), // SCM
             },
         };
 
         var row = new BoxContainer()
         {
-            SeparationOverride = 4,
+            SeparationOverride = MapColumnGap, // SCM
             Children =
             {
                 iconSlot,
@@ -154,72 +154,22 @@ public sealed partial class MapScreen
             var trackButton = new Button()
             {
                 ToolTip = Loc.GetString("shuttle-console-map-track"),
-                MinWidth = 32,
-                MaxWidth = 32,
-                MinHeight = 18f,
+                SetWidth = MapTrackWidth, // SCM
+                MinHeight = 24f, // SCM
             };
-            trackButton.AddStyleClass(ConsoleStyles.Button); // SCM: ButtonSquare > console button
+            trackButton.AddStyleClass(ConsoleStyles.MapTrack); // SCM
             trackButton.AddChild(new MapTargetIcon()); // SCM
-            trackButton.OnPressed += _ =>
-            {
-                CentreMapOn(mapObj);
-                OnMapObjectPress(mapObj);
-            }; // SCM: OnMapObjectTrackPress > the crosshair centres the map and selects the object
+            trackButton.OnPressed += _ => OnMapObjectPress(mapObj, centre: true); // SCM
             row.AddChild(trackButton);
         }
 
-        return WrapMapListRow(mapObj, row); // SCM: row > WrapMapListRow
+        // SCM-start
+        var contact = WrapMapListRow(mapObj, row, kind);
+        contact.OnPressed += SelectContact;
+        return contact;
+        // SCM-end
     }
 
-    private MapObjectSortKey GetMapObjectSortKey(IMapObject mapObj)
-    {
-        // SCM: the sector station and points of interest right under our own ship, then the rest
-        var group = mapObj switch
-        {
-            GridMapObject grid when grid.Entity == _shuttleEntity => 0,
-            GridMapObject grid when IsMaskedGrid(grid) => 4, // SCM: unknown signatures go last
-            GridMapObject grid when _entManager.HasComponent<SectorLandmarkComponent>(grid.Entity) => 1, // SCM
-            GridMapObject grid when IsStationMapObject(grid) => 2,
-            GridMapObject => 3,
-            ShuttleBeaconObject => 5,
-            ShuttleExclusionObject => 6,
-            _ => 7,
-        };
-
-        group = MapKindGroup(GetMapObjectKind(mapObj)); // SCM: groups by the kind of the object, with a caption each
-        return new MapObjectSortKey(group, mapObj.Name);
-    }
-
-    private static int CompareMapObjectSortKeys(MapObjectSortKey x, MapObjectSortKey y)
-    {
-        var groupCompare = x.Group.CompareTo(y.Group);
-        if (groupCompare != 0)
-            return groupCompare;
-
-        if (x.Header != y.Header) // SCM: the group caption goes first
-            return x.Header ? -1 : 1;
-
-        return string.Compare(x.Name, y.Name, StringComparison.CurrentCultureIgnoreCase);
-    }
-
-// SCM-start: the same marks as on the sector map
-    private Control CreateMapObjectIcon(IMapObject mapObj)
-    {
-        return mapObj switch
-        {
-            GridMapObject grid => CreateGridIcon(grid),
-            _ => new MapGlyphIcon(GetMapObjectKind(mapObj), GetMapObjectColor(mapObj)),
-        };
-    }
-
-    private Control CreateGridIcon(GridMapObject grid)
-    {
-        var kind = MapGlyphs.Classify(_entManager, grid.Entity, _shuttleEntity, IsMaskedGrid(grid));
-        var color = GetMapObjectColor(grid);
-
-        return new MapGlyphIcon(kind, color);
-    }
-// SCM-end
 // SCM-commented-start
 //  private Control CreateMapObjectIcon(IMapObject mapObj)
 //  {
@@ -241,14 +191,6 @@ public sealed partial class MapScreen
 //      return new MapObjectIconControl(MapObjectIconShape.Hexagon, Color.FromHex("#8A96A8"), false);
 //  }
 // SCM-commented-end
-
-    /// <summary>
-    /// Player shuttles carry a deed, anything else listed is a station or a point of interest.
-    /// </summary>
-    private bool IsStationMapObject(GridMapObject grid)
-    {
-        return grid.Entity != _shuttleEntity && !_entManager.HasComponent<ShuttleDeedComponent>(grid.Entity);
-    }
 
     private enum MapObjectIconShape
     {

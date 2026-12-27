@@ -1,3 +1,9 @@
+// SCM-start
+using Content.Client.SprayPainter.UI;
+using Robust.Shared.Timing;
+using System.Numerics;
+using Content.Shared._SCM.SprayPainter;
+// SCM-end
 using Content.Client._SCM.Decals;
 using Content.Client.SprayPainter;
 using Content.Client.Stylesheets;
@@ -23,116 +29,158 @@ public sealed partial class SprayPainterDecalsControl : Control
     public Action<int>? OnAngleChanged;
     public Action<bool>? OnSnapChanged;
 
+    // SCM-start
+    public Action<DecalPaintMode>? OnDrawMode;
+    public Action<bool>? OnCustomColor;
+    public Action<int>? OnCountChanged;
+    public string SelectedName { get; private set; } = string.Empty;
+    public Texture? SelectedIcon { get; private set; }
+
     private SpriteSystem? _sprite;
     private string _selectedDecal = string.Empty;
     private List<SprayPainterDecalEntry> _decals = new();
+    private readonly Dictionary<string, (SprayPainterDecalEntry Source, PanelContainer Tile, DecalPreviewButton Button)> _tiles = new();
+    private readonly SprayPainterWindow.CatalogResults _results = new();
+    private readonly StyleBoxFlat _active = new()
+    {
+        BackgroundColor = SCMPalette.Selected,
+        BorderColor = SCMPalette.AccentText,
+        BorderThickness = new Thickness(1),
+    };
+    private readonly StyleBoxFlat _normal = new() { BackgroundColor = SCMPalette.PanelDeep };
+    private Color _tint = Color.White;
+    private bool _ready;
+    private Control? _reveal;
+    public bool Painting => DrawMode.Pressed || Eraser.Pressed;
+
+    protected override void FrameUpdate(FrameEventArgs args)
+    {
+        base.FrameUpdate(args);
+        if (_reveal is { Height: > 0 } && Visible && DecalsGrid.IsArrangeValid)
+        {
+            SprayPainterWindow.Reveal(CatalogScroll, _reveal);
+            _reveal = null;
+        }
+    }
 
     public SprayPainterDecalsControl()
     {
         RobustXamlLoader.Load(this);
-
         AddAngleButton.OnButtonUp += _ => AngleSpinBox.Value += 90;
         SubAngleButton.OnButtonUp += _ => AngleSpinBox.Value -= 90;
         SetZeroAngleButton.OnButtonUp += _ => AngleSpinBox.Value = 0;
         AngleSpinBox.ValueChanged += args => OnAngleChanged?.Invoke(args.Value);
-
-        UseCustomColorCheckBox.OnPressed += _ =>
-        {
-            OnColorChanged?.Invoke(UseCustomColorCheckBox.Pressed ? ColorSelector.Color : null);
-            UpdateColorButtons();
-        };
+        UseCustomColorCheckBox.OnPressed += _ => OnCustomColor?.Invoke(UseCustomColorCheckBox.Pressed);
         SnapToTileCheckBox.OnPressed += _ => OnSnapChanged?.Invoke(SnapToTileCheckBox.Pressed);
-        ColorSelector.OnColorChanged += OnColorSelected;
         Search.OnTextChanged += _ => RefreshGrid();
+        Stencils.OnPressed += _ => RefreshGrid();
+        DrawMode.OnPressed += _ => OnDrawMode?.Invoke(DrawMode.Pressed ? DecalPaintMode.Add : DecalPaintMode.Off);
+        Eraser.OnPressed += _ => OnDrawMode?.Invoke(Eraser.Pressed ? DecalPaintMode.Remove : DecalPaintMode.Off);
+        Off.OnPressed += _ =>
+        {
+            Off.Pressed = true;
+            OnDrawMode?.Invoke(DecalPaintMode.Off);
+        };
     }
 
     public void PopulateDecals(List<SprayPainterDecalEntry> decals, SpriteSystem sprite)
     {
         _sprite = sprite;
         _decals = decals;
-        RefreshGrid();
+        _tiles.Clear();
+        _reveal = null;
+        _selectedDecal = string.Empty;
+        SelectedName = string.Empty;
+        SelectedIcon = null;
+        _ready = false;
     }
 
-    private static string DecalName(string id)
+    public void ShowCatalog()
     {
-        return IoCManager.Resolve<ILocalizationManager>().TryGetString($"decal-name-{id}", out var name) ? name : id;
+        if (!_ready)
+            RefreshGrid();
+        else
+            OnCountChanged?.Invoke(DecalsGrid.ChildCount);
+    }
+
+    protected override void Resized()
+    {
+        base.Resized();
+        DecalsGrid.Columns = Math.Max(1, (int) (Width - 16) / 56);
+    }
+
+    public void SetMode(DecalPaintMode mode)
+    {
+        DrawMode.Pressed = mode == DecalPaintMode.Add;
+        Eraser.Pressed = mode == DecalPaintMode.Remove;
+        Off.Pressed = mode == DecalPaintMode.Off;
+    }
+
+    private static string DisplayName(SprayPainterDecalEntry entry)
+    {
+        if (entry.Stencil is { } glyph)
+            return Loc.GetString("spray-painter-stencil-name", ("glyph", glyph));
+
+        return IoCManager.Resolve<ILocalizationManager>().TryGetString($"decal-name-{entry.Name}", out var name)
+            ? name : entry.Name;
     }
 
     private void RefreshGrid()
     {
-        DecalsGrid.RemoveAllChildren();
         if (_sprite == null)
             return;
 
-        var filter = Search.Text.Trim().ToLowerInvariant();
-        var modulate = UseCustomColorCheckBox.Pressed ? ColorSelector.Color : Color.White;
+        _ready = true;
+        _reveal = null;
+        CatalogScroll.VScroll = 0;
+        var filter = Search.Text.Trim();
+        var stencils = Stencils.Pressed;
         foreach (var decal in _decals)
         {
-            var name = DecalName(decal.Name);
-            if (filter.Length > 0
-                && !decal.Name.ToLowerInvariant().Contains(filter)
-                && !name.ToLowerInvariant().Contains(filter))
+            var exact = filter.Length == 1 && string.Equals(decal.Stencil, filter, StringComparison.OrdinalIgnoreCase);
+            if (stencils && (decal.Stencil == null || filter.Length == 1 && !exact))
                 continue;
 
-            var button = new DecalPreviewButton(56)
+            // The prototype list is repopulated in place on reload.
+            if (!_tiles.TryGetValue(decal.Name, out var cached) || !ReferenceEquals(cached.Source, decal))
             {
-                TextureNormal = _sprite.Frame0(decal.Sprite),
-                Name = decal.Name,
-                ToolTip = name,
-                Modulate = modulate,
-            };
-            button.OnPressed += DecalButtonOnPressed;
+                cached = CreateTile(decal, _sprite);
+                _tiles[decal.Name] = cached;
+            }
 
+            var (_, tile, button) = cached;
+            if (filter.Length > 0 && !decal.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
+                && button.ToolTip?.Contains(filter, StringComparison.OrdinalIgnoreCase) != true)
+                continue;
+
+            if (tile.Parent == null)
+                button.Modulate = _tint;
             if (_selectedDecal == decal.Name)
-            {
-                DecalsGrid.AddChild(new PanelContainer
-                {
-                    PanelOverride = new StyleBoxFlat { BackgroundColor = StyleNano.ButtonColorDefault },
-                    Children = { button },
-                });
-            }
-            else
-            {
-                DecalsGrid.AddChild(button);
-            }
+                _reveal = tile;
+            _results.Add(tile, exact);
         }
+
+        _results.Apply(DecalsGrid);
+        OnCountChanged?.Invoke(DecalsGrid.ChildCount);
     }
 
-    private void OnColorSelected(Color color)
+    private (SprayPainterDecalEntry, PanelContainer, DecalPreviewButton) CreateTile(
+        SprayPainterDecalEntry decal, SpriteSystem sprite)
     {
-        if (!UseCustomColorCheckBox.Pressed)
-            return;
-
-        OnColorChanged?.Invoke(color);
-        UpdateColorButtons();
-    }
-
-    private void UpdateColorButtons()
-    {
-        var modulate = UseCustomColorCheckBox.Pressed ? ColorSelector.Color : Color.White;
-        foreach (var child in DecalsGrid.Children)
+        var button = new DecalPreviewButton(48)
         {
-            switch (child)
-            {
-                case TextureButton:
-                    child.Modulate = modulate;
-                    break;
-                case PanelContainer panel:
-                    foreach (var inner in panel.Children)
-                        inner.Modulate = modulate;
-                    break;
-            }
-        }
-    }
-
-    private void DecalButtonOnPressed(BaseButton.ButtonEventArgs obj)
-    {
-        if (obj.Button.Name is not { } name)
-            return;
-
-        _selectedDecal = name;
-        OnDecalSelected?.Invoke(name);
-        RefreshGrid();
+            TextureNormal = sprite.Frame0(decal.Sprite),
+            ToolTip = DisplayName(decal),
+        };
+        button.OnPressed += _ => OnDecalSelected?.Invoke(decal.Name);
+        var tile = new PanelContainer
+        {
+            Name = decal.Name,
+            SetSize = new Vector2(52),
+            PanelOverride = _selectedDecal == decal.Name ? _active : _normal,
+            Children = { button },
+        };
+        return (decal, tile, button);
     }
 
     public void SetSelectedDecal(string name)
@@ -140,25 +188,65 @@ public sealed partial class SprayPainterDecalsControl : Control
         if (_selectedDecal == name)
             return;
 
+        if (_tiles.TryGetValue(_selectedDecal, out var previous))
+            previous.Tile.PanelOverride = _normal;
+
         _selectedDecal = name;
-        RefreshGrid();
+        if (_tiles.TryGetValue(name, out var cached))
+        {
+            cached.Tile.PanelOverride = _active;
+            _reveal = cached.Tile.Parent == null ? null : cached.Tile;
+            SelectedName = cached.Button.ToolTip ?? name;
+            SelectedIcon = cached.Button.TextureNormal;
+            return;
+        }
+
+        if (_sprite != null && _decals.Find(entry => entry.Name == name) is { } selected)
+        {
+            SelectedName = DisplayName(selected);
+            SelectedIcon = _sprite.Frame0(selected.Sprite);
+        }
     }
 
-    public void SetAngle(int degrees)
-    {
-        AngleSpinBox.OverrideValue(degrees);
-    }
+    public void SetAngle(int degrees) => AngleSpinBox.OverrideValue(degrees);
 
     public void SetColor(Color? color)
     {
         UseCustomColorCheckBox.Pressed = color != null;
-        if (color != null)
-            ColorSelector.Color = color.Value;
-        UpdateColorButtons();
+        var tint = (color ?? Color.White).WithAlpha(1f);
+        if (_tint == tint)
+            return;
+
+        _tint = tint;
+        foreach (var tile in DecalsGrid.Children)
+            tile.GetChild(0).Modulate = tint;
     }
 
-    public void SetSnap(bool snap)
+    public void SetSnap(bool snap) => SnapToTileCheckBox.Pressed = snap;
+    // SCM-end
+}
+
+// SCM-start
+/// <summary>Rotation on screen has the opposite sign to the floor's world-space angle.</summary>
+public sealed class SprayPainterPreview : TextureRect
+{
+    public int Degrees { get; set; }
+
+    protected override void Draw(DrawingHandleScreen handle)
     {
-        SnapToTileCheckBox.Pressed = snap;
+        if (Degrees == 0)
+        {
+            base.Draw(handle);
+            return;
+        }
+
+        var original = handle.GetTransform();
+        var center = (Vector2) PixelSize / 2;
+        var radians = -Degrees * MathF.PI / 180;
+        var scale = 1 / (MathF.Abs(MathF.Cos(radians)) + MathF.Abs(MathF.Sin(radians)));
+        handle.SetTransform(Matrix3x2.CreateScale(scale, center) * Matrix3x2.CreateRotation(radians, center) * original);
+        base.Draw(handle);
+        handle.SetTransform(original);
     }
 }
+// SCM-end

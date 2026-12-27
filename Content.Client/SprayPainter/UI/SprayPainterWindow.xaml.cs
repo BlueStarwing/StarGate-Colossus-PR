@@ -1,5 +1,15 @@
 // SCM-start
+using Content.Client.Stylesheets;
+using Content.Shared.Charges.Components;
+using Robust.Shared.Input;
+using Robust.Shared.Timing;
 using Content.Client._SCM.SprayPainter;
+using Content.Shared._SCM.CCVar;
+using Content.Shared._SCM.SprayPainter;
+using Content.Shared.SprayPainter.Components;
+using Robust.Shared.Configuration;
+using Robust.Client.UserInterface;
+using System.Linq;
 using Content.Shared.SprayPainter;
 using Robust.Client.Graphics;
 using System.Numerics;
@@ -20,36 +30,215 @@ public sealed partial class SprayPainterWindow : DefaultWindow
     [Dependency] private IEntitySystemManager _sysMan = default!;
     private readonly SpriteSystem _spriteSystem;
 
-    public Action<ItemList.ItemListSelectedEventArgs>? OnSpritePicked;
-    public Action<ItemList.ItemListSelectedEventArgs>? OnColorPicked;
-    public Dictionary<string, int> ItemColorIndex = new();
-
-    private Dictionary<string, Color> currentPalette = new();
-    private const string colorLocKeyPrefix = "pipe-painter-color-";
-    private List<SprayPainterEntry> CurrentEntries = new List<SprayPainterEntry>();
-
-    private readonly SpriteSpecifier _colorEntryIconTexture = new SpriteSpecifier.Rsi(
-        new ResPath("Structures/Piping/Atmospherics/pipe.rsi"),
-        "pipeStraight");
+    private const string colorLocKeyPrefix = "spray-painter-color-"; // SCM
 
     // SCM-start
+    [Dependency] private IConfigurationManager _cfg = default!;
+    public Action<int?>? OnSpritePicked;
+    public Action<string, SprayPainterSampleTarget>? OnTintPicked;
+    public Action<SprayPainterSampleTarget, string?>? OnStorageChoice;
+    public Action<SprayPainterSampleTarget>? OnSample;
+    public Action<SprayPainterSampleTarget>? OnRestore;
+    public Action? OnPaletteChanged;
     public Action<string?>? OnVehicleColorPicked;
+    public SprayPainterDecalsControl Decals => DecalsTab;
+
+    private const int PageSize = 8;
+    private const int NameLimit = 40;
+    private int _page;
+    private readonly Dictionary<string, string> _favorites = new();
+    private readonly List<string> _favoriteMatches = new();
+    private readonly List<Button> _favoriteButtons = new(PageSize);
+    private readonly Label _emptyFavorites = new() { ClipText = true, SetWidth = 144 };
+    private string? _editing;
+    private readonly StyleBoxFlat _paintSwatch = Box(Color.White, SCMPalette.Border);
     private readonly List<(TextureRect Layer, bool Accent)> _paintLayers = new();
     private readonly StyleBoxFlat _swatch = new();
     private readonly ColorSelectorStyleBox _brightness = new(ColorSelectorStyleBox.ColorSliderPreset.Value);
     private Color? _selectedVehicleColor;
     private bool _initializedColor;
-    // SCM-end
+    private bool _wall;
+    private bool _secureLocker;
+    private bool _secureCrate;
+    private bool _compact;
+    private bool _short;
+    private int _columns = 3;
+    private Button _tab = default!;
+    private string? _selected;
+    private string? _lastFinish;
+    private bool _refreshCatalog;
+    private Color? _incoming;
+    private Tile? _reveal;
+    private LimitedChargesComponent? _charges;
+    private (int Current, int Max) _lastCharges = (-1, -1);
+    private readonly List<StyleBoxFlat> _bars = new();
+    private readonly List<(Button Button, Color Color)> _samples = new();
+    private readonly List<(Button Tab, TabIcon Icon)> _tabIcons = new();
+    private readonly List<Choice> _choices = new();
+    private readonly Dictionary<string, Tile> _tiles = new();
+    private readonly CatalogResults _results = new();
+    private sealed record Choice(SprayPainterSampleTarget Mode, string Key, string Name, Texture? Base,
+        Texture? Door = null, StorageGroup? Group = null, Color? Color = null, int? Index = null)
+    {
+        public Tile? Card;
+    }
+
+    // Keep matching controls in the tree. GridContainer still counts hidden children when sizing rows.
+    internal sealed class CatalogResults
+    {
+        private readonly List<Control> _order = new();
+        private readonly HashSet<Control> _matches = new();
+
+        private int _priorityCount;
+
+        public void Add(Control tile, bool priority = false)
+        {
+            _matches.Add(tile);
+            if (priority)
+                _order.Insert(_priorityCount++, tile);
+            else
+                _order.Add(tile);
+        }
+
+        public void Apply(GridContainer grid)
+        {
+            for (var i = grid.ChildCount - 1; i >= 0; i--)
+            {
+                if (!_matches.Contains(grid.GetChild(i)))
+                    grid.RemoveChild(i);
+            }
+
+            for (var i = 0; i < _order.Count; i++)
+            {
+                var tile = _order[i];
+                if (tile.Parent == null)
+                    grid.AddChild(tile);
+
+                if (grid.GetChild(i) == tile)
+                    continue;
+
+                tile.SetPositionInParent(i);
+                grid.InvalidateMeasure();
+            }
+
+            _priorityCount = 0;
+            _order.Clear();
+            _matches.Clear();
+        }
+    }
+
+    private SprayPainterSampleTarget Target => _tab == StylesTab ? SprayPainterSampleTarget.Airlocks
+        : _tab == PipesTab ? SprayPainterSampleTarget.Pipes
+        : _tab == DecalTab ? SprayPainterSampleTarget.Decals
+        : _tab == LockersTab ? SprayPainterSampleTarget.Lockers
+        : _tab == CratesTab ? SprayPainterSampleTarget.Crates
+        : _tab == CanistersTab ? SprayPainterSampleTarget.Canisters : SprayPainterSampleTarget.None;
+
+    private SprayPainterSampleTarget StorageTab => _tab == CratesTab || _tab == LockersTab || _tab == CanistersTab
+        ? Target : SprayPainterSampleTarget.None;
+
+    private StorageGroup? Group => _tab == LockersTab
+        ? (_wall ? (_secureLocker ? StorageGroup.SecureWall : StorageGroup.Wall)
+            : (_secureLocker ? StorageGroup.SecureLocker : StorageGroup.Locker))
+        : _tab == CratesTab ? (_secureCrate ? StorageGroup.SecureCrate : StorageGroup.Crate)
+        : _tab == CanistersTab ? StorageGroup.Canister : null;
+
+    private static StyleBoxFlat Box(Color fill, Color edge) => new()
+    {
+        BackgroundColor = fill,
+        BorderColor = edge,
+        BorderThickness = new Thickness(1),
+    };
+
+    private static void Highlight(Button button, bool selected)
+    {
+        button.StyleBoxOverride = selected ? Box(SCMPalette.Selected, SCMPalette.Accent) : null;
+        button.ModulateSelfOverride = selected ? Color.White : null;
+        button.Label.FontColorOverride = selected ? SCMPalette.AccentText : null;
+    }
 
     public SprayPainterWindow()
     {
         RobustXamlLoader.Load(this);
         IoCManager.InjectDependencies(this);
         _spriteSystem = _sysMan.GetEntitySystem<SpriteSystem>();
-        // SCM-start
-        TabContainer.SetTabTitle(StylesTab, Loc.GetString("spray-painter-tab-styles"));
-        TabContainer.SetTabTitle(DecalsTab, Loc.GetString("spray-painter-tab-category-decals"));
-        TabContainer.SetTabTitle(VehicleTab, Loc.GetString("spray-painter-tab-vehicle"));
+        _tab = StylesTab;
+        SetSize = Vector2.Max(MinSize, Vector2.Min(SetSize, UserInterfaceManager.WindowRoot.Size * 0.96f));
+        TopBar.PanelOverride = Box(SCMPalette.PanelRaised, SCMPalette.Border);
+        CatalogPanel.PanelOverride = Box(SCMPalette.Panel, SCMPalette.Border);
+        Tools.PanelOverride = Box(SCMPalette.Panel, SCMPalette.Border);
+        PreviewPanel.PanelOverride = Box(SCMPalette.PanelDeep, SCMPalette.Border);
+        PaintSwatch.PanelOverride = _paintSwatch;
+        ToolIcon.Texture = Frame("Objects/Tools/spray_painter.rsi", "spray_painter");
+        Charges.FontColorOverride = SelectedColorLabel.FontColorOverride = FavoritesTitle.FontColorOverride =
+            NativeIcon.FontColorOverride = SCMPalette.AccentText;
+        FavoritesTitle.Text = "☆  " + FavoritesTitle.Text;
+        Highlight(RestoreOriginal, true);
+        // The small line icons share a 16 x 16 grid. Hide them before shrinking the tab captions.
+        AddTab(DecalTab, [2,2, 14,2, 14,9, 9,14, 2,14, 2,2], [9,14, 9,9, 14,9], [5,5, 10,5], [5,8, 7,8]);
+        AddTab(StylesTab, [2,14, 2,2, 14,2, 14,14, 2,14], [5,14, 5,5, 11,5, 11,14], [8,5, 8,14]);
+        AddTab(PipesTab, [2,6, 6,6, 6,3, 10,3, 10,6, 14,6, 14,10, 10,10, 10,13, 6,13, 6,10, 2,10, 2,6],
+            [2,4, 2,12], [14,4, 14,12], [4,3, 12,3], [4,13, 12,13]);
+        AddTab(CratesTab, [2,4, 14,4, 14,13, 2,13, 2,4], [2,6, 14,6], [4,6, 4,13], [12,6, 12,13],
+            [7,6, 7,8, 9,8, 9,6]);
+        AddTab(LockersTab, [3,2, 13,2, 13,14, 3,14, 3,2], [8,2, 8,14], [5,4, 6,4], [10,4, 11,4],
+            [6,7, 6,10], [10,7, 10,10]);
+        AddTab(CanistersTab, [5,4, 5,2, 11,2, 11,4], [4,6, 5,4, 11,4, 12,6, 12,14, 4,14, 4,6],
+            [4,7, 12,7], [4,11, 12,11]);
+        AddTab(VehicleTab, [2,8, 4,3, 12,3, 14,8, 14,12, 2,12, 2,8, 14,8], [4,10, 6,10], [10,10, 12,10],
+            [4,12, 4,14], [12,12, 12,14]);
+
+        Search.OnTextChanged += _ => Rebuild();
+        Wall.OnPressed += _ => { _wall = Wall.Pressed; Rebuild(); };
+        Secure.OnPressed += _ =>
+        {
+            if (_tab == CratesTab)
+                _secureCrate = Secure.Pressed;
+            else
+                _secureLocker = Secure.Pressed;
+            Rebuild();
+        };
+        KeepStyle.ToolTip = Loc.GetString("spray-painter-door-style");
+        KeepStyle.OnPressed += _ => OnSpritePicked?.Invoke(null);
+        SampleColor.Label.Margin = new Thickness(17, 0, 0, 0);
+        SampleColor.OnPressed += _ => OnSample?.Invoke(SampleColor.Pressed ? Target : SprayPainterSampleTarget.None);
+        RestoreOriginal.OnPressed += _ => Restore();
+        PaintSelector.OnColorChanged += UpdateSwatch;
+        ApplyColor.OnPressed += _ => PickTint(PaintSelector.Color);
+        ResetTint.OnPressed += _ =>
+        {
+            if (_tab == DecalTab)
+                Decals.OnColorChanged?.Invoke(null);
+            else
+                PickTint(Color.White);
+        };
+        Decals.OnCustomColor = enabled => Decals.OnColorChanged?.Invoke(enabled ? PaintSelector.Color : null);
+        Decals.OnCountChanged = UpdateCount;
+        ShowRGB.OnPressed += _ => SetPaletteView(false);
+        ShowPalette.OnPressed += _ => SetPaletteView(true);
+        foreach (var hex in new[] { "#FFFFFF", "#AEBDC8", "#384449", "#F25557", "#FF953B", "#F7D451",
+                     "#8BD456", "#35C6A8", "#50CBF4", "#537DFA", "#AC7CFF", "#FF6FB0" })
+            AddSample(QuickColors, Color.FromHex(hex));
+        foreach (var value in new[] { 1f, 0.76f, 0.52f, 0.30f })
+        {
+            foreach (var hex in new[] { "#FFFFFF", "#FF6979", "#FFAB4E", "#FFE172", "#85DE7B", "#4EDECF", "#5EB2FF", "#BB86FF" })
+            {
+                var rgb = Color.FromHex(hex);
+                AddSample(PaletteGrid, new Color(rgb.R * value, rgb.G * value, rgb.B * value));
+            }
+        }
+
+        FavoriteName.IsValid = ValidName;
+        FavoriteName.OnTextEntered += _ => FinishEdit(true);
+        SaveFavorite.OnPressed += _ => FinishEdit(true);
+        CancelName.OnPressed += _ => FinishEdit(false);
+        Favorite.OnPressed += _ => ToggleFavorite();
+        RenameFavorite.OnPressed += _ => BeginEdit(CurrentColor.ToHexNoAlpha());
+        FavoriteSearch.OnTextChanged += _ => ShowFavorites(0);
+        PrevFavorites.OnPressed += _ => ShowFavorites(_page - 1);
+        NextFavorites.OnPressed += _ => ShowFavorites(_page + 1);
+        LoadFavorites();
+        ShowFavorites(0);
         VehicleSwatch.PanelOverride = _swatch;
         AddVehiclePreview();
         VehicleBrightness.BackgroundStyleBoxOverride = _brightness;
@@ -59,11 +248,150 @@ public sealed partial class SprayPainterWindow : DefaultWindow
         VehicleHex.OnTextEntered += _ => SelectColor();
         SelectVehicleColor.OnPressed += _ => SelectColor();
         ClearVehicleColor.OnPressed += _ => OnVehicleColorPicked?.Invoke(null);
-        // SCM-end
     }
 
-    // SCM-start
-    public SprayPainterDecalsControl Decals => DecalsTab;
+    private void AddTab(Button tab, params int[][] paths)
+    {
+        var lines = new List<Vector2>();
+        foreach (var path in paths)
+        {
+            for (var i = 2; i < path.Length; i += 2)
+            {
+                lines.Add(new Vector2(path[i - 2], path[i - 1]));
+                lines.Add(new Vector2(path[i], path[i + 1]));
+            }
+        }
+
+        var icon = new TabIcon(tab, lines.ToArray())
+        {
+            MouseFilter = MouseFilterMode.Ignore,
+            SetSize = new Vector2(16),
+            HorizontalAlignment = HAlignment.Left,
+            VerticalAlignment = VAlignment.Center,
+        };
+        tab.AddChild(icon);
+        _tabIcons.Add((tab, icon));
+        tab.OnPressed += _ => SwitchTab(tab);
+    }
+
+    private sealed class TabIcon(Button tab, Vector2[] lines) : Control
+    {
+        private readonly Vector2[] _points = new Vector2[lines.Length];
+        private float _scale;
+
+        protected override void Draw(DrawingHandleScreen handle)
+        {
+            if (_scale != UIScale)
+            {
+                _scale = UIScale;
+                for (var i = 0; i < lines.Length; i++)
+                    _points[i] = lines[i] * _scale;
+            }
+
+            handle.DrawPrimitives(DrawPrimitiveTopology.LineList, _points, tab.Label.FontColorOverride ?? Color.LightGray);
+        }
+    }
+
+    private Texture Frame(string path, string state)
+        => _spriteSystem.Frame0(new SpriteSpecifier.Rsi(new ResPath(path), state));
+
+    public void SetCharges(LimitedChargesComponent? charges)
+    {
+        _charges = charges;
+        UpdateMeter();
+    }
+
+    protected override void FrameUpdate(FrameEventArgs args)
+    {
+        base.FrameUpdate(args);
+        // Charges replicate separately from the painter. Only redraw when either value changes.
+        UpdateMeter();
+        if (_reveal != null && Standard.Visible && Catalog.IsArrangeValid && _reveal.Height > 0)
+        {
+            Reveal(CatalogScroll, _reveal);
+            _reveal = null;
+        }
+    }
+
+    internal static void Reveal(ScrollContainer scroll, Control tile)
+    {
+        var top = tile.Position.Y;
+        var bottom = top + tile.Height;
+        if (top < scroll.VScroll)
+            scroll.VScroll = top;
+        else if (bottom > scroll.VScroll + scroll.Height)
+            scroll.VScroll = bottom - scroll.Height;
+    }
+
+    private void UpdateMeter()
+    {
+        if (_charges == null)
+        {
+            _lastCharges = (-1, -1);
+            Meter.Visible = Charges.Visible = false;
+            return;
+        }
+
+        var current = _charges.Charges;
+        var max = _charges.MaxCharges;
+        if (_lastCharges == (current, max))
+            return;
+
+        _lastCharges = (current, max);
+        Meter.Visible = !_compact;
+        Charges.Visible = true;
+        Charges.Text = $"{current} / {max}";
+        var total = Math.Clamp(max, 1, 10);
+        if (_bars.Count != total)
+        {
+            Meter.RemoveAllChildren();
+            _bars.Clear();
+            for (var i = 0; i < total; i++)
+            {
+                var bar = new StyleBoxFlat();
+                _bars.Add(bar);
+                Meter.AddChild(new PanelContainer { PanelOverride = bar, SetSize = new Vector2(7, 14) });
+            }
+        }
+
+        for (var i = 0; i < total; i++)
+            _bars[i].BackgroundColor = i * (long) max < current * (long) total ? SCMPalette.AccentText : SCMPalette.Border;
+    }
+
+    protected override void Resized()
+    {
+        base.Resized();
+        if (_tab == null)
+            return;
+
+        _compact = Size.X < 760;
+        _short = Size.Y < 604;
+        Tools.SetWidth = _compact ? 282 : 326;
+        Meter.Visible = !_compact && _charges != null;
+        FavoritesTitle.Visible = !_compact;
+        ToolIcon.Visible = !_compact;
+        foreach (var (tab, icon) in _tabIcons)
+        {
+            icon.Visible = !_compact;
+            tab.Label.Margin = new Thickness(_compact ? 0 : 19, 0, 0, 0);
+        }
+        Preview.SetSize = new Vector2(_short ? 54 : 88);
+        var columns = Math.Max(2, (int) (Size.X - Tools.SetWidth - 68) / 135);
+        if (_columns != columns)
+        {
+            _columns = columns;
+            Catalog.Columns = columns;
+        }
+
+        LayoutTiles();
+    }
+
+    private void LayoutTiles()
+    {
+        var width = Math.Clamp((int) (Size.X - Tools.SetWidth - 68) / _columns - 5, 96, 155);
+        foreach (var tile in _tiles.Values)
+            tile.SetSize = new Vector2(width, _short ? 82 : 108);
+    }
 
     private void AddVehiclePreview()
     {
@@ -77,6 +405,574 @@ public sealed partial class SprayPainterWindow : DefaultWindow
             if (state is "paint" or "cover_paint" or "door_paint" or "accent" or "cover_accent")
                 _paintLayers.Add((layer, state is "accent" or "cover_accent"));
         }
+    }
+
+    public void Populate(List<SprayPainterEntry> entries, SprayPainterComponent painter)
+    {
+        for (var index = 0; index < entries.Count; index++)
+        {
+            var entry = entries[index];
+            var key = $"spray-painter-style-{entry.Name}";
+            var name = IoCManager.Resolve<ILocalizationManager>().TryGetString(key, out var localized) ? localized : entry.Name;
+            _choices.Add(new Choice(SprayPainterSampleTarget.Airlocks, entry.Name, name, entry.Icon, Index: index));
+        }
+
+        var pipe = Frame("Structures/Piping/Atmospherics/pipe.rsi", "pipeStraight");
+        foreach (var (key, color) in painter.ColorPalette)
+            _choices.Add(new Choice(SprayPainterSampleTarget.Pipes, key, GetColorLocString(key), pipe, Color: color));
+
+        foreach (var (key, style) in StorageFinish.Catalog)
+        {
+            var body = Frame(style.Path, style.Base);
+            var door = style.Group == StorageGroup.Canister ? null : Frame(style.Path, style.Closed);
+            _choices.Add(new Choice(StorageFinish.Category(style.Group), key,
+                Loc.GetString($"spray-painter-finish-{key}"), body, door, style.Group));
+        }
+
+        var initial = painter.StorageMode switch
+        {
+            SprayPainterSampleTarget.Lockers => LockersTab,
+            SprayPainterSampleTarget.Crates => CratesTab,
+            SprayPainterSampleTarget.Canisters => CanistersTab,
+            _ => StylesTab,
+        };
+        SwitchTab(painter.DecalMode == DecalPaintMode.Off ? initial : DecalTab, true);
+    }
+
+    private void SwitchTab(Button button, bool initial = false)
+    {
+        if (!initial && button == _tab)
+            return;
+
+        if (_tab == DecalTab && Decals.Painting)
+            Decals.OnDrawMode?.Invoke(DecalPaintMode.Off);
+        else if (SampleColor.Pressed)
+            OnSample?.Invoke(SprayPainterSampleTarget.None);
+
+        FinishEdit(false);
+        var previous = StorageTab;
+        _tab = button;
+        _incoming = null;
+        _lastFinish = null;
+        _selected = null;
+        foreach (var (tab, _) in _tabIcons)
+            Highlight(tab, tab == button);
+
+        DecalsTab.Visible = button == DecalTab;
+        var vehicle = button == VehicleTab;
+        Vehicle.Visible = vehicle;
+        Favorite.Disabled = RenameFavorite.Disabled = false;
+        Standard.Visible = !vehicle && !DecalsTab.Visible;
+        PreviewPanel.Visible = SampleColor.Visible = PaintActions.Visible = RestoreOriginal.Visible = !vehicle;
+        SelectVehicleColor.Visible = ClearVehicleColor.Visible = vehicle;
+        KeepStyle.Visible = button == StylesTab;
+        Wall.Visible = button == LockersTab;
+        Secure.Visible = Wall.Visible || button == CratesTab;
+        Search.Text = string.Empty;
+        ResetTint.Visible = button != PipesTab;
+        RestoreOriginal.Text = "↶  " + Loc.GetString(button == DecalTab ? "spray-painter-reset-decal" : "spray-painter-restore");
+        PaintSelector.IsAlphaVisible = DecalsTab.Visible;
+        ShowRGB.Text = vehicle ? Loc.GetString("spray-painter-wheel") : "RGB";
+        SampleColor.ToolTip = Loc.GetString(button == DecalTab ? "spray-painter-decal-sampling" : "spray-painter-sample-prompt");
+        CatalogCount.ToolTip = button == CanistersTab ? Loc.GetString("spray-painter-canister-body") : null;
+        SetPaletteView(false);
+        if (DecalsTab.Visible)
+            DecalsTab.ShowCatalog();
+        else if (vehicle)
+        {
+            CatalogCount.Text = Loc.GetString("spray-painter-vehicle-coupe");
+            PreviewVehicleColor();
+        }
+
+        _refreshCatalog = Standard.Visible;
+        if (!initial && previous != StorageTab)
+            OnStorageChoice?.Invoke(StorageTab, null);
+        else
+            OnPaletteChanged?.Invoke();
+    }
+
+    private void SetPaletteView(bool palette)
+    {
+        PaletteGrid.Visible = palette;
+        WheelBox.Visible = !palette && _tab == VehicleTab;
+        PaintSelector.Visible = !palette && _tab != VehicleTab;
+        Highlight(ShowRGB, !palette);
+        Highlight(ShowPalette, palette);
+        Adjust.VScroll = 0;
+    }
+
+    private void Restore()
+    {
+        _incoming = null;
+        if (_tab == DecalTab)
+        {
+            Decals.OnColorChanged?.Invoke(null);
+            Decals.OnAngleChanged?.Invoke(0);
+            Decals.OnSnapChanged?.Invoke(true);
+        }
+        else if (StorageTab != SprayPainterSampleTarget.None)
+            OnStorageChoice?.Invoke(StorageTab, string.Empty);
+        else
+            OnRestore?.Invoke(Target);
+    }
+
+    private void Rebuild()
+    {
+        if (!Standard.Visible)
+            return;
+
+        Wall.Pressed = _wall;
+        Secure.Pressed = _tab == CratesTab ? _secureCrate : _secureLocker;
+        _tiles.Clear();
+        _reveal = null;
+        CatalogScroll.VScroll = 0;
+        var query = Search.Text.Trim();
+        foreach (var choice in _choices)
+        {
+            if (choice.Mode != Target || choice.Group != Group ||
+                !(choice.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                  choice.Key.Contains(query, StringComparison.OrdinalIgnoreCase)))
+                continue;
+
+            var tile = choice.Card ??= CreateTile(choice);
+            tile.Select(_selected == choice.Key);
+            if (_selected == choice.Key)
+                _reveal = tile;
+            _tiles.Add(choice.Key, tile);
+            _results.Add(tile);
+        }
+
+        _results.Apply(Catalog);
+        LayoutTiles();
+        UpdateCount(_tiles.Count);
+    }
+
+    private Tile CreateTile(Choice choice)
+    {
+        var tile = new Tile(choice);
+        tile.OnPressed += _ =>
+        {
+            if (choice.Index is { } index)
+                OnSpritePicked?.Invoke(index);
+            else if (choice.Color != null)
+                OnTintPicked?.Invoke(choice.Key, SprayPainterSampleTarget.Pipes);
+            else
+                OnStorageChoice?.Invoke(choice.Mode, choice.Key);
+        };
+        return tile;
+    }
+
+    private void UpdateCount(int count)
+    {
+        CatalogCount.Text = count == 0 ? Loc.GetString("spray-painter-empty-catalog")
+            : Loc.GetString("spray-painter-count", ("count", count));
+    }
+
+    private sealed class Tile : ContainerButton
+    {
+        private readonly StyleBoxFlat _box = Box(SCMPalette.Panel, SCMPalette.Border);
+        private readonly Label _name;
+        private readonly Label _tick;
+        private bool? _highlighted;
+
+        public Tile(Choice choice)
+        {
+            Name = choice.Key;
+            ToolTip = choice.Name;
+            StyleBoxOverride = _box;
+            ModulateSelfOverride = Color.White;
+            var content = new BoxContainer
+            {
+                Orientation = BoxContainer.LayoutOrientation.Vertical,
+                SeparationOverride = 2,
+                Margin = new Thickness(4),
+                MouseFilter = MouseFilterMode.Ignore,
+            };
+            var layers = new Control { VerticalExpand = true, MouseFilter = MouseFilterMode.Ignore };
+            foreach (var frame in new[] { choice.Base, choice.Door })
+            {
+                if (frame == null)
+                    continue;
+
+                layers.AddChild(new TextureRect
+                {
+                    Texture = frame,
+                    Stretch = TextureRect.StretchMode.KeepAspectCentered,
+                    CanShrink = true,
+                    MaxSize = new Vector2(64),
+                    SetWidth = 64,
+                    HorizontalAlignment = HAlignment.Center,
+                    Modulate = choice.Color ?? Color.White,
+                    MouseFilter = MouseFilterMode.Ignore,
+                });
+            }
+
+            content.AddChild(layers);
+            _name = new Label { Text = choice.Name, ClipText = true, Align = Label.AlignMode.Center };
+            content.AddChild(_name);
+            AddChild(content);
+            _tick = new Label
+            {
+                Text = "✓",
+                FontColorOverride = SCMPalette.AccentText,
+                HorizontalAlignment = HAlignment.Right,
+                VerticalAlignment = VAlignment.Top,
+                Margin = new Thickness(4, 1),
+            };
+            AddChild(_tick);
+            if (choice.Color is { } swatch)
+            {
+                AddChild(new PanelContainer
+                {
+                    PanelOverride = Box(swatch, Color.LightGray),
+                    SetSize = new Vector2(16),
+                    HorizontalAlignment = HAlignment.Left,
+                    VerticalAlignment = VAlignment.Top,
+                    Margin = new Thickness(5),
+                    MouseFilter = MouseFilterMode.Ignore,
+                });
+            }
+        }
+
+        public void Select(bool selected)
+        {
+            if (_highlighted == selected)
+                return;
+
+            _highlighted = selected;
+            _tick.Visible = selected;
+            _name.FontColorOverride = selected ? SCMPalette.AccentText : null;
+            DrawModeChanged();
+        }
+
+        protected override void DrawModeChanged()
+        {
+            base.DrawModeChanged();
+            if (_tick == null)
+                return;
+
+            _box.BackgroundColor = _tick.Visible ? SCMPalette.Selected :
+                DrawMode == DrawModeEnum.Normal ? SCMPalette.Panel : SCMPalette.ButtonHover;
+            _box.BorderColor = _tick.Visible ? SCMPalette.AccentText :
+                DrawMode == DrawModeEnum.Normal ? SCMPalette.Border : SCMPalette.Accent;
+        }
+    }
+
+    public void SetPalette(SprayPainterComponent painter)
+    {
+        var target = Target;
+        var cost = target switch
+        {
+            SprayPainterSampleTarget.Decals => painter.DecalChargeCost,
+            SprayPainterSampleTarget.Airlocks => painter.AirlockChargeCost,
+            SprayPainterSampleTarget.Pipes => painter.PipeChargeCost,
+            SprayPainterSampleTarget.None => painter.VehicleChargeCost,
+            _ => painter.StorageChargeCost,
+        };
+        Cost.Text = Loc.GetString("spray-painter-cost", ("cost", cost));
+        if (_tab == VehicleTab)
+            return;
+
+        Choice? choice = null;
+        var color = Color.White;
+        string? title = null;
+        Texture? icon = null;
+        if (StorageTab != SprayPainterSampleTarget.None)
+        {
+            var (key, tint) = painter.StorageChoice(target);
+            color = tint;
+            if (key.Length > 0)
+                choice = _choices.Find(c => c.Mode == target && c.Key == key);
+            if (_lastFinish != key && choice?.Group is { } group && group != Group)
+            {
+                if (_tab == LockersTab)
+                {
+                    _secureLocker = group is StorageGroup.SecureLocker or StorageGroup.SecureWall;
+                    _wall = group is StorageGroup.Wall or StorageGroup.SecureWall;
+                }
+                else if (_tab == CratesTab)
+                    _secureCrate = group == StorageGroup.SecureCrate;
+                _refreshCatalog = true;
+            }
+            _lastFinish = key;
+        }
+        else if (_tab == StylesTab)
+        {
+            color = painter.AirlockColor;
+            if (!painter.KeepAirlockStyle)
+                choice = _choices.Find(c => c.Index == painter.Index);
+            else if (!painter.RestoreAirlock)
+                title = Loc.GetString("spray-painter-keep-style");
+            Highlight(KeepStyle, title != null);
+        }
+        else if (_tab == PipesTab && !painter.RestorePipe)
+        {
+            if (painter.TryGetPaintColor(painter.PickedColor, out var pipeColor))
+            {
+                color = pipeColor;
+                choice = _choices.Find(c => c.Mode == target && c.Key == painter.PickedColor);
+                title = choice?.Name ?? Loc.GetString("spray-painter-custom");
+            }
+            else
+                title = GetColorLocString(null);
+            icon = choice?.Base ?? _choices.Find(c => c.Mode == target)?.Base;
+        }
+        else if (_tab == DecalTab)
+        {
+            color = painter.SelectedDecalColor ?? Color.White;
+            title = Decals.SelectedName;
+            icon = Decals.SelectedIcon;
+        }
+
+        var previous = _selected;
+        _selected = choice?.Key;
+        if (_refreshCatalog)
+        {
+            _refreshCatalog = false;
+            Rebuild();
+        }
+        else if (_selected != previous)
+        {
+            if (previous != null && _tiles.TryGetValue(previous, out var old))
+                old.Select(false);
+            if (_selected != null && _tiles.TryGetValue(_selected, out var current))
+            {
+                current.Select(true);
+                _reveal = current;
+            }
+        }
+
+        SampleColor.Pressed = painter.Sampling != SprayPainterSampleTarget.None;
+        Family.Text = SampleColor.Pressed ? Loc.GetString("spray-painter-sampling") :
+            choice?.Group is { } family && family != StorageGroup.Canister
+                ? Loc.GetString($"spray-painter-group-{family.ToString().ToLowerInvariant()}") : _tab.Text;
+        SelectedStyle.Text = choice?.Name ?? title ?? Loc.GetString("spray-painter-storage-original");
+        SelectedStyle.ToolTip = SelectedStyle.Text;
+        PaintPreview.Texture = choice?.Base ?? icon;
+        FinishPreview.Texture = choice?.Door;
+        NativeIcon.Visible = PaintPreview.Texture == null;
+        PaintPreview.Degrees = _tab == DecalTab ? painter.SelectedDecalAngle : 0;
+        if (_incoming != color || PaintSelector.Color != color)
+        {
+            _incoming = color;
+            PaintSelector.Color = color;
+            UpdateSwatch(color);
+        }
+    }
+
+    private static bool ValidName(string name) => name.Length <= NameLimit && !name.Any(char.IsControl);
+
+    private void LoadFavorites()
+    {
+        _favorites.Clear();
+        // One opaque RGB value per line, followed by its optional display name.
+        foreach (var line in _cfg.GetCVar(SCMCVars.SprayPainterFavorites).Split('\n'))
+        {
+            if (line.Length < 7 || !ValidName(line[7..]) || !Color.TryFromHex(line.AsSpan(0, 7), out var color))
+                continue;
+
+            _favorites[color.ToHexNoAlpha()] = line[7..];
+        }
+    }
+
+    private Color CurrentColor => _tab == VehicleTab && SprayPainterVehicleColorMessage.TryParse(VehicleHex.Text, out var tint)
+        ? tint : PaintSelector.Color;
+
+    private void PickTint(Color color)
+    {
+        if (_tab == VehicleTab)
+        {
+            VehicleHex.Text = color.ToHexNoAlpha();
+            PreviewVehicleColor();
+            return;
+        }
+
+        PaintSelector.Color = color;
+        UpdateSwatch(color);
+        if (_tab == DecalTab)
+            Decals.OnColorChanged?.Invoke(color);
+        else
+            OnTintPicked?.Invoke(color.ToHexNoAlpha(), Target);
+    }
+
+    private void UpdateSwatch(Color color)
+    {
+        if (_tab != VehicleTab)
+        {
+            _paintSwatch.BackgroundColor = color.WithAlpha(1f);
+            PaintPreview.Modulate = FinishPreview.Modulate = color;
+            SelectedColorLabel.Text = color.ToHexNoAlpha();
+        }
+
+        foreach (var (button, sample) in _samples)
+        {
+            if (button.StyleBoxOverride is not StyleBoxFlat box)
+                continue;
+
+            var selected = sample == color.WithAlpha(1f);
+            box.BorderColor = selected ? SCMPalette.AccentText : SCMPalette.Border;
+            button.Text = selected ? "✓" : null;
+        }
+
+        var saved = _favorites.ContainsKey(color.ToHexNoAlpha());
+        Favorite.Text = Loc.GetString(saved ? "spray-painter-unfavorite" : "spray-painter-favorite");
+        RenameFavorite.Visible = saved;
+    }
+
+    private void AddSample(Control parent, Color color)
+    {
+        var button = new Button
+        {
+            ToolTip = color.ToHexNoAlpha(),
+            HorizontalExpand = true,
+            StyleBoxOverride = Box(color, SCMPalette.Border),
+            ModulateSelfOverride = Color.White,
+        };
+        button.Label.FontColorOverride = color.R * 0.299f + color.G * 0.587f + color.B * 0.114f > 0.55f
+            ? SCMPalette.PanelDeep : Color.White;
+        if (parent == PaletteGrid)
+            button.SetSize = new Vector2(28, 29);
+
+        button.OnPressed += _ => PickTint(_tab == DecalTab ? color.WithAlpha(PaintSelector.Color.A) : color);
+        _samples.Add((button, color));
+        parent.AddChild(button);
+    }
+
+    private void ToggleFavorite()
+    {
+        if (Favorite.Disabled)
+            return;
+
+        FinishEdit(false);
+        var hex = CurrentColor.ToHexNoAlpha();
+        LoadFavorites();
+        if (!_favorites.Remove(hex))
+            _favorites.Add(hex, string.Empty);
+
+        SaveFavorites(hex);
+    }
+
+    private void BeginEdit(string hex)
+    {
+        if (!_favorites.TryGetValue(hex, out var name))
+            return;
+
+        _editing = hex;
+        FavoriteSearch.Visible = false;
+        RenameRow.Visible = true;
+        FavoriteName.Text = name;
+        FavoriteName.GrabKeyboardFocus();
+    }
+
+    private void FinishEdit(bool save)
+    {
+        if (_editing is not { } hex)
+            return;
+
+        _editing = null;
+        RenameRow.Visible = false;
+        FavoriteSearch.Visible = true;
+        if (!save)
+            return;
+
+        LoadFavorites();
+        var name = FavoriteName.Text.Trim();
+        if (!_favorites.ContainsKey(hex) || !ValidName(name))
+            return;
+
+        _favorites[hex] = name;
+        SaveFavorites(hex);
+    }
+
+    private void SaveFavorites(string hex)
+    {
+        _cfg.SetCVar(SCMCVars.SprayPainterFavorites, string.Join("\n", _favorites.Select(pair => pair.Key + pair.Value)));
+        _cfg.SaveToFile();
+        FavoriteSearch.Text = string.Empty;
+        ShowFavorites(_page, hex);
+        UpdateSwatch(CurrentColor);
+    }
+
+    private void ShowFavorites(int page, string? focus = null)
+    {
+        var query = FavoriteSearch.Text.Trim();
+        _favoriteMatches.Clear();
+        foreach (var (hex, name) in _favorites)
+        {
+            if (query.Length == 0 || hex.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || name.Contains(query, StringComparison.OrdinalIgnoreCase))
+                _favoriteMatches.Add(hex);
+        }
+
+        var selected = focus == null ? -1 : _favoriteMatches.IndexOf(focus);
+        if (selected >= 0)
+            page = selected / PageSize;
+
+        var count = _favoriteMatches.Count;
+        _page = Math.Clamp(page, 0, Math.Max(0, count - 1) / PageSize);
+        PrevFavorites.Visible = NextFavorites.Visible = count > PageSize;
+        PrevFavorites.Disabled = _page == 0;
+        NextFavorites.Disabled = (_page + 1) * PageSize >= count;
+        var start = _page * PageSize;
+        var shown = Math.Min(PageSize, count - start);
+        if (shown == 0)
+        {
+            _emptyFavorites.Text = Loc.GetString(_favorites.Count == 0 ? "spray-painter-empty" : "spray-painter-no-match");
+            if (_emptyFavorites.Parent == null)
+            {
+                Favorites.RemoveAllChildren();
+                Favorites.AddChild(_emptyFavorites);
+            }
+            return;
+        }
+
+        _emptyFavorites.Orphan();
+        while (Favorites.ChildCount > shown)
+            Favorites.RemoveChild(Favorites.ChildCount - 1);
+
+        for (var i = 0; i < shown; i++)
+        {
+            if (i == _favoriteButtons.Count)
+                _favoriteButtons.Add(CreateFavoriteButton());
+
+            var button = _favoriteButtons[i];
+            var hex = _favoriteMatches[start + i];
+            if (button.Name != hex)
+            {
+                button.Name = hex;
+                button.StyleBoxOverride = Box(Color.FromHex(hex), SCMPalette.Border);
+            }
+
+            var name = _favorites[hex];
+            button.ToolTip = string.IsNullOrEmpty(name) ? hex : $"{name}  {hex}";
+            if (button.Parent == null)
+                Favorites.AddChild(button);
+        }
+    }
+
+    private Button CreateFavoriteButton()
+    {
+        var button = new Button
+        {
+            SetSize = new Vector2(29, 27),
+            ModulateSelfOverride = Color.White,
+            EnableAllKeybinds = true,
+        };
+        button.OnPressed += args =>
+        {
+            if (button.Name is not { } hex)
+                return;
+
+            if (args.Event.Function == EngineKeyFunctions.UIRightClick)
+                BeginEdit(hex);
+            else if (args.Event.Function == EngineKeyFunctions.UIClick)
+            {
+                FinishEdit(false);
+                var color = Color.FromHex(hex);
+                PickTint(_tab == DecalTab ? color.WithAlpha(PaintSelector.Color.A) : color);
+            }
+        };
+        return button;
     }
 
     public void SetVehicleColor(Color? color)
@@ -106,6 +1002,8 @@ public sealed partial class SprayPainterWindow : DefaultWindow
     {
         var valid = SprayPainterVehicleColorMessage.TryParse(VehicleHex.Text, out var tint);
         VehicleError.Visible = !valid;
+        if (_tab == VehicleTab)
+            Favorite.Disabled = RenameFavorite.Disabled = !valid;
         SelectVehicleColor.Disabled = !valid || tint == _selectedVehicleColor;
         if (!valid)
             return;
@@ -119,6 +1017,8 @@ public sealed partial class SprayPainterWindow : DefaultWindow
 
         _brightness.SetBaseColor(new Vector4(VehicleWheel.Hue, VehicleWheel.Saturation, 1, 1));
         _swatch.BackgroundColor = tint;
+        if (_tab == VehicleTab)
+            UpdateSwatch(tint);
         var accent = Color.InterpolateBetween(Color.White, tint, 0.75f);
         foreach (var (layer, partialTint) in _paintLayers)
             layer.Modulate = partialTint ? accent : tint;
@@ -139,62 +1039,12 @@ public sealed partial class SprayPainterWindow : DefaultWindow
     private static string GetColorLocString(string? colorKey)
     {
         if (string.IsNullOrEmpty(colorKey))
-            return Loc.GetString("pipe-painter-no-color-selected");
+            return Loc.GetString("spray-painter-unselected"); // SCM
         var locKey = colorLocKeyPrefix + colorKey;
 
         if (!IoCManager.Resolve<ILocalizationManager>().TryGetString(locKey, out var locString))
             locString = colorKey;
 
         return locString;
-        }
-
-    public string? IndexToColorKey(int index)
-    {
-        return (string?) ColorList[index].Metadata;
-    }
-
-    public void Populate(List<SprayPainterEntry> entries, int selectedStyle, string? selectedColorKey, Dictionary<string, Color> palette)
-    {
-        // Only clear if the entries change. Otherwise the list would "jump" after selecting an item
-        if (!CurrentEntries.Equals(entries))
-        {
-            CurrentEntries = entries;
-            SpriteList.Clear();
-            foreach (var entry in entries)
-            {
-                SpriteList.AddItem(entry.Name, entry.Icon);
-            }
-        }
-
-        if (!currentPalette.Equals(palette))
-        {
-            currentPalette = palette;
-            ItemColorIndex.Clear();
-            ColorList.Clear();
-
-            foreach (var color in palette)
-            {
-                var locString = GetColorLocString(color.Key);
-                var item = ColorList.AddItem(locString, _spriteSystem.Frame0(_colorEntryIconTexture));
-                item.IconModulate = color.Value;
-                item.Metadata = color.Key;
-
-                ItemColorIndex.Add(color.Key, ColorList.IndexOf(item));
-            }
-        }
-
-        // Disable event so we don't send a new event for pre-selectedStyle entry and end up in a loop
-
-        if (selectedColorKey != null)
-        {
-            var index = ItemColorIndex[selectedColorKey];
-            ColorList.OnItemSelected -= OnColorPicked;
-            ColorList[index].Selected = true;
-            ColorList.OnItemSelected += OnColorPicked;
-        }
-
-        SpriteList.OnItemSelected -= OnSpritePicked;
-        SpriteList[selectedStyle].Selected = true;
-        SpriteList.OnItemSelected += OnSpritePicked;
     }
 }

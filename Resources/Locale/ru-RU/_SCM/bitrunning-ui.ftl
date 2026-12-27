@@ -1,0 +1,31 @@
+﻿scm-bitrun-ui-title = Битран
+scm-bitrun-ui-terminal = Терминал битрана
+scm-bitrun-ui-pod = Капсула битрана
+scm-bitrun-ui-mission = ТРЕНИРОВКА «АРХИВ»
+scm-bitrun-ui-crew = Места { $count } / 4
+scm-bitrun-ui-waiting = Запрос состояния…
+scm-bitrun-ui-idle = Ожидание набора
+scm-bitrun-ui-recruiting = Идёт набор
+scm-bitrun-ui-preparing = Подготовка архива
+scm-bitrun-ui-running = До конца сеанса
+scm-bitrun-ui-recovering = Восстановление
+scm-bitrun-ui-finishing = Завершение очистки
+scm-bitrun-ui-busy = Сервер занят
+scm-bitrun-ui-offline = Нет связи
+
+scm-bitrun-ui-retrieve = Заберите переносной модуль в дальнем конце архива.
+scm-bitrun-ui-deliver = Вернитесь ко входу и примените модуль на приёмнике.
+scm-bitrun-ui-exit = Чтобы вернуться в тело, используйте действие отключения.
+
+scm-bitrun-ui-start = На вход первого участника даётся 60 секунд. Остальные могут присоединиться позже.
+scm-bitrun-ui-find-terminal = Откройте набор на терминале в пределах 5 м на той же платформе.
+scm-bitrun-ui-find-pod = Для входа используйте свободную капсулу в радиусе 5 м от терминала.
+scm-bitrun-ui-first = Первое подключение запустит тренировку. Ваше тело останется в капсуле.
+scm-bitrun-ui-body = Во время сеанса вы управляете аватаром. Ваше тело остаётся в капсуле.
+scm-bitrun-ui-full = Все четыре места на этот сеанс использованы.
+scm-bitrun-ui-occupied = Капсула занята. Выберите свободную.
+scm-bitrun-ui-check-power = Проверьте питание и крепление оборудования.
+scm-bitrun-ui-other = Сейчас работает другой комплекс. Дождитесь окончания сеанса.
+scm-bitrun-ui-reset = После очистки архива можно будет снова открыть набор.
+scm-bitrun-ui-recruit = Открыть набор
+scm-bitrun-ui-connect = Подключиться

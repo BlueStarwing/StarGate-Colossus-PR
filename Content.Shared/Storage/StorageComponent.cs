@@ -286,7 +286,9 @@ namespace Content.Shared.Storage
         Open,
         HasContents,
         StorageUsed,
-        Capacity
+        Capacity,
+        PaintFinish, // SCM
+        PaintTint, // SCM
     }
 
     [Serializable, NetSerializable]

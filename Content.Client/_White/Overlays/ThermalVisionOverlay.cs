@@ -31,7 +31,6 @@ public sealed partial class ThermalVisionOverlay : Overlay
 
     private static readonly ProtoId<ShaderPrototype> ThermalShader = "ThermalVision"; // SCM: Goobstation thermal shader
 
-    public override bool RequestScreenTexture => true;
     public override OverlaySpace Space => OverlaySpace.WorldSpace;
 
     private readonly List<ThermalVisionRenderEntry> _entries = [];
@@ -57,7 +56,7 @@ public sealed partial class ThermalVisionOverlay : Overlay
 
     protected override void Draw(in OverlayDrawArgs args)
     {
-        if (ScreenTexture is null || Comp is null)
+        if (Comp is null) // SCM
             return;
 
         var worldHandle = args.WorldHandle;

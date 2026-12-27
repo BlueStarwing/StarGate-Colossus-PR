@@ -49,7 +49,7 @@ public sealed partial class CEZGridSyncSystem : VirtualController
         base.Initialize();
 
         SubscribeLocalEvent<CEZGridComponent, CEGridAddedIntoZNetworkEvent>(OnGridLinked);
-        SubscribeLocalEvent<CEZGridComponent, CEGridRemovedFromZNetworkEvent>(OnGridUnlinked);
+        SubscribeLocalEvent<TransformComponent, CEGridRemovedFromZNetworkEvent>(OnGridUnlinked); // SCM: the grid lost CEZGrid, and cables already listen on MapGrid.
 
         SubscribeLocalEvent<CEZGridComponent, MoveEvent>(OnGridMoved);
         SubscribeLocalEvent<CEZGridComponent, MassDataChangedEvent>(OnMassChanged);
@@ -98,12 +98,8 @@ public sealed partial class CEZGridSyncSystem : VirtualController
         RecalculateNetworkCache(ev.Network);
     }
 
-    private void OnGridUnlinked(Entity<CEZGridComponent> ent, ref CEGridRemovedFromZNetworkEvent ev)
+    private void OnGridUnlinked(Entity<TransformComponent> ent, ref CEGridRemovedFromZNetworkEvent ev) // SCM
     {
-        ent.Comp.NetworkOffset = Vector2.Zero;
-        ent.Comp.NetworkRotation = Angle.Zero;
-        ent.Comp.CachedMass = 0f;
-
         // If the departing grid was the anchor, rebase the survivors onto a new one (in place, no move).
         if (ev.Network.Comp.AnchorGrid == ent.Owner)
         {

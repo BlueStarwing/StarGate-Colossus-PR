@@ -18,8 +18,47 @@ public sealed partial class CEZLevelsRoofSystem
         SubscribeLocalEvent<CEZMapNetworkComponent, CEZLevelMapNetworkUpdatedEvent>(OnMapNetworkUpdated);
     }
 
+    // SCM-start: only columns covered by the retiring map can lose their roof.
+    private void OnLevelRemoved(CEZMapNetworkComponent network, Entity<CEZMapComponent> ent)
+    {
+        if (!GridQuery.TryComp(ent, out var grid))
+            return;
+
+        var tiles = Map.GetAllTiles(ent, grid);
+        while (tiles.MoveNext(out var removed))
+        {
+            if (((ContentTileDefinition) TilDefMan[removed.Value.Tile.TypeId]).Transparent)
+                continue;
+
+            var index = removed.Value.GridIndices;
+            for (var i = network.SortedZLevels.Count - 1; i >= 0; i--)
+            {
+                var map = network.SortedZLevels[i];
+                if (!map.IsValid() || map == ent.Owner || !GridQuery.TryComp(map, out var other) ||
+                    TerminatingOrDeleted(map) || EntityManager.IsQueuedForDeletion(map))
+                    continue;
+
+                if (i + network.SortedMin < ent.Comp.Depth && RoofQuery.TryComp(map, out var roof))
+                    Roof.SetRoof((map, other, roof), index, false);
+
+                if (Map.TryGetTile(other, index, out var tile) && !tile.IsEmpty &&
+                    !((ContentTileDefinition) TilDefMan[tile.TypeId]).Transparent)
+                    break;
+            }
+        }
+    }
+    // SCM-end
+
     private void OnMapNetworkUpdated(Entity<CEZMapNetworkComponent> ent, ref CEZLevelMapNetworkUpdatedEvent args)
     {
+        // SCM-start
+        if (args.RemovedLevel is { } level)
+        {
+            OnLevelRemoved(ent.Comp, level);
+            return;
+        }
+        // SCM-end
+
         RecalculateMapRoofs(ent);
     }
 

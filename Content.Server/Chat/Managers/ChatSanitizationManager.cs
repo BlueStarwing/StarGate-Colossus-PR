@@ -12,7 +12,7 @@ namespace Content.Server.Chat.Managers;
 /// </summary>
 public sealed partial class ChatSanitizationManager : IChatSanitizationManager
 {
-    private static readonly (Regex regex, string emoteKey)[] ShorthandToEmote =
+    private static readonly (Regex regex, string emoteKey, string shorthand)[] ShorthandToEmote = // SCM
     [
         // SCM-start
         Entry("хд", "chatsan-laughs"),
@@ -120,6 +120,14 @@ public sealed partial class ChatSanitizationManager : IChatSanitizationManager
         Entry("['=", "chatsan-tearfully-smiles"),
     ];
 
+    // SCM-start
+    // Check the original text once. Only the ordered rules below may consume punctuation or whitespace.
+    private static readonly Regex AnyShorthand = new(
+        @"(?<!\S)(?:" + string.Join('|', Array.ConvertAll(ShorthandToEmote, entry => Regex.Escape(entry.shorthand))) +
+        @")(?=\p{P}|\s|$)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    // SCM-end
+
     [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private ILocalizationManager _loc = default!;
 
@@ -127,6 +135,8 @@ public sealed partial class ChatSanitizationManager : IChatSanitizationManager
 
     public void Initialize()
     {
+        // SCM: Warm both the filter and the table before the first in-game message.
+        _ = AnyShorthand.IsMatch(ShorthandToEmote[0].shorthand); // SCM
         _configurationManager.OnValueChanged(CCVars.ChatSanitizerEnabled, x => _doSanitize = x, true);
     }
 
@@ -149,17 +159,33 @@ public sealed partial class ChatSanitizationManager : IChatSanitizationManager
         if (!_doSanitize)
             return false;
 
+        // SCM-start
+        if (!AnyShorthand.IsMatch(message))
+        {
+            sanitized = message.Trim();
+            return false;
+        }
+        // SCM-end
+
         // -1 is just a canary for nothing found yet
         var lastEmoteIndex = -1;
 
-        foreach (var (r, emoteKey) in ShorthandToEmote)
+        foreach (var (r, emoteKey, shorthand) in ShorthandToEmote) // SCM
         {
             // We're using sanitized as the original message until the end so that we can make sure the indices of
             // the emotes are accurate.
-            var lastMatch = r.Match(sanitized);
-
-            if (!lastMatch.Success)
+            // SCM-start
+            // An ASCII symbol or digit must occur literally, even with culture-sensitive case folding.
+            var first = shorthand[0];
+            if (char.IsAscii(first) && !char.IsAsciiLetter(first) && !sanitized.Contains(first))
                 continue;
+
+            var matches = r.EnumerateMatches(sanitized);
+            if (!matches.MoveNext())
+                continue;
+
+            var lastMatch = matches.Current;
+            // SCM-end
 
             if (lastMatch.Index > lastEmoteIndex)
             {
@@ -174,7 +200,7 @@ public sealed partial class ChatSanitizationManager : IChatSanitizationManager
         return emote is not null;
     }
 
-    private static (Regex regex, string emoteKey) Entry(string shorthand, string emoteKey)
+    private static (Regex regex, string emoteKey, string shorthand) Entry(string shorthand, string emoteKey) // SCM
     {
         // We have to escape it because shorthands like ":)" or "-_-" would break the regex otherwise.
         var escaped = Regex.Escape(shorthand);
@@ -188,6 +214,8 @@ public sealed partial class ChatSanitizationManager : IChatSanitizationManager
             $@"\s{escaped}(?=\p{{P}}|\s|$)|^{escaped}(?:\p{{P}}|(?=\s|$))",
             RegexOptions.RightToLeft | RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-        return (pattern, emoteKey);
+        // SCM: A successful match also compiles the matcher's otherwise lazy success path.
+        _ = pattern.Replace(shorthand, string.Empty); // SCM
+        return (pattern, emoteKey, shorthand); // SCM
     }
 }

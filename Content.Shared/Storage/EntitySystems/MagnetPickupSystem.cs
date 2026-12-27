@@ -1,7 +1,6 @@
 using Content.Shared.Storage.Components; // Frontier: Server<Shared
 using Content.Shared.Examine;
 using Content.Shared.Hands.Components;
-using Content.Shared.Inventory;
 using Content.Shared.Item.ItemToggle; // DeltaV
 using Content.Shared.Whitelist;
 using Robust.Shared.Map;
@@ -10,7 +9,12 @@ using Robust.Shared.Timing;
 using Robust.Shared.Utility;
 using Content.Shared.Item; // Frontier
 using Content.Shared.Verbs; // Frontier
-using Robust.Shared.Random; // SCM
+// SCM-start
+using Content.Shared.Stacks;
+using Robust.Shared.Network;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Random;
+// SCM-end
 
 namespace Content.Shared.Storage.EntitySystems;
 
@@ -21,25 +25,40 @@ public sealed partial class MagnetPickupSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
-    [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private ItemToggleSystem _toggle = default!; // DeltaV
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedStorageSystem _storage = default!;
     [Dependency] private EntityWhitelistSystem _whitelistSystem = default!;
     [Dependency] private SharedItemSystem _item = default!; // Frontier
-    [Dependency] private IRobustRandom _random = default!; // SCM
+    // SCM-start
+    [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private INetManager _net = default!;
+    [Dependency] private SharedStackSystem _stacks = default!;
+    // SCM-end
 
 
     private static readonly TimeSpan ScanDelay = TimeSpan.FromSeconds(1);
     private const int MaxEntitiesToInsert = 15; // Frontier
 
-    private readonly HashSet<Entity<ItemComponent>> _nearby = new(); // SCM
+    // SCM-start
+    private readonly HashSet<Entity<ItemComponent>> _nearby = new();
+    private readonly HashSet<EntityUid> _fixtures = new();
+    private readonly HashSet<ProtoId<StackPrototype>> _openStackTypes = new();
+    private EntityQuery<StorageComponent> _storageQuery;
+    private EntityQuery<ItemComponent> _itemQuery;
+    private EntityQuery<StackComponent> _stackQuery;
+    // SCM-end
     private EntityQuery<PhysicsComponent> _physicsQuery;
 
     public override void Initialize()
     {
         base.Initialize();
         _physicsQuery = GetEntityQuery<PhysicsComponent>();
+        // SCM-start
+        _storageQuery = GetEntityQuery<StorageComponent>();
+        _itemQuery = GetEntityQuery<ItemComponent>();
+        _stackQuery = GetEntityQuery<StackComponent>();
+        // SCM-end
         SubscribeLocalEvent<MagnetPickupComponent, MapInitEvent>(OnMagnetMapInit);
         SubscribeLocalEvent<MagnetPickupComponent, ExaminedEvent>(OnExamined); // Frontier
         SubscribeLocalEvent<MagnetPickupComponent, GetVerbsEvent<AlternativeVerb>>(AddToggleMagnetVerb); // Frontier
@@ -107,17 +126,17 @@ public sealed partial class MagnetPickupSystem : EntitySystem
     {
         base.Update(frameTime);
         // SCM-start
-        if (_timing.CurTick.Value % 3 != 2)
+        if (_net.IsClient || _timing.CurTick.Value % 3 != 2)
             return;
-        // SCM-end
 
-        var query = EntityQueryEnumerator<MagnetPickupComponent, StorageComponent, TransformComponent, MetaDataComponent>();
+        var query = EntityQueryEnumerator<MagnetPickupComponent>();
         var currentTime = _timing.CurTime;
 
-        while (query.MoveNext(out var uid, out var comp, out var storage, out var xform, out var meta))
+        while (query.MoveNext(out var uid, out var comp))
         {
-            if (comp.NextScan > currentTime)
+            if (comp.NextScan > currentTime || !_storageQuery.TryComp(uid, out var storage))
                 continue;
+            // SCM-end
 
             comp.NextScan = currentTime + ScanDelay; // Frontier: no need to rerun if built late in-round
 
@@ -134,30 +153,21 @@ public sealed partial class MagnetPickupSystem : EntitySystem
             }
             // End Frontier
 
-            // Begin DeltaV Removals: Allow ore bags to work inhand
-            //if (!_inventory.TryGetContainingSlot((uid, xform, meta), out var slotDef))
-            //    continue;
-
-            //if ((slotDef.SlotFlags & comp.SlotFlags) == 0x0)
-            //    continue;
-            // End DeltaV Removals
-
-            // Frontier: run conservative space estimations, cut down on space checks
-            var slotCount = _storage.GetCumulativeItemAreas((uid, storage)); // Frontier
-            var totalSlots = storage.Grid.GetArea();
-            if (slotCount >= totalSlots)
+            // SCM-start
+            // Avoid a spatial query over a whole pile when nothing can fit.
+            var freeArea = GetFreeArea(storage);
+            var openStacks = freeArea <= 0 ? GetOpenStackTypes(storage) : null;
+            if (openStacks is { Count: 0 })
                 continue;
-            // End Frontier
 
+            var xform = Transform(uid);
             var parentUid = xform.ParentUid;
             var playedSound = false;
-            var finalCoords = xform.Coordinates;
-            var moverCoords = _transform.GetMoverCoordinates(uid, xform);
             var count = 0; // Frontier
+            EntityCoordinates finalCoords = default;
+            EntityCoordinates moverCoords = default;
 
-            // SCM-start: reused set, only entities that can be inserted at all
-            _nearby.Clear();
-            _lookup.GetEntitiesInRange(_transform.GetMapCoordinates(uid, xform), comp.Range, _nearby, LookupFlags.Dynamic | LookupFlags.Sundries);
+            FindItems(_transform.GetMapCoordinates(uid, xform), comp.Range);
 
             foreach (var (near, item) in _nearby)
             // SCM-end
@@ -172,12 +182,30 @@ public sealed partial class MagnetPickupSystem : EntitySystem
                 if (!_physicsQuery.TryGetComponent(near, out var physics) || physics.BodyStatus != BodyStatus.OnGround)
                     continue;
 
-                if (_whitelistSystem.IsWhitelistFail(storage.Whitelist, near))
+                // SCM-start
+                if (_whitelistSystem.IsWhitelistFail(storage.Whitelist, near) ||
+                    _whitelistSystem.IsBlacklistPass(storage.Blacklist, near) ||
+                    EntityManager.IsQueuedForDeletion(near))
                     continue;
 
-                var itemSize = _item.GetItemShape((near, item)).GetArea();
-                if (itemSize > totalSlots - slotCount)
-                    break;
+                var itemSize = freeArea > 0 ? GetArea(_item.GetItemShape(item)) : 0;
+                var mergeOnly = freeArea <= 0 || itemSize > freeArea;
+                if (mergeOnly)
+                {
+                    openStacks ??= GetOpenStackTypes(storage);
+                    if (freeArea <= 0 && openStacks.Count == 0)
+                        break;
+
+                    if (!_stackQuery.TryComp(near, out var stack) || !openStacks.Contains(stack.StackTypeId))
+                        continue;
+                }
+
+                if (count == 0)
+                {
+                    finalCoords = xform.Coordinates;
+                    moverCoords = _transform.GetMoverCoordinates(uid, xform);
+                }
+                // SCM-end
 
                 // Count only objects we _could_ insert.
                 count++;
@@ -191,10 +219,21 @@ public sealed partial class MagnetPickupSystem : EntitySystem
                 var nearMap = _transform.GetMapCoordinates(near, xform: nearXform);
                 var nearCoords = _transform.ToCoordinates(moverCoords.EntityId, nearMap);
 
-                if (!_storage.Insert(uid, near, out var stacked, storageComp: storage, playSound: !playedSound))
-                    break; // Frontier: continue<break
+                // SCM-start
+                if (!_storage.Insert(uid, near, out var stacked, out _, storageComp: storage,
+                        playSound: !playedSound, mergeOnly: mergeOnly))
+                    continue;
 
-                slotCount += itemSize; // Frontier: adjust size (assume it's in a new slot)
+                // A merge may leave the remainder on the floor or put it in a new slot.
+                if (!mergeOnly && (stacked == null || storage.StoredItems.ContainsKey(near)))
+                {
+                    freeArea -= itemSize;
+                    openStacks = null;
+                }
+                else if (openStacks != null && stacked is { } target &&
+                         _stackQuery.TryComp(target, out var recipient) && _stacks.GetAvailableSpace(recipient) == 0)
+                    openStacks = null;
+                // SCM-end
 
                 // Play pickup animation for either the stack entity or the original entity.
                 if (stacked != null)
@@ -206,4 +245,67 @@ public sealed partial class MagnetPickupSystem : EntitySystem
             }
         }
     }
+
+    // SCM-start
+    private void FindItems(MapCoordinates center, float range)
+    {
+        const LookupFlags flags = LookupFlags.Dynamic | LookupFlags.Sundries;
+        _nearby.Clear();
+        var count = Count<ItemComponent>();
+        if (count > 4f * range * range)
+        {
+            _lookup.GetEntitiesInRange(center, range, _nearby, flags);
+            return;
+        }
+
+        // Sparse typed lookups reject off-center fixtures even when they overlap the scan.
+        if (count == 0)
+            return;
+
+        _fixtures.Clear();
+        _lookup.GetEntitiesInRange(center.MapId, center.Position, range, _fixtures, flags);
+        foreach (var near in _fixtures)
+        {
+            if (_itemQuery.TryComp(near, out var item))
+                _nearby.Add((near, item));
+        }
+    }
+
+    private int GetFreeArea(StorageComponent storage)
+    {
+        var free = GetArea(storage.Grid);
+        var contents = storage.Container.ContainedEntities;
+        for (var i = 0; i < contents.Count; i++)
+        {
+            if (_itemQuery.TryComp(contents[i], out var item))
+                free -= GetArea(_item.GetItemShape(item));
+        }
+
+        return free;
+    }
+
+    private static int GetArea(IReadOnlyList<Box2i> shape)
+    {
+        // Storage uses inclusive cell bounds. Composite shapes can overlap.
+        if (shape.Count != 1)
+            return shape.GetArea();
+
+        var box = shape[0];
+        return box.Width < 0 || box.Height < 0 ? 0 : (box.Width + 1) * (box.Height + 1);
+    }
+
+    // Reuse the type filter while stack capacity is unchanged. Insert still validates individual merges.
+    private HashSet<ProtoId<StackPrototype>> GetOpenStackTypes(StorageComponent storage)
+    {
+        _openStackTypes.Clear();
+        var contents = storage.Container.ContainedEntities;
+        for (var i = 0; i < contents.Count; i++)
+        {
+            if (_stackQuery.TryComp(contents[i], out var stack) && _stacks.GetAvailableSpace(stack) > 0)
+                _openStackTypes.Add(stack.StackTypeId);
+        }
+
+        return _openStackTypes;
+    }
+    // SCM-end
 }

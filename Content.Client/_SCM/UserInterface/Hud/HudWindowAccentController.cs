@@ -152,7 +152,7 @@ public sealed partial class HudWindowAccentController : UIController
                 continue;
 
             var screen = UIManager.RootControl.Size;
-            var max = screen * 0.92f;
+            var max = window is Content.Client.Shuttles.UI.ShuttleConsoleWindow ? screen : screen * 0.92f; // SCM
             var size = window.Size;
             if (size.X <= max.X && size.Y <= max.Y && window.Position.X >= 0 && window.Position.Y >= 0
                 && window.Position.X + size.X <= screen.X && window.Position.Y + size.Y <= screen.Y)

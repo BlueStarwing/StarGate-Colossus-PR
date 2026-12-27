@@ -1176,7 +1176,8 @@ public abstract partial class SharedStorageSystem : EntitySystem
         EntityUid? user = null,
         StorageComponent? storageComp = null,
         bool playSound = true,
-        bool stackAutomatically = true)
+        bool stackAutomatically = true,
+        bool mergeOnly = false) // SCM
     {
         stackedEntity = null;
         reason = null;
@@ -1195,7 +1196,7 @@ public abstract partial class SharedStorageSystem : EntitySystem
 
         if (!stackAutomatically || !_stackQuery.TryGetComponent(insertEnt, out var insertStack))
         {
-            if (!ContainerSystem.Insert(insertEnt, storageComp.Container))
+            if (mergeOnly || !ContainerSystem.Insert(insertEnt, storageComp.Container)) // SCM
                 return false;
 
             if (playSound)
@@ -1221,7 +1222,7 @@ public abstract partial class SharedStorageSystem : EntitySystem
 
         // Still stackable remaining
         if (insertStack.Count > 0
-            && !ContainerSystem.Insert(insertEnt, storageComp.Container)
+            && (mergeOnly || !ContainerSystem.Insert(insertEnt, storageComp.Container)) // SCM: leave the remainder in place
             && toInsertCount == insertStack.Count)
         {
             // Failed to insert anything.

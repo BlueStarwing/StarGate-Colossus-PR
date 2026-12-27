@@ -45,7 +45,16 @@ public sealed partial class StagedMapInitSystem : EntitySystem
             return;
         }
 
+        // SCM-start
+        // Staging maps usually have a single grid. Size the queue once, keeping its normal growth steps.
+        var root = Transform(map);
+        if (root.ChildCount == 1 && root.ChildEnumerator.MoveNext(out var child) &&
+            TryComp(child, out TransformComponent? childTransform))
+            root = childTransform;
+
         var pending = new PendingMap();
+        pending.Queue.EnsureCapacity((int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)root.ChildCount));
+        // SCM-end
         pending.Queue.Enqueue(map);
         _pending.Add(map, pending);
     }

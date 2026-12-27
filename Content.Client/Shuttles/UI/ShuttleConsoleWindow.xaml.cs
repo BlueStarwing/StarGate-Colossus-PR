@@ -1,6 +1,15 @@
+// SCM-start
+using System.Globalization;
+using System.Numerics;
+using Content.Client._SCM.UserInterface.Hud;
+using Robust.Client.Graphics;
+using Robust.Client.UserInterface;
+using Robust.Shared.ContentPack;
+using Robust.Shared.Input;
+using Robust.Shared.Utility;
+// SCM-end
 using Content.Shared._SCM.Shuttles; // SCM
 using Robust.Client.Player; // SCM
-using System.Numerics;
 using Content.Client.Computer;
 using Content.Client.UserInterface.Controls;
 using Content.Shared.Shuttles.BUIStates;
@@ -36,22 +45,7 @@ public sealed partial class ShuttleConsoleWindow : FancyWindow,
     private readonly Dictionary<ShuttleCameraView, Button> _cameraButtons = new();
     public event Action<ShuttleCameraView>? CameraRequested;
 
-    private Vector2 _expandedSize;
-    private readonly Button _fold = new();
-
-    private void SetCompact(bool compact)
-    {
-        if (compact == Contents.Visible)
-        {
-            if (compact)
-                _expandedSize = Size;
-
-            Contents.Visible = ModePanel.Visible = HintsLabel.Visible = !compact;
-            MinSize = compact ? new Vector2(680, 76) : new Vector2(1000, 885);
-            SetSize = compact ? MinSize : _expandedSize;
-        }
-        _fold.Text = Loc.GetString(compact ? "shuttle-camera-expand" : "shuttle-camera-fold");
-    }
+    internal void RestoreFTLLockButtons(bool enabled) => DockContainer.RestoreFTLLockButtons(enabled); // SCM
 
     private void InitializeCameras()
     {
@@ -70,9 +64,6 @@ public sealed partial class ShuttleConsoleWindow : FancyWindow,
             CameraBar.AddChild(button);
             _cameraButtons.Add(view, button);
         }
-        _fold.OnPressed += _ => SetCompact(Contents.Visible);
-        CameraBar.AddChild(_fold);
-        SetCompact(false);
         UpdateCameraButtons();
     }
 
@@ -96,6 +87,7 @@ public sealed partial class ShuttleConsoleWindow : FancyWindow,
         CameraBar.Visible = false; // SCM
         InitializeSector(); // SCM
         InitializeGunnery(); // Lua
+        InitializeWindowSize(); // SCM
 
         // Mode switching
         NavModeButton.OnPressed += NavPressed;
@@ -109,7 +101,6 @@ public sealed partial class ShuttleConsoleWindow : FancyWindow,
         MapModeButton.Group = group;
         DockModeButton.Group = group;
 
-        NavModeButton.Pressed = true;
         SetupMode(_mode);
 
         MapContainer.RequestFTL += (coords, angle) =>
@@ -161,6 +152,148 @@ public sealed partial class ShuttleConsoleWindow : FancyWindow,
         InitializeRadarMenu(); // SCM
     }
 
+    // SCM-start
+    [Dependency] private IResourceManager _consoleResources = default!;
+    private ResPath _sizePath;
+    private Vector2 _preferredSize;
+    private Vector2 _normalMinimum;
+    private bool _resizePending;
+
+    private void InitializeWindowSize()
+    {
+        _normalMinimum = MinSize;
+        _preferredSize = SetSize;
+        var user = _cameraPlayers.LocalSession?.UserId.ToString() ?? "local";
+        _sizePath = new ResPath($"/shuttle_console/{user}.txt");
+        try
+        {
+            var data = _consoleResources.UserData;
+            if (data.Exists(_sizePath))
+            {
+                using var reader = data.OpenText(_sizePath);
+                if (reader.BaseStream.Length <= 128 && reader.ReadLine()?.Split(' ') is [var w, var h] &&
+                    float.TryParse(w, NumberStyles.Float, CultureInfo.InvariantCulture, out var width) &&
+                    float.TryParse(h, NumberStyles.Float, CultureInfo.InvariantCulture, out var height) &&
+                    float.IsFinite(width) && float.IsFinite(height) && width > 0 && height > 0)
+                    _preferredSize = new Vector2(width, height);
+            }
+        }
+        catch (Exception e)
+        {
+            Logger.GetSawmill("shuttle").Warning($"Failed to load console size: {e.Message}");
+        }
+
+        FitConsole(UserInterfaceManager.WindowRoot.Size);
+        ContentsContainer.AddChild(new ResizeGrip
+        {
+            SetSize = new Vector2(8, 8),
+            HorizontalAlignment = HAlignment.Right,
+            VerticalAlignment = VAlignment.Bottom,
+            MouseFilter = MouseFilterMode.Ignore,
+        });
+    }
+
+    protected override void EnteredTree()
+    {
+        base.EnteredTree();
+        if (Parent != UserInterfaceManager.WindowRoot)
+            return;
+
+        Parent.OnResized += FitConsoleToScreen;
+        BindGunGroupKeys();
+        FitConsoleToScreen();
+    }
+
+    protected override void ExitedTree()
+    {
+        UnbindGunGroupKeys();
+        UserInterfaceManager.WindowRoot.OnResized -= FitConsoleToScreen;
+        SaveConsoleSize();
+        base.ExitedTree();
+    }
+
+    private void FitConsoleToScreen() => FitConsole(UserInterfaceManager.WindowRoot.Size);
+
+    private void FitConsole(Vector2 screen)
+    {
+        if (screen.X <= 0 || screen.Y <= 0)
+            return;
+
+        MinSize = Vector2.Min(_normalMinimum, screen);
+        SetSize = Vector2.Clamp(_preferredSize, MinSize, screen);
+        // Keep both side panels reachable even below the usual minimum at high UI scales.
+        var compact = MinSize != _normalMinimum;
+        ConsoleViewport.HScrollEnabled = ConsoleViewport.VScrollEnabled = compact;
+        Contents.MinSize = compact ? new Vector2(940, 500) : Vector2.Zero;
+        if (Parent == UserInterfaceManager.WindowRoot)
+            LayoutContainer.SetPosition(this, Vector2.Clamp(Position, Vector2.Zero, screen - SetSize));
+    }
+
+    protected override void MouseMove(GUIMouseMoveEventArgs args)
+    {
+        var before = SetSize;
+        base.MouseMove(args);
+        if (Parent != UserInterfaceManager.WindowRoot || SetSize == before)
+            return;
+
+        // Only a border drag changes SetSize here. Preserve the other axis if it was fitted to a smaller screen.
+        var limit = Vector2.Max(Parent.Size, MinSize);
+        SetSize = Vector2.Clamp(SetSize, MinSize, limit);
+        var position = Vector2.Clamp(Position, Vector2.Zero, limit - SetSize);
+        if (position != Position)
+            LayoutContainer.SetPosition(this, position);
+        if (before == SetSize)
+            return;
+
+        if (before.X != SetSize.X)
+            _preferredSize.X = SetSize.X;
+        if (before.Y != SetSize.Y)
+            _preferredSize.Y = SetSize.Y;
+        _resizePending = true;
+    }
+
+    protected override void KeyBindUp(GUIBoundKeyEventArgs args)
+    {
+        base.KeyBindUp(args);
+        if (args.Function == EngineKeyFunctions.UIClick && _resizePending)
+        {
+            FitConsoleToScreen();
+            SaveConsoleSize();
+        }
+    }
+
+    private void SaveConsoleSize()
+    {
+        if (!_resizePending)
+            return;
+
+        _resizePending = false;
+        try
+        {
+            var data = _consoleResources.UserData;
+            data.CreateDir(_sizePath.Directory);
+            using var writer = data.OpenWriteText(_sizePath);
+            var width = _preferredSize.X.ToString("R", CultureInfo.InvariantCulture);
+            var height = _preferredSize.Y.ToString("R", CultureInfo.InvariantCulture);
+            writer.WriteLine($"{width} {height}");
+        }
+        catch (Exception e)
+        {
+            Logger.GetSawmill("shuttle").Warning($"Failed to save console size: {e.Message}");
+        }
+    }
+
+    private sealed class ResizeGrip : Control
+    {
+        protected override void Draw(DrawingHandleScreen handle)
+        {
+            var corner = new Vector2(PixelWidth - 1, PixelHeight - 1);
+            for (var i = 3; i <= 7; i += 4)
+                handle.DrawLine(corner - new Vector2(i * UIScale, 0), corner - new Vector2(0, i * UIScale), HudPalette.FgDim);
+        }
+    }
+    // SCM-end
+
     private void ClearModes(ShuttleConsoleMode mode)
     {
         if (mode != ShuttleConsoleMode.Nav)
@@ -171,7 +304,6 @@ public sealed partial class ShuttleConsoleWindow : FancyWindow,
         if (mode != ShuttleConsoleMode.Map)
         {
             MapContainer.Visible = false;
-            MapContainer.SetMap(MapId.Nullspace, Vector2.Zero);
         }
 
         if (mode != ShuttleConsoleMode.Dock)
@@ -200,20 +332,21 @@ public sealed partial class ShuttleConsoleWindow : FancyWindow,
         switch (mode)
         {
             case ShuttleConsoleMode.Nav:
+                NavModeButton.Pressed = true; // SCM
                 NavContainer.Visible = true;
                 break;
             case ShuttleConsoleMode.Map:
+                MapModeButton.Pressed = true; // SCM
                 MapContainer.Visible = true;
                 MapContainer.Startup();
                 break;
             case ShuttleConsoleMode.Dock:
+                DockModeButton.Pressed = true; // SCM
                 DockContainer.Visible = true;
                 break;
             default:
                 throw new NotImplementedException();
         }
-
-        UpdateHints(mode); // SCM
     }
 
     public void SwitchMode(ShuttleConsoleMode mode)
@@ -237,8 +370,6 @@ public sealed partial class ShuttleConsoleWindow : FancyWindow,
     {
         var coordinates = _entManager.GetCoordinates(cState.NavState.Coordinates);
         // SCM-start
-        if (!cState.CamerasAvailable && !Contents.Visible)
-            SetCompact(false);
         CameraBar.Visible = cState.CamerasAvailable;
         // SCM-end
         NavContainer.SetShuttle(coordinates?.EntityId);
@@ -248,6 +379,7 @@ public sealed partial class ShuttleConsoleWindow : FancyWindow,
 
         NavContainer.UpdateState(cState.NavState);
         MapContainer.UpdateState(cState.MapState);
+        NavContainer.SetCourseBlocked(MapContainer.CourseBlocked); // SCM
         DockContainer.UpdateState(coordinates?.EntityId, cState.DockState);
         NavContainer.UpdateWeapons(cState.FireControlConnected, cState.FireControllables); // Lua
         MapContainer.UpdateMapTarget(cState.NavState); // SCM

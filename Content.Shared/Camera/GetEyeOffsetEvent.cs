@@ -31,9 +31,11 @@ public record struct GetEyeOffsetAttemptEvent(bool Cancelled);
 ///     Pockets and suitstorage are excluded.
 /// </summary>
 [ByRefEvent]
-public sealed class GetEyeOffsetRelayedEvent : EntityEventArgs, IInventoryRelayEvent
+// SCM-start
+public struct GetEyeOffsetRelayedEvent : IInventoryRelayEvent
 {
-    public SlotFlags TargetSlots { get; } = ~(SlotFlags.POCKET & SlotFlags.SUITSTORAGE);
+    public readonly SlotFlags TargetSlots => ~(SlotFlags.POCKET & SlotFlags.SUITSTORAGE);
+    // SCM-end
 
     public Vector2 Offset;
 }

@@ -1,4 +1,5 @@
 using Content.Shared.Decals;
+using Robust.Shared.Map; // SCM
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
 
@@ -38,3 +39,18 @@ public sealed class SprayPainterSetDecalAngleMessage(int angle) : BoundUserInter
 {
     public int Angle = angle;
 }
+
+// SCM-start
+[Serializable, NetSerializable]
+public sealed class SprayPainterSampleDecalMessage(NetCoordinates click, uint? index) : BoundUserInterfaceMessage
+{
+    public readonly NetCoordinates Click = click;
+    public readonly uint? Index = index;
+}
+
+[Serializable, NetSerializable]
+public sealed class SprayPainterDrawMessage(DecalPaintMode mode) : BoundUserInterfaceMessage
+{
+    public readonly DecalPaintMode Mode = mode;
+}
+// SCM-end

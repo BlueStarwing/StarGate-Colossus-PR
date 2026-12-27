@@ -65,6 +65,17 @@ namespace Content.Shared.Chat
 
         public ChatMessage Message = default!;
 
+        // SCM-start
+        private ChatMessage? _broadcast;
+        private MemoryStream? _serialized;
+
+        /// <summary>For one synchronous broadcast. Do not mutate the message during delivery.</summary>
+        public static MsgChatMessage ForBroadcast(ChatMessage message)
+        {
+            return new MsgChatMessage { Message = message, _broadcast = message };
+        }
+        // SCM-end
+
         public override void ReadFromBuffer(NetIncomingMessage buffer, IRobustSerializer serializer)
         {
             var length = buffer.ReadVariableInt32();
@@ -76,8 +87,17 @@ namespace Content.Shared.Chat
 
         public override void WriteToBuffer(NetOutgoingMessage buffer, IRobustSerializer serializer)
         {
-            var stream = new MemoryStream();
-            serializer.SerializeDirect(stream, Message);
+            // SCM-start
+            var shared = ReferenceEquals(Message, _broadcast);
+            var stream = shared ? _serialized : null;
+            if (stream == null)
+            {
+                stream = new MemoryStream();
+                serializer.SerializeDirect(stream, Message);
+                if (shared)
+                    _serialized = stream;
+            }
+            // SCM-end
             buffer.WriteVariableInt32((int) stream.Length);
             buffer.Write(stream.AsSpan());
         }
