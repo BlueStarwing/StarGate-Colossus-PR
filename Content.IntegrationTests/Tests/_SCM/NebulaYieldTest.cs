@@ -4,8 +4,6 @@
  * See AGPLv3.txt for details.
  */
 
-#nullable enable // SCM
-
 using Content.Server._SCM.Nebula;
 using Content.Server.NodeContainer.EntitySystems;
 using Content.Server.NodeContainer.NodeGroups;
@@ -104,7 +102,7 @@ public sealed class NebulaYieldTest
             PipeNet net = default!;
             await server.WaitAssertion(() =>
             {
-                Assert.That(nodes.TryGetNode(compressor, "outlet", out PipeNode? port));
+                Assert.That(nodes.TryGetNode(compressor, "outlet", out PipeNode port)); // SCM
                 net = (PipeNet) port!.NodeGroup!;
                 Assert.That(net.NodeCount, Is.GreaterThan(1));
                 Assert.That(net.Air.TotalMoles, Is.Zero);

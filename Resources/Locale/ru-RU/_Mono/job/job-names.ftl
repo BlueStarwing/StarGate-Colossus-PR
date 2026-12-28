@@ -1,4 +1,4 @@
-# MARK: СССП
+﻿# MARK: СССП
 job-name-ussp-commissar = Комиссар СССП
 job-name-ussp-sergeant = Сержант СССП
 job-name-ussp-corporal = Ефрейтор СССП
@@ -29,4 +29,4 @@ job-name-mmc-employee = Сотрудник ММС
 job-supervisors-mmc-highcomm = Руководитель ММС
 
 job-supervisors-mmc-liason = директора ММС
-job-name-crocus-dockworker = Докер Цзянхуэй
+job-name-verdansk-dockworker = Докер Верданска

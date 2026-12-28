@@ -1,4 +1,4 @@
-ent-AsteroidRock = астероидный камень
+﻿ent-AsteroidRock = астероидный камень
     .desc = Каменистый астероид.
     .suffix = Низкое содержание руды
 ent-AsteroidRockCoal = { ent-AsteroidRock }
@@ -333,9 +333,9 @@ ent-AsteroidRockArtifactAnomaly = { ent-NFAsteroidRockOre }
 ent-IronRockArtifactAnomaly = { ent-NFIronRockOre }
     .desc = Каменная стена. Что это из неё торчит?
     .suffix = Anomaly
-ent-WallRockCrocus = скала
+ent-WallRockVerdansk = скала
     .desc = { ent-WallRock.desc }
-    .suffix = planetmap, Crocus
+    .suffix = planetmap, Верданск
 ent-WallRockBasaltArtifactAnomaly = { ent-NFWallRockBasaltOre }
     .desc = Каменная стена. Что это из неё торчит?
     .suffix = Anomaly

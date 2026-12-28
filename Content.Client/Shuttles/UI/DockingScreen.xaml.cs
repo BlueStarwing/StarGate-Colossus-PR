@@ -46,6 +46,7 @@ public sealed partial class DockingScreen : BoxContainer
     {
         RobustXamlLoader.Load(this);
         IoCManager.InjectDependencies(this);
+        OnVisibilityChanged += _ => ApplyPendingDocks(); // SCM
 
         DockingControl.OnViewDock += OnView;
         DockingControl.DockRequest += (entity, netEntity) =>
@@ -216,8 +217,29 @@ public sealed partial class DockingScreen : BoxContainer
     }
     // SCM-end
 
+    // SCM-start
+    protected override void EnteredTree()
+    {
+        base.EnteredTree();
+        ApplyPendingDocks();
+    }
+
     public void UpdateState(EntityUid? shuttle, DockingInterfaceState state)
     {
+        _pendingDocks = (shuttle, state);
+        ApplyPendingDocks();
+    }
+
+    private void ApplyPendingDocks()
+    {
+        if (_pendingDocks is not { } pending || !VisibleInTree)
+            return;
+
+        _pendingDocks = null;
+        var (shuttle, state) = pending;
+        if (!_entManager.EntityExists(shuttle))
+            shuttle = null;
+        // SCM-end
         Docks = state.Docks;
         DockingControl.DockState = state;
         DockingControl.GridEntity = shuttle;
@@ -422,14 +444,16 @@ public sealed partial class DockingScreen : BoxContainer
     }
     // SCM-end
 
+    private (EntityUid? Shuttle, DockingInterfaceState State)? _pendingDocks; // SCM
+
     private void BuildDocks(EntityUid? shuttle)
     {
-        DockingControl.BuildDocks(shuttle);
         var currentDock = DockingControl.ViewedDock;
         // SCM-start
         if (shuttle == null || !Docks.TryGetValue(_entManager.GetNetEntity(shuttle.Value), out var shuttleDocks) || shuttleDocks.Count == 0)
         {
             DockingControl.SetViewedDock(null);
+            DockingControl.HighlightedDock = null; // SCM
             DockPorts.RemoveAllChildren();
             _ourDockButtons.Clear();
             ShowPort(null);
@@ -442,6 +466,7 @@ public sealed partial class DockingScreen : BoxContainer
         {
             foreach (var port in shuttleDocks)
                 _ourDockButtons[port.Entity].Port = port;
+            DockingControl.SetViewedDock(_ourDockButtons[current].Port); // SCM
             return;
         }
 

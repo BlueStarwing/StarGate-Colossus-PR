@@ -1,4 +1,4 @@
-# MARK: USSP
+﻿# MARK: USSP
 job-description-ussp-commissar = Preserve discipline, hold the battalion to a common purpose, and ensure the Union’s will does not die in the Colossus Sector.
 job-description-ussp-sergeant = Lead the ranks in battle, enforce standards, and hold the battalion together under pressure.
 job-description-ussp-rifleman = Serve the Union far from home. Follow your superiors, stand by your comrades, and endure where others would break.
@@ -27,5 +27,5 @@ job-description-mmc-liason = Ensure profits for your corporate managers, keep yo
 job-description-mmc-security = Protect MMC assets and employees in the area from any threats.
 job-description-mmc-employee = Work under your liason for the sake of the MMC company board. Make money, give it to the company, and repeat.
 
-# MARK: CROCUS
-job-description-crocus-dockworker = Try to survive being in the crossfire between 2 sides. You've only got your basic work gear.
+# MARK: VERDANSK
+job-description-verdansk-dockworker = Try to survive being in the crossfire between 2 sides. You've only got your basic work gear.

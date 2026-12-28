@@ -1,4 +1,4 @@
-ent-SpawnPointPDVDenasvar = спавнер преторианца Авангарда
+﻿ent-SpawnPointPDVDenasvar = спавнер преторианца Авангарда
 ent-SpawnPointPDVInfiltrator = спавнер шпиона Авангарда
 ent-SpawnPointPDVBorg = спавнер киборга Авангарда
 ent-SpawnPointUSSPRifleman = спаунер стрелка СССП
@@ -45,6 +45,6 @@ ent-SpawnPointMMCSecurity = спавнер охраны ММС
 ent-SpawnPointMMCLiason = спавнер директора ММС
     .desc = { ent-SpawnPointJobBase.desc }
     .suffix = { ent-SpawnPointJobBase.suffix }
-ent-SpawnPointCrocusDockworker = точка спавна докера Цзянхуэй
+ent-SpawnPointVerdanskDockworker = точка спавна докера Верданска
     .desc = { ent-SpawnPointJobBase.desc }
-    .suffix = Crocus
+    .suffix = Верданск

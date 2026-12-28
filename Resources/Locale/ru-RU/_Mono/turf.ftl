@@ -1,4 +1,4 @@
-tiles-steel-floor-commercial = стальная плитка
+﻿tiles-steel-floor-commercial = стальная плитка
 tiles-steel-floor-mono-commercial = стальная моно-плитка
 tiles-dark-floor-commercial =  тёмная стальная плитка
 tiles-dark-floor-mono-commercial =  тёмная стальная моно-плитка
@@ -15,10 +15,10 @@ tiles-maint-floor-grid-dark = тёмный решётчатый пол техо�
 tiles-catwalk-floor-tile-horizontal = горизонтальная плитка настила
 tiles-catwalk-floor-tile-vertical = вертикальная плитка настила
 
-tiles-bedrock-crocus = скальная порода Кросуса
-tiles-dirt-crocus = земля Кросуса
-tiles-grass-crocus = трава Кросуса
-tiles-redgrass-crocus = красная трава Кросуса
-tiles-concrete-crocus = бетон Кросуса
-tiles-concrete-smooth-crocus = гладкий бетон Кросуса
-tiles-concrete-mono-crocus = бетонная плита Кросуса
+tiles-bedrock-verdansk = скальная порода Верданска
+tiles-dirt-verdansk = земля Верданска
+tiles-grass-verdansk = трава Верданска
+tiles-redgrass-verdansk = красная трава Верданска
+tiles-concrete-verdansk = бетон Верданска
+tiles-concrete-smooth-verdansk = гладкий бетон Верданска
+tiles-concrete-mono-verdansk = бетонная плита Верданска

@@ -192,12 +192,12 @@
   - type: UpgradePowerSupplier
     powerSupplyMultiplier: 1.25
     scaling: Exponential
-  - type: ContainerContainer # SCM
+  - type: Machine
+    board: GeneratorCRPinchMachineCircuitboard
+  - type: ContainerContainer
     containers:
       machine_board: !type:Container
       machine_parts: !type:Container
-  - type: Machine
-    board: GeneratorCRPinchMachineCircuitboard
   - type: WiresPanel
   # SCM-end
   - type: FuelGenerator

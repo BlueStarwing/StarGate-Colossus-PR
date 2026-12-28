@@ -9,13 +9,15 @@
   - type: Tag
     tags:
     - OmniBurnAlwaysOn
-  - type: ContainerContainer # SCM
-    containers:
-      machine_board: !type:Container
-      machine_parts: !type:Container
   - type: Machine
     board: OmnidirectionalThrusterMachineCircuitboard
     sealed: true # SCM
+  # SCM-start
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+  # SCM-end
   - type: ApcPowerReceiver
     powerLoad: 10000
   - type: Thruster

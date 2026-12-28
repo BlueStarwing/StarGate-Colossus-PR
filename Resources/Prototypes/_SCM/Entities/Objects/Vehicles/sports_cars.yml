@@ -7,10 +7,12 @@
   parent: [ SCMVehicleBase, SCMVehicleRadio ] # SCM
   id: SCMVehicleSportsCarBase
   components:
-  - type: ContainerContainer # SCM
+  # SCM-start
+  - type: ContainerContainer
     containers:
-      storagebase: !type:Container # SCM
-      music_chip: !type:ContainerSlot # SCM
+      storagebase: !type:Container
+      music_chip: !type:ContainerSlot
+  # SCM-end
   - type: SCMWaterVehicle
   - type: VehicleCrewProtection
     explosionDamageCoefficient: 0.75
@@ -95,6 +97,10 @@
     - ActionSCMVehicleOvercharge
     - ActionSCMVehicleSpotlight
   - type: GridVehicleMover
+    # SCM-start
+    stallDepth: 0.6
+    waterDrag: 1.2
+    # SCM-end
     maxReverseSpeed: 6
     reverseAcceleration: 5
     deceleration: 14

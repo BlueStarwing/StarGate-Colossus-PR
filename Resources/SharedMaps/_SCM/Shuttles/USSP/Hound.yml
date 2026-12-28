@@ -1875,7 +1875,7 @@ entities:
       pos: 0.5,2.5
     - type: DeviceNetwork
       deviceLists:
-      - 2
+      - 2 # SCM
 - proto: FloorDrain
   entities:
   - uid: 254

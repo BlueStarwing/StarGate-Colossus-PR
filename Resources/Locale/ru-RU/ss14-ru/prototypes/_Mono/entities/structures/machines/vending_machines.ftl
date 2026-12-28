@@ -1,4 +1,4 @@
-ent-VendingMachineAmmoPOIMercenary = автомат снабжения ЧВК
+﻿ent-VendingMachineAmmoPOIMercenary = автомат снабжения ЧВК
     .desc = Один лишь взгляд на эту машину пробуждает в вас патриотизм ушедшей эпохи.
 ent-VendingMachineBluespaceDrive = торговый автомат блюспейс-приводов
     .suffix = POI
@@ -39,7 +39,7 @@ ent-VendingMachineMieyoAutomatedFlatpack = упаковка автомата с�
     .desc = Упаковка для сборки автомата снабжения ММС.
 ent-VendingMachineTSFGear = автомат вооружения пехоты ТСФ
     .desc = Выдаёт базовое вооружение для взвода ТСФ.
-    .suffix = Crocus, DO NOT MAP
+    .suffix = Верданск, DO NOT MAP
 ent-VendingMachinePDVGear = автомат снаряжения пехоты Авангарда
     .desc = Выдаёт базовое вооружение для взвода Авангарда.
     .suffix = { ent-VendingMachineTSFGear.suffix }

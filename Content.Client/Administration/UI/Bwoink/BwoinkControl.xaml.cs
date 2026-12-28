@@ -38,7 +38,7 @@ namespace Content.Client.Administration.UI.Bwoink
             RobustXamlLoader.Load(this);
             IoCManager.InjectDependencies(this);
 
-            // SCM-start: blue player selector for the Dead Space AHelp visual.
+            // SCM-start
             ChannelSelector.BackgroundPanel.PanelOverride = new StyleBoxFlat
             {
                 BackgroundColor = Color.FromHex("#0B2033F2"),
@@ -49,7 +49,7 @@ namespace Content.Client.Administration.UI.Bwoink
                 ContentMarginLeftOverride = 4,
                 ContentMarginRightOverride = 4,
             };
-            ChannelSelector.FilterLineEdit.AddStyleClass(DeadSpaceAHelpStyles.Input);
+            ChannelSelector.FilterLineEdit.AddStyleClass(AHelpStyles.Input);
             // SCM-end
 
             var uiController = _ui.GetUIController<AHelpUIController>();
@@ -58,7 +58,9 @@ namespace Content.Client.Administration.UI.Bwoink
 
             AHelpHelper = helper;
 
-            _adminManager.AdminStatusUpdated += UpdateButtons;
+            // SCM-start
+            ChannelSelector.PlayerListOverride = helper.GetConversationChannels;
+            // SCM-end
             UpdateButtons();
 
             AdminOnly.OnToggled += args => PlaySound.Disabled = args.Pressed;
@@ -95,7 +97,7 @@ namespace Content.Client.Administration.UI.Bwoink
                 if (info.OverallPlaytime <= TimeSpan.FromMinutes(_cfg.GetCVar(CCVars.NewPlayerThreshold)))
                     sb.Append(new Rune(0x23F2)); // ⏲
 
-                sb.AppendFormat("\"{0}\"", text);
+                sb.AppendFormat("\"{0}\"", _adminManager.IsActive() ? text : info.Username); // SCM
 
                 return sb.ToString();
             };
@@ -229,6 +231,9 @@ namespace Content.Client.Administration.UI.Bwoink
 
         public void UpdateButtons()
         {
+            // SCM-start
+            AdminActions.Visible = _adminManager.HasFlag(AdminFlags.Adminhelp);
+            // SCM-end
             var disabled = _currentPlayer == null;
 
             Bans.Visible = _adminManager.HasFlag(AdminFlags.Ban);

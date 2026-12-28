@@ -21,7 +21,7 @@ public sealed partial class BitrunWindow : FancyWindow
     {
         RobustXamlLoader.Load(this);
         IoCManager.InjectDependencies(this);
-        UseDeadSpaceMenuStyle();
+        UseSCMMenuStyle(); // SCM
         Clock.FontColorOverride = HudPalette.Cream;
         ActionButton.OnPressed += _ =>
         {

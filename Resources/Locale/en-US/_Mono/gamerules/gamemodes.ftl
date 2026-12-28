@@ -1,4 +1,4 @@
-mono-roguetsf-title = Arms Race (TSF|PDV)
+﻿mono-roguetsf-title = Arms Race (TSF|PDV)
 mono-roguetsf-description = Native PDV imperials threaten the local TSFMC detachment in the sector.
 
 mono-roguetsf-hyperwar-title = Hyperwar (TSF|PDV)
@@ -31,8 +31,8 @@ mono-chimera-pdv-description = After successfully driving off the Federation, th
 mono-allatonce-title = Apocalypse (ALL, 3hr)
 mono-allatonce-description = A battleground between PDV, and TSF forces alike, with ancient ADS systems and Chimera bioweapons seeping in.
 
-mono-crocus-title = Crocus (TSF|PDV)
-mono-crocus-description = A TSF garrison must defend against an invading PDV force for  2 hours. One planet map only, no ships.
+mono-verdansk-title = Verdansk (TSF|PDV)
+mono-verdansk-description = A TSF garrison must defend against an invading PDV force for  2 hours. One planet map only, no ships.
 
 mono-secret-title = Secret (?)
 mono-secret-description = The main threat of the round is unknown. You'll have to figure that out later.

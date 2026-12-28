@@ -181,7 +181,6 @@
   - type: ContainerContainer
     containers:
       mop_slot: !type:ContainerSlot
-      storagebase: !type:Container # SCM
       plunger_slot: !type:ContainerSlot
       wetfloorsign_slot4: !type:ContainerSlot
       wetfloorsign_slot3: !type:ContainerSlot
@@ -191,6 +190,7 @@
       spraybottle_slot: !type:ContainerSlot
       bucket_slot: !type:ContainerSlot
       trashbag_slot: !type:ContainerSlot
+      storagebase: !type:Container # SCM
   - type: Tag
     tags:
     - Wringer

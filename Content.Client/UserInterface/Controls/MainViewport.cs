@@ -1,6 +1,7 @@
 ﻿using System.Numerics;
 using Content.Client.Viewport;
 using Content.Shared.CCVar;
+using Content.Shared._SCM.CCVar; // SCM
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Configuration;
@@ -54,6 +55,12 @@ namespace Content.Client.UserInterface.Controls
             var fixedFactor = _cfg.GetCVar(CCVars.ViewportFixedScaleFactor);
             var verticalFit = _cfg.GetCVar(CCVars.ViewportVerticalFit);
 
+            // SCM-start
+            Viewport.AdaptiveFill = stretch && _cfg.GetCVar(SCMCVars.AdaptiveViewport) &&
+                _cfg.GetCVar(CCVars.ViewportSnapToleranceMargin) > 0;
+            Viewport.OptimizeStretch = stretch && (Viewport.AdaptiveFill ||
+                _cfg.GetCVar(CCVars.ViewportSnapToleranceMargin) == 0);
+            // SCM-end
             if (stretch)
             {
                 var snapFactor = CalcSnappingFactor();
@@ -61,7 +68,11 @@ namespace Content.Client.UserInterface.Controls
                 {
                     // Did not find a snap, enable stretching.
                     Viewport.FixedStretchSize = null;
-                    Viewport.StretchMode = ScalingViewportStretchMode.Bilinear;
+                    // SCM-start
+                    Viewport.StretchMode = _cfg.GetCVar(CCVars.ViewportScalingFilterMode) == "bilinear"
+                        ? ScalingViewportStretchMode.Bilinear
+                        : ScalingViewportStretchMode.Nearest;
+                    // SCM-end
                     Viewport.IgnoreDimension = verticalFit ? ScalingViewportIgnoreDimension.Horizontal : ScalingViewportIgnoreDimension.None;
 
                     if (renderScaleUp)
@@ -82,7 +93,11 @@ namespace Content.Client.UserInterface.Controls
             }
 
             Viewport.FixedStretchSize = Viewport.ViewportSize * fixedFactor;
-            Viewport.StretchMode = ScalingViewportStretchMode.Nearest;
+            // SCM-start
+            Viewport.StretchMode = Viewport.AdaptiveFill
+                ? ScalingViewportStretchMode.Bilinear
+                : ScalingViewportStretchMode.Nearest;
+            // SCM-end
 
             if (renderScaleUp)
             {
@@ -103,6 +118,12 @@ namespace Content.Client.UserInterface.Controls
             // Margin tolerance is tolerance of "the window is too big"
             // where we add a margin to the viewport to make it fit.
             var cfgToleranceMargin = _cfg.GetCVar(CCVars.ViewportSnapToleranceMargin);
+            // SCM-start
+            // The integer scaling checkbox clears the margin, but leaves the clip tolerance set.
+            if (cfgToleranceMargin <= 0)
+                return null;
+            // SCM-end
+
             // Clip tolerance is tolerance of "the window is too small"
             // where we are clipping the viewport to make it fit.
             var cfgToleranceClip = _cfg.GetCVar(CCVars.ViewportSnapToleranceClip);

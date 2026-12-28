@@ -428,8 +428,7 @@ public sealed partial class ShuttleConsoleSystem : SharedShuttleConsoleSystem
             gridDocks.Add(state);
         }
 
-        CacheDocks(result); // SCM
-        return result;
+        return CacheDocks(result); // SCM
     }
 
     private void UpdateState(EntityUid consoleUid, ref DockingInterfaceState? dockState)

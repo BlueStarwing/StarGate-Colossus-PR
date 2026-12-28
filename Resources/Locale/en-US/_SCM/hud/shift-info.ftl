@@ -1,4 +1,4 @@
-shift-info-round-end = The cycle ends in { $time }
+﻿shift-info-round-end = The cycle ends in { $time }
 
 shift-info-expedition-title = Expedition
 shift-info-expedition-time = Expedition ends in: { $time }
@@ -13,5 +13,6 @@ shift-info-expedition-objective-elimination = { $completed ->
 shift-info-expedition-default-structures = structures
 shift-info-expedition-default-megafauna = megafauna
 shift-info-expedition-direction = Complex: { $direction } of the landing site
+shift-info-expedition-basement = Take the stairs up to reach the shuttle
 shift-info-expedition-reward = Reward: { $amount } cr.
 shift-info-expedition-completed = The reward is paid when the expedition is finished.
