@@ -136,8 +136,6 @@ public sealed partial class TargetSeekingSystem : EntitySystem
     {
         base.Update(frameTime);
 
-        var ticktime = _gameTiming.TickPeriod;
-
         var query = EntityQueryEnumerator<TargetSeekingComponent, PhysicsComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var seekingComp, out var body, out var xform))
         {
@@ -175,12 +173,19 @@ public sealed partial class TargetSeekingSystem : EntitySystem
                     continue;
 
                 var targetXform = Transform(target);
+                // SCM-start
+                if (targetXform.MapID != xform.MapID)
+                {
+                    SetSeekerTarget((uid, seekingComp), null, xform);
+                    continue;
+                }
+                // SCM-end
 
                 Angle wantAngle = new Angle(0);
                 switch (seekingComp.TrackingAlgorithm)
                 {
                     case TrackingMethod.Direct:
-                        wantAngle = ApplyDirectTracking((uid, xform), (target, targetXform), frameTime); break;
+                        wantAngle = ApplyDirectTracking((uid, xform), (target, targetBody, targetXform), frameTime); break; // SCM
                     case TrackingMethod.Predictive:
                         wantAngle = ApplyPredictiveTracking((uid, seekingComp, body, xform), (target, targetBody, targetXform), frameTime); break;
                     case TrackingMethod.AdvancedPredictive:
@@ -283,33 +288,30 @@ public sealed partial class TargetSeekingSystem : EntitySystem
     /// </summary>
     public Angle ApplyPredictiveTracking(Entity<TargetSeekingComponent, PhysicsComponent, TransformComponent> ent, Entity<PhysicsComponent, TransformComponent> target, float frameTime)
     {
-        // Get current positions
-        var currentTargetPosition = _transform.GetWorldPosition(target.Comp2);
-        var sourcePosition = _transform.GetWorldPosition(ent.Comp3);
+        // SCM-start
+        var offset = GetAimPoint(target) - _transform.GetWorldPosition(ent.Comp3);
+        var distance = offset.Length();
+        if (distance < 0.001f)
+            return _transform.GetWorldRotation(ent.Comp3);
 
-        // Calculate current distance
-        var toTargetVec = currentTargetPosition - sourcePosition;
-        var currentDistance = toTargetVec.Length();
-
-        var targetVelocity = _physics.GetMapLinearVelocity(target, target.Comp1, target.Comp2);
-        var ourVelocity = _physics.GetMapLinearVelocity(ent, ent.Comp2, ent.Comp3);
-        var relVel = ourVelocity - targetVelocity;
-
-        // Calculate time to intercept (using closing rate)
-        var closingRate = Vector2.Dot(relVel, toTargetVec) / toTargetVec.Length();
-        var timeToIntercept = currentDistance / closingRate;
-
-        // Prevent negative or very small intercept times that could cause erratic behavior
-        timeToIntercept = MathF.Max(timeToIntercept, 0.1f);
-
-        // Predict where the target will be when we reach it
-        var predictedPosition = currentTargetPosition + (targetVelocity * timeToIntercept);
-
-        // Calculate angle to the predicted position
-        var targetAngle = (predictedPosition - sourcePosition).ToWorldAngle();
-
-        return targetAngle;
+        // Thrust changes velocity gradually. Account for the projectile's existing sideways drift.
+        var drift = _physics.GetMapLinearVelocity(target, target.Comp1, target.Comp2)
+                    - _physics.GetMapLinearVelocity(ent, ent.Comp2, ent.Comp3);
+        var closing = MathF.Max(0f, -Vector2.Dot(drift, offset) / distance);
+        var speed = MathF.Sqrt(closing * closing + 2f * MathF.Max(0f, ent.Comp1.Acceleration) * distance);
+        var time = 2f * distance / MathF.Max(1f, closing + speed);
+        var aim = offset + drift * time;
+        return aim.LengthSquared() < 0.000001f ? offset.ToWorldAngle() : aim.ToWorldAngle();
+        // SCM-end
     }
+
+    // SCM-start
+    // A shuttle's grid origin may lie outside its hull.
+    private Vector2 GetAimPoint(Entity<PhysicsComponent, TransformComponent> target)
+    {
+        return Vector2.Transform(target.Comp1.LocalCenter, _transform.GetWorldMatrix(target.Comp2));
+    }
+    // SCM-end
 
     /// <summary>
     /// More advanced and accurate tracking.
@@ -323,11 +325,17 @@ public sealed partial class TargetSeekingSystem : EntitySystem
         var ownVel = _physics.GetMapLinearVelocity(ent, ent.Comp2, ent.Comp3);
         var ownPos = _transform.GetWorldPosition(ent.Comp3);
         var targetVel = _physics.GetMapLinearVelocity(target, target.Comp1, target.Comp2);
-        var targetPos = _transform.GetWorldPosition(target.Comp2);
+        var targetPos = GetAimPoint(target); // SCM
         var relVel = targetVel - ownVel;
         var relPos = targetPos - ownPos;
 
-        return CalculateAdvancedTracking(relPos, relVel, accel);
+        // SCM-start
+        if (relPos.LengthSquared() < 0.000001f)
+            return _transform.GetWorldRotation(ent.Comp3);
+
+        var aim = CalculateAdvancedTracking(relPos, relVel, accel);
+        return double.IsFinite(aim.Theta) ? aim : relPos.ToWorldAngle();
+        // SCM-end
     }
 
     public float CalculateAdvancedTrackingTime(Vector2 relPos, Vector2 relVel, float accel)
@@ -365,10 +373,10 @@ public sealed partial class TargetSeekingSystem : EntitySystem
     /// <summary>
     /// Basic tracking that points directly at the current target position.
     /// </summary>
-    public Angle ApplyDirectTracking(Entity<TransformComponent> ent, Entity<TransformComponent> target, float frameTime)
+    public Angle ApplyDirectTracking(Entity<TransformComponent> ent, Entity<PhysicsComponent, TransformComponent> target, float frameTime) // SCM
     {
         // Get the angle directly toward the target
-        var angleToTarget = (_transform.GetWorldPosition(target.Comp) - _transform.GetWorldPosition(ent.Comp)).ToWorldAngle();
+        var angleToTarget = (GetAimPoint(target) - _transform.GetWorldPosition(ent.Comp)).ToWorldAngle(); // SCM
 
         return angleToTarget;
     }

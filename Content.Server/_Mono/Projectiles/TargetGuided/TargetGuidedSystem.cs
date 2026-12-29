@@ -60,16 +60,6 @@ public sealed partial class TargetGuidedSystem : EntitySystem
                 guidedComp.CurrentSpeed = guidedComp.LaunchSpeed;
             }
 
-            // Accelerate up to max speed
-            if (guidedComp.CurrentSpeed < guidedComp.MaxSpeed)
-            {
-                guidedComp.CurrentSpeed += guidedComp.Acceleration * frameTime;
-            }
-            else
-            {
-                guidedComp.CurrentSpeed = guidedComp.MaxSpeed;
-            }
-
             // Check if we should stop guiding and just maintain current direction
             bool lostConnection = HasLostConnection(uid, guidedComp);
 
@@ -82,12 +72,14 @@ public sealed partial class TargetGuidedSystem : EntitySystem
                 guidedComp.ControlPermanentlyLost = true;
             }
 
-            // Guidance is only available if control hasn't been permanently lost
-            if (!guidedComp.ControlPermanentlyLost && guidedComp.TargetPosition.HasValue)
-            {
-                // Normal cursor guidance
-                GuideToTarget(uid, guidedComp, xform, frameTime);
-            }
+            // SCM-start
+            var braking = !guidedComp.ControlPermanentlyLost && guidedComp.TargetPosition.HasValue &&
+                          GuideToTarget(uid, guidedComp, xform, frameTime);
+            var step = guidedComp.Acceleration * frameTime;
+            guidedComp.CurrentSpeed = braking
+                ? MathF.Max(guidedComp.LaunchSpeed, guidedComp.CurrentSpeed - step)
+                : MathF.Min(guidedComp.MaxSpeed, guidedComp.CurrentSpeed + step);
+            // SCM-end
 
             // Apply velocity in the appropriate direction
             if (guidedComp.ControlPermanentlyLost && guidedComp.FixedDirection.HasValue)
@@ -150,32 +142,37 @@ public sealed partial class TargetGuidedSystem : EntitySystem
     /// <summary>
     /// Guides the projectile toward its target position.
     /// </summary>
-    private void GuideToTarget(EntityUid uid, TargetGuidedComponent guidedComp, TransformComponent xform, float frameTime)
+    // SCM-start
+    private bool GuideToTarget(EntityUid uid, TargetGuidedComponent guidedComp, TransformComponent xform, float frameTime)
     {
-        if (!guidedComp.TargetPosition.HasValue)
-            return;
+        if (guidedComp.TargetPosition is not { } target)
+            return false;
 
-        // Get the positions in map coordinates
-        var targetPos = _transform.ToMapCoordinates(guidedComp.TargetPosition.Value);
+        var targetPos = _transform.ToMapCoordinates(target);
         var missilePos = _transform.ToMapCoordinates(xform.Coordinates);
-
-        // Skip if on different maps
         if (targetPos.MapId != missilePos.MapId)
-            return;
+            return false;
 
-        // Calculate angle to the target position
-        var angleToTarget = (targetPos.Position - missilePos.Position).ToWorldAngle();
+        var offset = targetPos.Position - missilePos.Position;
+        var distance = offset.Length();
+        if (distance < 0.001f)
+            return false;
 
-        // Rotate toward that angle at our turn rate
-        _rotateToFace.TryRotateTo(
-            uid,
-            angleToTarget,
-            frameTime,
-            new Angle(MathF.PI * 2), // Full rotation allowed
-            guidedComp.TurnRate?.Theta ?? MathF.PI * 2,
-            xform
-        );
+        if (guidedComp.LockVelocity != Vector2.Zero)
+        {
+            var travel = distance / MathF.Max(1f, guidedComp.CurrentSpeed);
+            offset += guidedComp.LockVelocity * MathF.Min(travel, 1f);
+        }
+
+        var angle = offset.ToWorldAngle();
+        var rate = guidedComp.TurnRate?.Theta ?? MathF.Tau;
+        // Ease off on tight turns after a miss instead of circling at full speed.
+        var braking = rate > 0 && distance * rate < 2 * guidedComp.CurrentSpeed &&
+                      Math.Abs(Angle.ShortestDistance(_transform.GetWorldRotation(xform), angle).Theta) > 0.4;
+        _rotateToFace.TryRotateTo(uid, angle, frameTime, new Angle(MathF.Tau), rate, xform);
+        return braking;
     }
+    // SCM-end
 
     /// <summary>
     /// Determines if the missile has lost connection to its controlling console.

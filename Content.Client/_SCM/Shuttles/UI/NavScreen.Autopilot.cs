@@ -20,6 +20,31 @@ public sealed partial class NavScreen
     private Button _dismissButton = default!;
 
     // SCM-start
+    public event Action<NetEntity?>? OnMissileLock;
+    private Button _missileLockButton = default!;
+    private NetEntity? _requestedLock;
+
+    internal void SetMissileLock(NetEntity? grid)
+    {
+        if (grid != null && grid != _requestedLock)
+            return;
+
+        if (grid == null)
+            _requestedLock = null;
+
+        NavRadar.MissileLock = _entManager.GetEntity(grid);
+        _missileLockButton.Pressed = NavRadar.MissileLock != null;
+    }
+
+    private void ReleaseMissileLock()
+    {
+        if (_requestedLock == null)
+            return;
+
+        SetMissileLock(null);
+        OnMissileLock?.Invoke(null);
+    }
+
     private bool _courseBlocked;
     // SCM-end
     private EntityUid? _following;
@@ -69,6 +94,28 @@ public sealed partial class NavScreen
         };
         NavTargetBlock.Buttons.AddChild(_followButton);
         NavTargetBlock.Buttons.AddChild(_callButton);
+        // SCM-start
+        _missileLockButton = new Button
+        {
+            Text = Loc.GetString("scm-missile-lock"),
+            ToolTip = Loc.GetString("scm-missile-lock-hint"),
+            ToggleMode = true,
+            Visible = false,
+            StyleClasses = { ConsoleStyles.Button, ConsoleStyles.Red },
+        };
+        _missileLockButton.OnPressed += _ =>
+        {
+            _missileLockButton.Pressed = NavRadar.MissileLock != null;
+            if (_requestedLock != null)
+                ReleaseMissileLock();
+            else if (_gunneryConnected && NavTargetBlock.Entity is { } grid)
+            {
+                _requestedLock = _entManager.GetNetEntity(grid);
+                OnMissileLock?.Invoke(_requestedLock);
+            }
+        };
+        NavTargetBlock.Buttons.AddChild(_missileLockButton);
+        // SCM-end
         NavTargetBlock.Buttons.AddChild(_dismissButton);
 
         _followButton.OnPressed += _ =>
@@ -97,6 +144,7 @@ public sealed partial class NavScreen
                 return;
 
             CancelCourse();
+            ReleaseMissileLock(); // SCM
             NavRadar.CancelRadarPress();
             CloseRadarMenu();
             CloseCallMenu();
@@ -157,6 +205,11 @@ public sealed partial class NavScreen
 
         var target = NavTargetBlock.Entity;
         AutopilotObject.Disabled = _courseBlocked || HasMapSelection?.Invoke() != true; // SCM
+        // SCM-start
+        _missileLockButton.Visible = _gunneryConnected && target != null;
+        if (!_gunneryConnected || target != previous)
+            ReleaseMissileLock();
+        // SCM-end
         if (target != previous)
         {
             _targetCanFollow = true;

@@ -1,3 +1,4 @@
+using Content.Shared._SCM.Shuttles.Events; // SCM
 using Content.Server._Mono.FireControl;
 using Content.Shared._Mono.FireControl;
 using Content.Shared.Shuttles.BUIStates;
@@ -19,6 +20,10 @@ public sealed partial class ShuttleConsoleSystem
         Subs.BuiEvents<ShuttleConsoleComponent>(ShuttleConsoleUiKey.Key, subs =>
         {
             subs.Event<ShuttleConsoleFireMessage>(OnShuttleConsoleFire);
+            // SCM-start
+            subs.Event<SCMShuttleMissileLockMessage>((uid, _, msg) =>
+                _fireControl.SetMissileLock(uid, msg.Actor, msg.Grid));
+            // SCM-end
             subs.Event<ShuttleConsoleRefreshFireControlMessage>(OnShuttleConsoleRefreshFireControl);
         });
     }

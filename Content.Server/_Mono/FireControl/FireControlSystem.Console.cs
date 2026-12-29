@@ -36,6 +36,11 @@ public sealed partial class FireControlSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapMan = default!;
 
     private bool _completedCheck = false;
+    // SCM-start
+    // Both queues share entries only for the current flush. Published arrays remain immutable.
+    private readonly Dictionary<EntityUid, FireControllableEntry[]> _pendingWeaponEntries = new();
+    private Predicate<EntityUid>? _flushConsoleUi;
+    // SCM-end
     private readonly HashSet<EntityUid> _pendingUiConsoles = new(); // SCM
 
     private void InitializeConsole()
@@ -193,10 +198,11 @@ public sealed partial class FireControlSystem : EntitySystem
         if (_pendingUiConsoles.Count == 0)
             return;
 
-        var now = _timing.CurTime;
-        Dictionary<EntityUid, FireControllableEntry[]>? cache = null;
-        _pendingUiConsoles.RemoveWhere(uid =>
+        // SCM-start
+        _pendingUiConsoles.RemoveWhere(_flushConsoleUi ??= uid =>
         {
+            var now = _timing.CurTime;
+            // SCM-end
             if (!TryComp<FireControlConsoleComponent>(uid, out var component))
                 return true;
 
@@ -204,9 +210,7 @@ public sealed partial class FireControlSystem : EntitySystem
                 return false;
 
             component.NextUiUpdate = now + component.UiUpdateSpacing;
-            if (_pendingUiConsoles.Count > 1) // SCM
-                cache ??= new(); // SCM
-            UpdateUi(uid, component, cache);
+            UpdateUi(uid, component, _pendingWeaponEntries); // SCM
             return true;
         });
     }
