@@ -1,5 +1,11 @@
 using Content.Client.Administration.Managers;
 using Content.Client.Audio;
+// SCM-start
+using System.Linq;
+using Content.Shared.Radio;
+using Robust.Shared.Prototypes;
+using Robust.Client.UserInterface.Controls;
+// SCM-end
 using Content.Shared.CCVar;
 using Content.Shared._Mono.CCVar;
 using Content.Client._SCM.Audio; // SCM
@@ -88,6 +94,13 @@ public sealed partial class AudioTab : Control
             SliderVolumeTtsRadio,
             scale: ContentAudioSystem.TtsMultiplier);
 
+        // SCM-start
+        Control.AddOptionPercentSlider(
+            CCVars.TTSAnnouncementVolume,
+            SliderVolumeTtsAnnouncement,
+            scale: ContentAudioSystem.TtsMultiplier);
+        // SCM-end
+
         Control.AddOptionCheckBox(CCVars.RadioTTSSoundsEnabled, RadioTTSSoundsCheckBox);
 // Corvax-TTS-end.
 
@@ -119,6 +132,26 @@ public sealed partial class AudioTab : Control
         Control.AddOptionCheckBox(CCVars.AdminSoundsEnabled, AdminSoundsCheckBox);
         Control.AddOptionCheckBox(CCVars.BwoinkSoundEnabled, BwoinkSoundCheckBox);
 
+        // SCM-start
+        ToggleTtsChannels.OnToggled += args => TtsChannels.Visible = args.Pressed;
+        var commands = new BoxContainer { SeparationOverride = 4 };
+        TtsChannels.AddChild(commands);
+        var all = new Button { Text = Loc.GetString("tts-settings-all"), HorizontalExpand = true };
+        var none = new Button { Text = Loc.GetString("tts-settings-none"), HorizontalExpand = true };
+        commands.AddChild(all);
+        commands.AddChild(none);
+
+        var channels = new Dictionary<string, CheckBox>();
+        foreach (var channel in IoCManager.Resolve<IPrototypeManager>().EnumeratePrototypes<RadioChannelPrototype>().OrderBy(p => p.LocalizedName))
+        {
+            var checkbox = new CheckBox { Text = channel.LocalizedName, Modulate = channel.Color };
+            channels.Add(channel.ID, checkbox);
+            TtsChannels.AddChild(checkbox);
+        }
+        var channelOption = Control.AddOption(new SCMChannelOption(Control, _cfg, channels));
+        all.OnPressed += _ => channelOption.SetAll(true);
+        none.OnPressed += _ => channelOption.SetAll(false);
+        // SCM-end
         Control.Initialize();
     }
 
@@ -155,4 +188,46 @@ public sealed partial class AudioTab : Control
         // until there's a proper system for enforcing people don't close the window with pending changes.
         _audio.SetMasterGain(value);
     }
+
+    // SCM-start
+    private sealed class SCMChannelOption : BaseOptionCVar<string>
+    {
+        private readonly Dictionary<string, CheckBox> _channels;
+        private readonly HashSet<string> _unknown = new(StringComparer.Ordinal);
+
+        public SCMChannelOption(OptionsTabControlRow controller, IConfigurationManager cfg,
+            Dictionary<string, CheckBox> channels) : base(controller, cfg, CCVars.TTSMutedRadioChannels)
+        {
+            _channels = channels;
+            foreach (var checkbox in channels.Values)
+                checkbox.OnToggled += _ => ValueChanged();
+        }
+
+        protected override string Value
+        {
+            get => string.Join(',', _unknown.Concat(_channels.Where(c => !c.Value.Pressed).Select(c => c.Key))
+                .OrderBy(c => c, StringComparer.Ordinal));
+            set
+            {
+                var muted = value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .ToHashSet(StringComparer.Ordinal);
+                _unknown.Clear();
+                _unknown.UnionWith(muted.Where(c => !_channels.ContainsKey(c)));
+                foreach (var (id, checkbox) in _channels)
+                    checkbox.Pressed = !muted.Contains(id);
+            }
+        }
+
+        protected override bool IsValueEqual(string a, string b) =>
+            a.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal)
+                .SetEquals(b.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
+        public void SetAll(bool enabled)
+        {
+            foreach (var checkbox in _channels.Values)
+                checkbox.Pressed = enabled;
+            ValueChanged();
+        }
+    }
+    // SCM-end
 }

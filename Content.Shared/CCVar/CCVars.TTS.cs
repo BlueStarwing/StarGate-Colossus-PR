@@ -63,4 +63,19 @@ public sealed partial class CCVars
     /// </summary>
     public static readonly CVarDef<int> TTSRateLimitCount =
         CVarDef.Create("tts.rate_limit_count", 3, CVar.SERVERONLY);
+
+    // SCM-start
+    public static readonly CVarDef<string> TTSMutedRadioChannels =
+        CVarDef.Create("tts.muted_radio_channels", "", CVar.CLIENTONLY | CVar.ARCHIVE);
+    public static readonly CVarDef<string> TTSRadioEffect =
+        CVarDef.Create("tts.radio_effect", "radio_headset", CVar.SERVERONLY | CVar.ARCHIVE);
+    public static readonly CVarDef<string> TTSAnnouncementEffect =
+        CVarDef.Create("tts.announcement_effect", "intercom", CVar.SERVERONLY | CVar.ARCHIVE);
+    public static readonly CVarDef<int> TTSRetryCount =
+        CVarDef.Create("tts.retry_count", 2, CVar.SERVERONLY | CVar.ARCHIVE);
+    public static readonly CVarDef<float> TTSRetryDelay =
+        CVarDef.Create("tts.retry_delay", 0.5f, CVar.SERVERONLY | CVar.ARCHIVE);
+    public static readonly CVarDef<float> TTSAnnouncementVolume =
+        CVarDef.Create("tts.announcement_volume", 1.2f, CVar.CLIENTONLY | CVar.ARCHIVE);
+    // SCM-end
 }
