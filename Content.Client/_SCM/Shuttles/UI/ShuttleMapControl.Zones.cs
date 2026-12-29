@@ -98,7 +98,7 @@ public sealed partial class ShuttleMapControl
 
     private EntityUid? FindMapZone(Vector2 position, Matrix3x2 matty)
     {
-        if (!PixelRect.Contains(position.Floored()))
+        if (!ContainsMapPixel(position)) // SCM
             return null;
 
         EntityUid? best = null;

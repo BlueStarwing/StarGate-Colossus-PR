@@ -149,6 +149,13 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
     }
 
     // SCM-start
+    // Pointer positions and projected contacts are relative to the map, not its parent.
+    private bool ContainsMapPixel(Vector2 point)
+    {
+        var size = PixelSize;
+        return point.X >= 0 && point.Y >= 0 && point.X < size.X && point.Y < size.Y;
+    }
+
     protected override void KeyBindDown(GUIBoundKeyEventArgs args)
     {
         if (TryRequestMapMenu(args))
@@ -182,7 +189,7 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
 
         var mapTransform = Matrix3Helpers.CreateInverseTransform(Offset, Angle.Zero);
 
-        if (!NoFTLRange && beaconsOnly && TryGetBeacon(_beacons, mapTransform, position, PixelRect, out var foundBeacon, out _)) // SCM
+        if (!NoFTLRange && beaconsOnly && TryGetBeacon(_beacons, mapTransform, position, out var foundBeacon, out _)) // SCM
         {
             RequestBeaconFTL?.Invoke(foundBeacon.Entity, _ftlAngle);
         }
@@ -263,7 +270,7 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
     }
 
     // SCM-start
-    private void CollectMapContacts(Matrix3x2 transform, UIBox2i bounds)
+    private void CollectMapContacts(Matrix3x2 transform)
     {
         _viewportGrids.Clear();
         _viewportBeacons.Clear();
@@ -306,7 +313,7 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
 
             // Aim preview uses the padded viewport. Clicks use the drawn beacons only.
             _viewportBeacons.Add(obj);
-            if (!ShowBeacons || !bounds.Contains(point.Floored()))
+            if (!ShowBeacons || !ContainsMapPixel(point))
                 continue;
 
             _beacons.Add(obj);
@@ -413,8 +420,7 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
 
         // Add beacons if relevant.
         var beaconsOnly = _shuttles.IsBeaconMap(viewedMapUid);
-        var controlLocalBounds = PixelRect;
-        CollectMapContacts(matty, controlLocalBounds); // SCM
+        CollectMapContacts(matty); // SCM
 
         Vector2? viewerPosition = _shuttleEntity is { } viewer && EntManager.EntityExists(viewer) ? _xformSystem.GetWorldPosition(viewer) : null; // SCM
         foreach (var (mapObj, gridUiPos, gridRot) in _viewportGrids) // SCM
@@ -605,14 +611,14 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
 
         var mousePos = _inputs.MouseScreenPosition;
         var mouseLocalPos = GetLocalPosition(mousePos);
+        var pointerOnMap = mousePos.Window != WindowId.Invalid && ContainsMapPixel(mouseLocalPos); // SCM
 
         // Draw dotted line from our own shuttle entity to mouse.
         if (FtlMode && !ShowFTLRangeOnly)
         {
-            if (mousePos.Window != WindowId.Invalid)
+            if (pointerOnMap) // SCM
             {
-                // If mouse inbounds then draw it.
-                if (_shuttleEntity != null && controlLocalBounds.Contains(mouseLocalPos.Floored()) &&
+                if (_shuttleEntity != null && // SCM
                     EntManager.TryGetComponent(_shuttleEntity, out TransformComponent? shuttleXform) &&
                     shuttleXform.MapID != MapId.Nullspace)
                 {
@@ -620,7 +626,7 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
                     ShuttleBeaconObject foundBeacon = default;
 
                     // Check for beacons around mouse and snap to that.
-                    if (!NoFTLRange && beaconsOnly && TryGetBeacon(_viewportBeacons, matty, mouseLocalPos, controlLocalBounds, out foundBeacon, out var foundLocalPos)) // SCM
+                    if (!NoFTLRange && beaconsOnly && TryGetBeacon(_viewportBeacons, matty, mouseLocalPos, out foundBeacon, out var foundLocalPos)) // SCM
                     {
                         mouseLocalPos = foundLocalPos;
                     }
@@ -682,15 +688,7 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
         }
 
         // Draw the coordinates
-        var mapOffset = MidPointVector;
-
-        if (mousePos.Window != WindowId.Invalid &&
-            controlLocalBounds.Contains(mouseLocalPos.Floored()))
-        {
-            mapOffset = mouseLocalPos;
-        }
-
-        mapOffset = InverseMapPosition(mapOffset);
+        var mapOffset = InverseMapPosition(pointerOnMap ? mouseLocalPos : MidPointVector); // SCM
         var coordsText = $"{mapOffset.X:0.0}, {mapOffset.Y:0.0}";
 
         // Get company color if available
@@ -776,7 +774,7 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
         return mapObj;
     }
 
-    private bool TryGetBeacon(List<IMapObject> mapObjects, Matrix3x2 mapTransform, Vector2 mousePos, UIBox2i area, out ShuttleBeaconObject foundBeacon, out Vector2 foundLocalPos) // SCM
+    private bool TryGetBeacon(List<IMapObject> mapObjects, Matrix3x2 mapTransform, Vector2 mousePos, out ShuttleBeaconObject foundBeacon, out Vector2 foundLocalPos) // SCM
     {
         // In pixels
         const float BeaconSnapRange = 32f;
@@ -802,7 +800,7 @@ public sealed partial class ShuttleMapControl : BaseShuttleControl
             var localPos = ProjectContact(beaconCoords.Position, mapTransform); // SCM
 
             // If beacon not on screen then ignore it.
-            if (!area.Contains(localPos.Floored()))
+            if (!ContainsMapPixel(localPos)) // SCM
                 continue;
 
             var distance = (localPos - mousePos).Length();
