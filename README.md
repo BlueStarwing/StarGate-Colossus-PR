@@ -57,6 +57,10 @@ dotnet build --configuration DebugOpt
 
 [Документация SS14](https://docs.spacestation14.io/) · [Шаблон pull request](.github/PULL_REQUEST_TEMPLATE.md) · [История и авторы до импорта](https://github.com/Covral/Monolith-DS/commits/f6ba30c315671232b0e2583ef7202f1dea7db6d5/)
 
+## Собственные разработки
+
+Команда **Stargate: Colossus** разрабатывает код и ресурсы в каталогах `_SCM`. Основные авторы — **Covral**, **CQuarian** и другие контрибьюторы проекта.
+
 ## Лицензия
 
 Основная лицензия сборки — [GNU AGPL v3](LICENSE). Условия отдельных файлов указаны в заголовках SPDX, локальных лицензиях и метаданных ресурсов. Сохраняйте уведомления об авторстве и лицензиях при переносе файлов.
@@ -98,7 +102,6 @@ dotnet build --configuration DebugOpt
 | `_Harmony` | [Harmony](https://github.com/ss14-harmony/ss14-harmony) | AGPL 3.0 |
 | `_Impstation` | [Impstation](https://github.com/impstation/imp-station-14) | AGPL 3.0 |
 | `_Lua` | [LuaCorp](https://github.com/Lua-Frontier/sector-frontier-14) | AGPL 3.0 |
-| `_SCM` | [Monolith DS](https://github.com/Lua-Frontier/Monolith-DS) | AGPL 3.0 |
 | `_Moffstation` | [Moff Station](https://github.com/moff-station/moff-station-14) | MIT |
 | `_Mono` | [Monolith](https://github.com/Monolith-Station/Monolith) | AGPL 3.0 |
 | `_NF` | [Frontier Station](https://github.com/new-frontiers-14/frontier-station-14) | AGPL 3.0 |
