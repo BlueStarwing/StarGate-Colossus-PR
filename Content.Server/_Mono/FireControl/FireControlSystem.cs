@@ -117,13 +117,7 @@ public sealed partial class FireControlSystem : EntitySystem
         {
             Unregister(uid, component);
 
-            foreach (var console in server.Consoles)
-            {
-                if (TryComp<FireControlConsoleComponent>(console, out var consoleComp))
-                {
-                    UpdateUi(console, consoleComp);
-                }
-            }
+            RefreshServerConsoles(server); // SCM
         }
     }
 
@@ -144,13 +138,7 @@ public sealed partial class FireControlSystem : EntitySystem
             Unregister(uid, component);
 
             // Update UI for any connected consoles
-            foreach (var console in server.Consoles)
-            {
-                if (TryComp<FireControlConsoleComponent>(console, out var consoleComp))
-                {
-                    UpdateUi(console, consoleComp);
-                }
-            }
+            RefreshServerConsoles(server); // SCM
         }
     }
 
@@ -219,8 +207,7 @@ public sealed partial class FireControlSystem : EntitySystem
                 TryRegister(controllable, controlComp);
         }
 
-        foreach (var console in server.Consoles)
-            UpdateUi(console);
+        RefreshServerConsoles(server); // SCM
     }
 
     private bool TryConnect(EntityUid server, FireControlServerComponent? component = null)
@@ -480,14 +467,20 @@ public sealed partial class FireControlSystem : EntitySystem
         }
 
         // Update UI for all consoles
-        foreach (var console in component.Consoles)
+        // SCM-start
+        RefreshServerConsoles(component);
+    }
+
+    private void RefreshServerConsoles(FireControlServerComponent server)
+    {
+        var cache = server.Consoles.Count > 1 ? new Dictionary<EntityUid, FireControllableEntry[]>() : null;
+        foreach (var console in server.Consoles)
         {
-            if (TryComp<FireControlConsoleComponent>(console, out var consoleComp))
-            {
-                UpdateUi(console, consoleComp);
-            }
+            if (TryComp<FireControlConsoleComponent>(console, out var component))
+                UpdateUi(console, component, cache);
         }
     }
+    // SCM-end
 
     private void OnGridSplit(ref GridSplitEvent ev)
     {

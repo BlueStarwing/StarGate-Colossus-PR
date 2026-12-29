@@ -65,7 +65,16 @@ public sealed partial class ShuttleConsoleSystem : SharedShuttleConsoleSystem
     private EntityQuery<MetaDataComponent> _metaQuery;
     private EntityQuery<TransformComponent> _xformQuery;
 
-    private readonly HashSet<Entity<ShuttleConsoleComponent>> _consoles = new();
+    // SCM-start
+    // Shared only during a single synchronous refresh. Published lists stay unchanged.
+    private sealed class SCMConsoleRefresh
+    {
+        public DockingInterfaceState? Docks;
+        public List<ShuttleBeaconObject>? Beacons;
+        public List<ShuttleExclusionObject>? Exclusions;
+        public Dictionary<EntityUid, FireControllableEntry[]>? Weapons;
+    }
+    // SCM-end
 
     private static readonly ProtoId<TagPrototype> CanPilotTag = "CanPilot";
 
@@ -141,39 +150,24 @@ public sealed partial class ShuttleConsoleSystem : SharedShuttleConsoleSystem
     /// <summary>
     /// Refreshes all the shuttle console data for a particular grid.
     /// </summary>
-    public void RefreshShuttleConsoles(EntityUid gridUid)
-    {
-// SCM-commented-start:
-//        var exclusions = new List<ShuttleExclusionObject>();
-//        GetExclusions(ref exclusions);
-// SCM-commented-end
-        _consoles.Clear();
-        _lookup.GetChildEntities(gridUid, _consoles);
-        DockingInterfaceState? dockState = null;
+    // SCM-start
+    public void RefreshShuttleConsoles(EntityUid gridUid) => RefreshOpenConsoles(gridUid);
 
-        foreach (var entity in _consoles)
+    public void RefreshShuttleConsoles() => RefreshOpenConsoles(null);
+
+    internal void RefreshShuttleConsoles(HashSet<EntityUid> grids) => RefreshOpenConsoles(null, grids);
+
+    private void RefreshOpenConsoles(EntityUid? grid, HashSet<EntityUid>? grids = null)
+    {
+        SCMConsoleRefresh? refresh = null;
+        var query = AllEntityQuery<ActiveUserInterfaceComponent, ShuttleConsoleComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out _, out _, out var xform))
         {
-            UpdateState(entity, ref dockState);
+            if (grids?.Contains(xform.ParentUid) ?? (grid == null || xform.ParentUid == grid))
+                UpdateState(uid, refresh ??= new());
         }
     }
-
-    /// <summary>
-    /// Refreshes all of the data for shuttle consoles.
-    /// </summary>
-    public void RefreshShuttleConsoles()
-    {
-// SCM-commented-start:
-//        var exclusions = new List<ShuttleExclusionObject>();
-//        GetExclusions(ref exclusions);
-// SCM-commented-end
-        var query = AllEntityQuery<ShuttleConsoleComponent>();
-        DockingInterfaceState? dockState = null;
-
-        while (query.MoveNext(out var uid, out _))
-        {
-            UpdateState(uid, ref dockState);
-        }
-    }
+    // SCM-end
 
     /// <summary>
     /// Stop piloting if the window is closed.
@@ -191,8 +185,7 @@ public sealed partial class ShuttleConsoleSystem : SharedShuttleConsoleSystem
 // SCM-start:
     private void OnConsoleUIOpened(EntityUid uid, ShuttleConsoleComponent component, BoundUIOpenedEvent args)
     {
-        DockingInterfaceState? dockState = null;
-        UpdateState(uid, ref dockState);
+        UpdateState(uid); // SCM
     }
 // SCM-end.
 
@@ -220,14 +213,12 @@ public sealed partial class ShuttleConsoleSystem : SharedShuttleConsoleSystem
     private void OnConsoleAnchorChange(EntityUid uid, ShuttleConsoleComponent component,
         ref AnchorStateChangedEvent args)
     {
-        DockingInterfaceState? dockState = null;
-        UpdateState(uid, ref dockState);
+        UpdateState(uid); // SCM
     }
 
     private void OnConsolePowerChange(EntityUid uid, ShuttleConsoleComponent component, ref PowerChangedEvent args)
     {
-        DockingInterfaceState? dockState = null;
-        UpdateState(uid, ref dockState);
+        UpdateState(uid); // SCM
 
         // Handle job slots when power changes
         HandleJobSlotsOnPowerChange(uid, component, args.Powered);
@@ -431,7 +422,7 @@ public sealed partial class ShuttleConsoleSystem : SharedShuttleConsoleSystem
         return CacheDocks(result); // SCM
     }
 
-    private void UpdateState(EntityUid consoleUid, ref DockingInterfaceState? dockState)
+    private void UpdateState(EntityUid consoleUid, SCMConsoleRefresh? refresh = null) // SCM
     {
 // SCM-start:
         if (!_ui.IsUiOpen(consoleUid, ShuttleConsoleUiKey.Key))
@@ -453,12 +444,13 @@ public sealed partial class ShuttleConsoleSystem : SharedShuttleConsoleSystem
 
         NavInterfaceState navState;
         ShuttleMapInterfaceState mapState;
-        dockState ??= GetDockState();
+        refresh ??= new(); // SCM
+        var dockState = refresh.Docks ??= GetDockState(); // SCM
 
         if (shuttleGridUid != null && entity != null)
         {
             navState = GetNavState(entity.Value, dockState.Docks);
-            mapState = GetMapState(shuttleGridUid.Value);
+            mapState = GetMapState(shuttleGridUid.Value, refresh); // SCM
         }
         else
         {
@@ -478,7 +470,7 @@ public sealed partial class ShuttleConsoleSystem : SharedShuttleConsoleSystem
                 CamerasAvailable = shuttleGridUid is { } vessel &&
                     EntityManager.System<Content.Server._SCM.Shuttles.ShuttleCameraSystem>().SupportsCameras(vessel),
             };
-            _ui.SetUiState(consoleUid, ShuttleConsoleUiKey.Key, WithFireControl(consoleUid, state));
+            _ui.SetUiState(consoleUid, ShuttleConsoleUiKey.Key, WithFireControl(consoleUid, state, refresh)); // SCM
             // SCM-end
         }
     }
@@ -713,7 +705,10 @@ public sealed partial class ShuttleConsoleSystem : SharedShuttleConsoleSystem
     /// <summary>
     /// Specific to a particular shuttle.
     /// </summary>
-    public ShuttleMapInterfaceState GetMapState(Entity<FTLComponent?> shuttle)
+    // SCM-start
+    public ShuttleMapInterfaceState GetMapState(Entity<FTLComponent?> shuttle) => GetMapState(shuttle, new());
+
+    private ShuttleMapInterfaceState GetMapState(Entity<FTLComponent?> shuttle, SCMConsoleRefresh refresh)
     {
         FTLState ftlState = FTLState.Available;
         StartEndTime stateDuration = default;
@@ -724,17 +719,20 @@ public sealed partial class ShuttleConsoleSystem : SharedShuttleConsoleSystem
             stateDuration = _shuttle.GetStateTime(shuttle.Comp);
         }
 
-        List<ShuttleBeaconObject>? beacons = null;
-        List<ShuttleExclusionObject>? exclusions = null;
-        GetBeacons(ref beacons);
-        GetExclusions(ref exclusions);
+        if (refresh.Beacons == null)
+        {
+            GetBeacons(ref refresh.Beacons);
+            refresh.Beacons ??= [];
+        }
+        if (refresh.Exclusions == null)
+        {
+            GetExclusions(ref refresh.Exclusions);
+            refresh.Exclusions ??= [];
+        }
 
-        return new ShuttleMapInterfaceState(
-            ftlState,
-            stateDuration,
-            beacons ?? new List<ShuttleBeaconObject>(),
-            exclusions ?? new List<ShuttleExclusionObject>());
+        return new ShuttleMapInterfaceState(ftlState, stateDuration, refresh.Beacons, refresh.Exclusions);
     }
+    // SCM-end
 
     /// <summary>
     /// Handles job slots when shuttle console power changes.

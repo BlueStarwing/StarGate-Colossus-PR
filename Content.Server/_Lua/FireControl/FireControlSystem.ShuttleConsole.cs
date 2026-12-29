@@ -54,12 +54,14 @@ public sealed partial class FireControlSystem
     /// <summary>
     /// Weapons shown in a shuttle console, or null if it has no fire control.
     /// </summary>
-    public FireControllableEntry[]? GetShuttleConsoleWeapons(EntityUid console)
+    // SCM-start
+    public FireControllableEntry[]? GetShuttleConsoleWeapons(EntityUid console, Dictionary<EntityUid, FireControllableEntry[]>? cache = null)
     {
-        return TryGetShuttleConsoleServer(console, out _, out var server)
-            ? BuildControllableEntries(server)
+        return TryGetShuttleConsoleServer(console, out var uid, out var server)
+            ? GetWeaponEntries(uid.Value, server, cache)
             : null;
     }
+    // SCM-end
 
     /// <summary>
     /// Fires the selected weapons. An empty selection only moves the cursor that guided missiles follow.
@@ -181,6 +183,7 @@ public sealed partial class FireControlSystem
             return;
 
         var now = _timing.CurTime;
+        Dictionary<EntityUid, FireControllableEntry[]>? cache = null; // SCM
         _pendingShuttleConsoles.RemoveWhere(console =>
         {
             if (TerminatingOrDeleted(console))
@@ -190,7 +193,9 @@ public sealed partial class FireControlSystem
                 return false;
 
             _shuttleConsoleNextUi[console] = now + ShuttleConsoleUiSpacing;
-            _shuttleConsoleSystem.UpdateConsoleWeapons(console); // SCM
+            if (_pendingShuttleConsoles.Count > 1) // SCM
+                cache ??= new(); // SCM
+            _shuttleConsoleSystem.UpdateConsoleWeapons(console, cache); // SCM
             return true;
         });
     }

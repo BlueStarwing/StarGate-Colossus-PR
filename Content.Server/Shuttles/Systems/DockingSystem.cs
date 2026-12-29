@@ -119,14 +119,7 @@ namespace Content.Server.Shuttles.Systems
                 return;
             }
 
-            var gridUid = Transform(uid).GridUid;
-
-            if (gridUid != null && !Terminating(gridUid.Value))
-            {
-                _console.RefreshShuttleConsoles();
-            }
-
-            Cleanup(uid, component);
+            Cleanup(uid, component); // SCM: UndockEvent refreshes consoles after clearing both ports.
         }
 
         // SCM-start
@@ -160,6 +153,10 @@ namespace Content.Server.Shuttles.Systems
                 Log.Error($"Tried to cleanup {dockAUid} but not docked?");
 
                 dockA.DockedWith = null;
+                // SCM-start: no UndockEvent for a missing peer.
+                _console.ForgetCachedDocks();
+                _console.RefreshShuttleConsoles();
+                // SCM-end
                 return;
             }
 
@@ -242,8 +239,7 @@ namespace Content.Server.Shuttles.Systems
             var other = Comp<DockingComponent>(otherDock!.Value);
 
             Undock(entity);
-            Dock((uid, component), (otherDock.Value, other));
-            _console.RefreshShuttleConsoles();
+            Dock((uid, component), (otherDock.Value, other)); // SCM: DockEvent refreshes consoles.
         }
 
         /// <summary>
@@ -382,7 +378,7 @@ namespace Content.Server.Shuttles.Systems
                 GridBUid = gridB,
             };
 
-            _console.RefreshShuttleConsoles();
+            // SCM: DockEvent invalidates the dock snapshot before refreshing consoles.
             RaiseLocalEvent(dockAUid, msg);
             RaiseLocalEvent(dockBUid, msg);
             RaiseLocalEvent(msg);
@@ -408,7 +404,6 @@ namespace Content.Server.Shuttles.Systems
             OnUndock(dock.Owner);
             OnUndock(dock.Comp.DockedWith.Value);
             Cleanup(dock.Owner, dock);
-            _console.RefreshShuttleConsoles();
             // SCM-end
         }
 

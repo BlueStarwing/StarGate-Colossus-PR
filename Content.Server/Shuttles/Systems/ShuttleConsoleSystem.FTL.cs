@@ -3,7 +3,6 @@ using Content.Server.Shuttles.Components;
 using Content.Server.Shuttles.Events;
 using Content.Shared._Mono.Ships;
 using Content.Shared.Popups;
-using Content.Shared.Shuttles.BUIStates;
 using Content.Shared.Shuttles.Events;
 using Content.Shared.Shuttles.UI.MapObjects;
 using Content.Shared.Station.Components;
@@ -240,21 +239,14 @@ public sealed partial class ShuttleConsoleSystem
         if (!Resolve(uid, ref component))
             return;
 
-        // Update pilot consoles
-        var query = EntityQueryEnumerator<ShuttleConsoleComponent, TransformComponent>();
-
-        while (query.MoveNext(out var consoleUid, out var console, out var xform))
+        // SCM-start
+        SCMConsoleRefresh? refresh = null;
+        var query = EntityQueryEnumerator<ActiveUserInterfaceComponent, ShuttleConsoleComponent, TransformComponent>();
+        while (query.MoveNext(out var consoleUid, out _, out _, out var xform))
         {
-            if (xform.GridUid != uid)
-                continue;
-
-            UpdateConsoleState(consoleUid, console);
+            if (xform.GridUid == uid)
+                UpdateState(consoleUid, refresh ??= new());
         }
-    }
-
-    private void UpdateConsoleState(EntityUid uid, ShuttleConsoleComponent component)
-    {
-        DockingInterfaceState? dockState = null;
-        UpdateState(uid, ref dockState);
+        // SCM-end
     }
 }
