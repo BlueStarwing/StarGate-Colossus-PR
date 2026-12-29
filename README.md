@@ -1,41 +1,61 @@
-# SectorColoss
+<h1 align="center">
+  <img src=".github/stargate-colossus.svg" width="100%" alt="Stargate: Colossus">
+</h1>
 
-SectorColoss — русскоязычная сборка Space Station 14 на основе [Monolith](https://github.com/Monolith-Station/Monolith).
+<p align="center">
+  <strong>Stargate: Colossus — русскоязычная сборка Space Station 14 на базе <a href="https://github.com/Monolith-Station/Monolith">Monolith</a></strong>
+</p>
 
-[История и авторы до импорта](https://github.com/Covral/Monolith-DS/commits/f6ba30c315671232b0e2583ef7202f1dea7db6d5/) · [Исходный код SectorColoss](https://github.com/SS14SCM/SectorColoss) · [Движок RobustToolbox](https://github.com/SS14SCM/RobustToolbox/tree/aaa3993447cc38c1d090d508dc2f62b91cb84f78)
+<p align="center">
+  <a href="https://discord.gg/sector-colossus"><strong>Discord</strong></a> ·
+  <a href="https://wiki.deadspace14.net/Фронтир:Заглавная_страница">Вики</a> ·
+  <a href="https://boosty.to/frontierds">Поддержать проект</a>
+</p>
 
-## Ссылки
+## Первый вылет
 
-[Discord](https://discord.gg/sector-colossus) | [Steam](https://store.steampowered.com/app/1255460/Space_Station_14/) | [Steam (альт.)](https://store.steampowered.com/app/3731580/Space_Station_Beyond/) | [Вики](https://wiki.deadspace14.net/Фронтир:Заглавная_страница) | [Boosty](https://boosty.to/frontierds)
+Соберите экипаж и выберите шаттл на верфи. Отправляйтесь за рудой на астероиды, берите заказы на доставку или готовьтесь к боевой экспедиции.
 
+1. Установите [Space Station 14](https://store.steampowered.com/app/1255460/Space_Station_14/) или [Space Station Beyond](https://store.steampowered.com/app/3731580/Space_Station_Beyond/) в Steam.
+2. В [Discord проекта](https://discord.gg/sector-colossus) уточните правила и адрес сервера.
+3. Откройте лаунчер и подключитесь к серверу по адресу.
 
-## Документация
+## Локальный запуск
 
-На официальном сайте с [документацией](https://docs.spacestation14.io/) имеется вся необходимая информация о контенте SS14, движке, дизайне игры и многом другом. Также имеется много информации для начинающих разработчиков.
+Понадобятся Git, Python 3 и .NET SDK 10.0.400 или более новая версия SDK в ветке 10.0 согласно [global.json](global.json).
+
+### Сборка
+
+```sh
+git clone https://github.com/SS14SCM/SectorColoss.git
+cd SectorColoss
+python RUN_THIS.py
+dotnet build --configuration DebugOpt
+```
+
+При первом запуске `RUN_THIS.py` загружает [RobustToolbox](RobustToolbox) и вложенные подмодули.
+
+### Сервер и клиент в Windows
+
+Откройте два окна PowerShell в папке `SectorColoss`. В первом запустите сервер с генерацией сектора, чтобы на карте появились астероиды, туманности и станции.
+
+```powershell
+.\runserver.bat --cvar worldgen.enabled=true --cvar game.defaultpreset=MonoStandard
+```
+
+Во втором запустите клиент и подключитесь к `localhost`.
+
+```powershell
+.\runclient.bat
+```
 
 ## Участие в разработке
 
-Если вы желаете внести свой вклад в сборку проекта, мы рады принять участию любого человека. Заходите в Discord, если хотите помочь. Не бойтесь просить о помощи!
-Перед созданием PR, убедитесь, что ваши изменения и соответствуют [рекомендациям по PR](https://docs.spacestation14.com/en/general-development/codebase-info/pull-request-guidelines.html).
+Нашли ошибку? [Создайте задачу](https://github.com/SS14SCM/SectorColoss/issues/new/choose) и опишите, как её повторить, чего вы ожидали и что произошло в игре.
 
-## Сборка
-Обратитесь к руководству Space Wizards по настройке среды разработки для получения общей информации, но имейте в виду, что ввиду использования Einstein Engines некоторые инструкции могут быть неприменимы.
-Ниже предоставляется несколько инструкций для запуска сборки.
+Если хотите предложить изменение, обсудите идею в [Discord](https://discord.gg/sector-colossus). Подготовьте правки в отдельной ветке и откройте pull request в `main`. В описании укажите, что изменилось для игроков и как вы это проверили.
 
-### Зависимости
-
-> - Git
-> - .NET SDK 10.0
-
-### Запуск сборки
-
-> 1. Склонируйте этот репозиторий локально.
-> 2. Запустите `RUN_THIS.py` для инициализации подмодулей и скачивания движка.
-> 3. Откройте консоль в директории проекта.
-> 4. Соберите проект с помощью `dotnet build`.
-
-[Более подробная инструкция по запуску проекта.](https://docs.spacestation14.com/en/general-development/setup.html)
-
+[Документация SS14](https://docs.spacestation14.io/) · [Шаблон pull request](.github/PULL_REQUEST_TEMPLATE.md) · [История и авторы до импорта](https://github.com/Covral/Monolith-DS/commits/f6ba30c315671232b0e2583ef7202f1dea7db6d5/)
 
 ## Лицензия
 
@@ -57,44 +77,36 @@ SectorColoss — русскоязычная сборка Space Station 14 на �
 
 Обратите внимание, что некоторые ассеты лицензированы под некоммерческой лицензией CC-BY-NC-SA 3.0 или аналогичными некоммерческими лицензиями, и их необходимо будет удалить, если вы хотите использовать этот проект в коммерческих целях.
 
-
 ## Атрибуция
 
-При заимствовании контента из других форков мы организуем его в соответствующие подкаталоги для удобства отслеживания авторства и минимизации конфликтов при слиянии.
+В основе сборки лежит [Space Station 14](https://github.com/space-wizards/space-station-14) (MIT). Заимствования из других проектов обычно лежат в отдельных подкаталогах. Часть файлов изменена, а у некоторых заимствований отдельного подкаталога нет.
 
-Контент в этих подкаталогах происходит из соответствующих форков и может содержать изменения. Эти изменения обозначены комментариями вокруг/на измененных строках.
+<details>
+<summary>Проекты, подкаталоги и лицензии</summary>
 
-| Подкаталог | Название форка | Репозиторий форка | Лицензия |
-|--------------|-----------|-----------------|---------|
-| `_CD` | Cosmatic Drift | https://github.com/cosmatic-drift-14/cosmatic-drift | MIT |
-| `_CorvaxNext` | Corvax Next | https://github.com/space-syndicate/space-station-14-next | AGPL 3.0 |
-| `_Cresent` | Hullrot | https://github.com/Sector-Crescent/Hullrot| AGPL 3.0 |
-| `_DeadSpace` | Мёртвый Космос | https://github.com/dead-space-server/space-station-14-fobos | Custom |
-| `_DV` | Delta-V | https://github.com/DeltaV-Station/Delta-v | AGPL 3.0 |
-| `_EE` **или** `_EinsteinEngines` | Einstein Engines | https://github.com/Simple-Station/Einstein-Engines | AGPL 3.0 |
-| `_EstacaoPirata` | Estacao Pirata | https://github.com/Day-OS/estacao-pirata-14 | AGPL 3.0 |
-| `_FarHorizons` | Far Horizons  | https://github.com/Far-Horizons-SS14/Far-Horizons-SS14 | MIT |
-| `_Funkystation` | Funky Station | https://github.com/funky-station/funky-station | AGPL 3.0 |
-| `_Goobstation` **или** `_Shitmed` | Goob Station | https://github.com/Goob-Station/Goob-Station | AGPL 3.0 |
-| `_Harmony` | Harmony | https://github.com/ss14-harmony/ss14-harmony | AGPL 3.0 |
-| `_Impstation` | Impstation | https://github.com/impstation/imp-station-14 | AGPL 3.0 |
-| `_Lua` | LuaCorp | https://github.com/Lua-Frontier/sector-frontier-14 | AGPL 3.0 |
-| `_SCM` | Monolith DS | https://github.com/Lua-Frontier/Monolith-DS | AGPL 3.0 |
-| `_Moffstation` | Moff Station | https://github.com/moff-station/moff-station-14 | MIT |
-| `_Mono` | Monolith | https://github.com/Monolith-Station/Monolith | AGPL 3.0 |
-| `_NF` | Frontier Station | https://github.com/new-frontiers-14/frontier-station-14 | AGPL 3.0 |
-| `_Obelisk` | Obelisk | https://github.com/Obelisk-Sector/Obelisk | AGPL 3.0 |
-| `_RMC14` | RMC-14 | https://github.com/RMC-14/RMC-14 | MIT |
-| `_SCP` | Fire Station | https://github.com/space-sunrise/project-fire | MIT |
-| `_SimpleStation` | Simple Station | https://github.com/Gary412/SimpleStation14 | MIT |
-| `_StarLight` | Star Light | https://github.com/ss14Starlight/space-station-14 | MIT |
-| `Nyanotrasen` | Nyanotrasen | https://github.com/Nyanotrasen/Nyanotrasen | MIT |
+| Подкаталог | Проект | Лицензия |
+|--------------|-----------|---------|
+| `_CD` | [Cosmatic Drift](https://github.com/cosmatic-drift-14/cosmatic-drift) | MIT |
+| `_CorvaxNext` | [Corvax Next](https://github.com/space-syndicate/space-station-14-next) | AGPL 3.0 |
+| `_Cresent` | [Hullrot](https://github.com/Sector-Crescent/Hullrot) | AGPL 3.0 |
+| `_DV` | [Delta-V](https://github.com/DeltaV-Station/Delta-v) | AGPL 3.0 |
+| `_EE` **или** `_EinsteinEngines` | [Einstein Engines](https://github.com/Simple-Station/Einstein-Engines) | AGPL 3.0 |
+| `_EstacaoPirata` | [Estacao Pirata](https://github.com/Day-OS/estacao-pirata-14) | AGPL 3.0 |
+| `_FarHorizons` | [Far Horizons](https://github.com/Far-Horizons-SS14/Far-Horizons-SS14) | MIT |
+| `_Funkystation` | [Funky Station](https://github.com/funky-station/funky-station) | AGPL 3.0 |
+| `_Goobstation` **или** `_Shitmed` | [Goob Station](https://github.com/Goob-Station/Goob-Station) | AGPL 3.0 |
+| `_Harmony` | [Harmony](https://github.com/ss14-harmony/ss14-harmony) | AGPL 3.0 |
+| `_Impstation` | [Impstation](https://github.com/impstation/imp-station-14) | AGPL 3.0 |
+| `_Lua` | [LuaCorp](https://github.com/Lua-Frontier/sector-frontier-14) | AGPL 3.0 |
+| `_SCM` | [Monolith DS](https://github.com/Lua-Frontier/Monolith-DS) | AGPL 3.0 |
+| `_Moffstation` | [Moff Station](https://github.com/moff-station/moff-station-14) | MIT |
+| `_Mono` | [Monolith](https://github.com/Monolith-Station/Monolith) | AGPL 3.0 |
+| `_NF` | [Frontier Station](https://github.com/new-frontiers-14/frontier-station-14) | AGPL 3.0 |
+| `_Obelisk` | [Obelisk](https://github.com/Obelisk-Sector/Obelisk) | AGPL 3.0 |
+| `_RMC14` | [RMC-14](https://github.com/RMC-14/RMC-14) | MIT |
+| `_SCP` | [Fire Station](https://github.com/space-sunrise/project-fire) | MIT |
+| `_SimpleStation` | [Simple Station](https://github.com/Gary412/SimpleStation14) | MIT |
+| `_StarLight` | [Star Light](https://github.com/ss14Starlight/space-station-14) | MIT |
+| `Nyanotrasen` | [Nyanotrasen](https://github.com/Nyanotrasen/Nyanotrasen) | MIT |
 
-
-Дополнительные репозитории, из которых были перенесены функции без создания подкаталогов, перечислены ниже.
-
-| Название форка | Репозиторий форка | Лицензия |
-|-----------|-----------------|---------|
-| Space Station 14 | https://github.com/space-wizards/space-station-14 | MIT |
-
-Обратите внимание, что подкатлоги могут отсутствовать, ввиду ошибок контрибьютеров оригинального репозитория [Monolith](https://github.com/Monolith-Station/Monolith). 
+</details>

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 280" width="1200" height="280">
+  <title>Stargate: Colossus — Space Station 14</title>
+  <defs>
+    <radialGradient id="space" cx="80%" cy="45%" r="80%">
+      <stop stop-color="#104042"/>
+      <stop offset="1" stop-color="#06131c"/>
+    </radialGradient>
+    <radialGradient id="planet" cx="72%" cy="75%" r="79%">
+      <stop offset=".5" stop-color="#05131f"/>
+      <stop offset=".85" stop-color="#104348"/>
+      <stop offset=".97" stop-color="#36c8a9"/>
+      <stop offset="1" stop-color="#bcffdf"/>
+    </radialGradient>
+    <pattern id="stars" width="271" height="163" patternUnits="userSpaceOnUse">
+      <path fill="#bbffef" opacity=".65" d="M22 39h2v2h-2zM192 75h3v3h-3zM126 130h2v2h-2zM78 94h1v1h-1zM244 22h1v1h-1zM155 8h1v1h-1zM258 150h2v2h-2z"/>
+    </pattern>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#77ffdd" opacity=".1"/>
+    </pattern>
+  </defs>
+  <path fill="url(#space)" d="M0 0H1200V280H0z"/>
+  <path fill="url(#grid)" d="M0 0H1200V280H0z"/>
+  <path fill="url(#stars)" d="M0 0H1200V280H0z"/>
+  <g transform="translate(935 140) rotate(-23)" stroke="#64edc3" fill="none">
+    <circle r="200" opacity=".3"/>
+    <circle r="153" stroke-dasharray="2 8" opacity=".6"/>
+    <ellipse rx="238" ry="49" opacity=".6"/>
+    <circle r="103" fill="url(#planet)"/>
+    <path d="M-238 0a238 49 0 0 0 476 0" stroke-width="4"/>
+    <path d="M-196 7C-174 62 174 62 196 7" opacity=".6"/>
+    <circle cx="-173" cy="34" r="6" fill="#ffca81" stroke="none"/>
+    <circle cx="-173" cy="34" r="12" stroke="#ffca81"/>
+    <circle cx="153" cy="0" r="4" fill="#bcffdf"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" font-weight="bold">
+    <text x="77" y="95" font-size="21" letter-spacing="7" fill="#70f3c6">SPACE STATION 14</text>
+    <text x="70" y="191" font-size="74" letter-spacing="-2" fill="#f3fffd">Stargate: <tspan fill="#58edbc">Colossus</tspan></text>
+  </g>
+  <path d="M22 59V22H117M1083 258H1178V221M22 221V258H117M1083 22H1178V59" fill="none" stroke="#62eebc" stroke-width="3"/>
+</svg>
