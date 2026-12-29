@@ -1,12 +1,13 @@
 // SCM-start
 using System.IO;
+using System.Linq;
 using Content.Goobstation.Client.Audio;
 using Content.Shared._SCM.Cyberware;
 using Robust.Shared.Audio.Components;
 using Robust.Shared.Timing;
 // SCM-end
 using Content.Shared.CCVar;
-using Content.Shared.Chat;
+using Content.Shared.GameTicking; // SCM
 using Content.Shared.Corvax.TTS;
 using Content.Shared._SCM.Hearing; // SCM
 using Robust.Client.Audio;
@@ -38,9 +39,6 @@ public sealed partial class TTSSystem : EntitySystem
     private const float VoiceRange = 10f;
     private const float WhisperMuffledRange = 5f;
 
-    private float _volume;
-    private float _volumeRadio;
-    private bool _playRadio = true;
     private int _fileIdx;
 
     // SCM-start
@@ -51,8 +49,8 @@ public sealed partial class TTSSystem : EntitySystem
     private readonly Dictionary<EntityUid, Voice> _voices = new();
 
     // Decode at most one line per frame and drop the oldest if the queue fills.
-    private readonly Queue<PlayTTSEvent> _incoming = new();
-    private const int MaxIncoming = 32;
+    private readonly TTSPlaybackQueue _incoming = new();
+    private readonly Dictionary<TTSPlaybackQueue.Lane, EntityUid> _playing = new();
 
     // The main voice and its delayed echo share one OpenAL buffer.
     private readonly List<AudioStream> _streams = new();
@@ -78,8 +76,17 @@ public sealed partial class TTSSystem : EntitySystem
 
     public override void FrameUpdate(float frameTime)
     {
-        if (_incoming.TryDequeue(out var line) && CanPlay(line))
-            PlayLine(line);
+        foreach (var lane in _incoming.Lanes)
+        {
+            if (_playing.ContainsKey(lane) || _playing.Count >= TTSPlaybackQueue.MaximumLanes)
+                continue;
+
+            if (_incoming.TryDequeue(lane, _timing.RealTime, out var line) && line != null && CanPlay(line))
+            {
+                PlayLine(line, lane);
+                break;
+            }
+        }
 
         if (_voices.Count == 0 && _echoes.Count == 0)
         {
@@ -100,6 +107,11 @@ public sealed partial class TTSSystem : EntitySystem
             return;
         _nextMix = now + TimeSpan.FromSeconds(0.1);
         var amount = Distortion();
+        foreach (var (lane, entity) in _playing)
+        {
+            if (!HasComp<AudioComponent>(entity) || TerminatingOrDeleted(entity))
+                _playing.Remove(lane);
+        }
         foreach (var (uid, (volume, _)) in _voices)
         {
             if (!TryComp<AudioComponent>(uid, out var audio))
@@ -151,7 +163,7 @@ public sealed partial class TTSSystem : EntitySystem
         return false;
     }
 
-    private void PlayVoice(AudioStream stream, EntityUid? source, ResolvedPathSpecifier path, AudioParams parameters, bool delayed)
+    private void PlayVoice(AudioStream stream, EntityUid? source, ResolvedPathSpecifier path, AudioParams parameters, bool delayed, TTSPlaybackQueue.Lane? lane = null)
     {
         var amount = Distortion();
         var mix = parameters.AddVolume(-12f * amount).WithPitchScale(1f - amount * (delayed ? 0.18f : 0.12f));
@@ -161,6 +173,8 @@ public sealed partial class TTSSystem : EntitySystem
         if (played is not { } voice)
             return;
 
+        if (lane is { } key)
+            _playing[key] = voice.Entity;
         _voices[voice.Entity] = new Voice(parameters.Volume, stream);
         if (amount <= 0f)
             return;
@@ -179,24 +193,14 @@ public sealed partial class TTSSystem : EntitySystem
     {
         _sawmill = Logger.GetSawmill("tts");
 
-        _cfg.OnValueChanged(CCVars.TTSVolume, OnTtsVolumeChanged, true);
-        _cfg.OnValueChanged(CCVars.TTSVolumeRadio, OnTtsRadioVolumeChanged, true);
-        _cfg.OnValueChanged(CCVars.RadioTTSSoundsEnabled, OnTtsPlayRadioChanged, true);
         SubscribeNetworkEvent<PlayTTSEvent>(OnPlayTTS);
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(_ => ClearPlayback()); // SCM
     }
 
     public override void Shutdown()
     {
+        ClearPlayback(); // SCM
         base.Shutdown();
-        // SCM-start
-        _incoming.Clear();
-        _voices.Clear();
-        _echoes.Clear();
-        FreeStreams();
-        // SCM-end
-        _cfg.UnsubValueChanged(CCVars.TTSVolume, OnTtsVolumeChanged);
-        _cfg.UnsubValueChanged(CCVars.TTSVolumeRadio, OnTtsRadioVolumeChanged);
-        _cfg.UnsubValueChanged(CCVars.RadioTTSSoundsEnabled, OnTtsPlayRadioChanged);
     }
 
     public void RequestPreviewTTS(string voiceId)
@@ -204,26 +208,41 @@ public sealed partial class TTSSystem : EntitySystem
         RaiseNetworkEvent(new RequestPreviewTTSEvent(voiceId));
     }
 
-    private void OnTtsVolumeChanged(float volume)
-    {
-        _volume = volume;
-    }
-
-    private void OnTtsRadioVolumeChanged(float volume)
-    {
-        _volumeRadio = volume;
-    }
-
-    private void OnTtsPlayRadioChanged(bool radio)
-    {
-        _playRadio = radio;
-    }
-
     // SCM-start
-    private bool CanPlay(PlayTTSEvent ev)
+    private void ClearPlayback()
     {
-        return (ev.IsRadio ? _playRadio && _volumeRadio > 0f : _volume > 0f)
-            && !HasComp<DeafComponent>(_player.LocalEntity);
+        _incoming.Clear();
+        _playing.Clear();
+        foreach (var uid in _voices.Keys)
+        {
+            if (!TerminatingOrDeleted(uid))
+                Del(uid);
+        }
+        _voices.Clear();
+        _echoes.Clear();
+        FreeStreams();
+    }
+
+    public static bool IsChannelMuted(string mutedChannels, string? channel) => channel != null &&
+        mutedChannels.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Contains(channel, StringComparer.Ordinal);
+
+    private bool CanPlay(PlayTTSEvent message) =>
+        IsEnabled(message) && !HasComp<DeafComponent>(_player.LocalEntity);
+
+    private bool IsEnabled(PlayTTSEvent message)
+    {
+        if (_cfg.GetCVar(CCVars.TTSVolume) <= 0)
+            return false;
+
+        return message.Kind switch
+        {
+            TTSPlaybackKind.Radio => _cfg.GetCVar(CCVars.RadioTTSSoundsEnabled)
+                && _cfg.GetCVar(CCVars.TTSVolumeRadio) > 0
+                && !IsChannelMuted(_cfg.GetCVar(CCVars.TTSMutedRadioChannels), message.RadioChannel),
+            TTSPlaybackKind.Announcement => _cfg.GetCVar(CCVars.TTSAnnouncementVolume) > 0,
+            _ => true,
+        };
     }
 
     private void OnPlayTTS(PlayTTSEvent ev)
@@ -237,16 +256,13 @@ public sealed partial class TTSSystem : EntitySystem
             return;
         }
 
-        if (_incoming.Count >= MaxIncoming)
-            _incoming.Dequeue();
-
-        _incoming.Enqueue(ev);
+        _incoming.Enqueue(ev, _timing.RealTime);
     }
 
-    private void PlayLine(PlayTTSEvent ev)
+    private void PlayLine(PlayTTSEvent ev, TTSPlaybackQueue.Lane lane)
     {
         EntityUid? source = null;
-        if (ev.SourceUid is { } netEntity && !TryGetEntity(netEntity, out source))
+        if (ev.SourceUid is { } netEntity && (!TryGetEntity(netEntity, out source) || TerminatingOrDeleted(source)))
             return;
 
         // Decode the transient line directly. No shared resource root or temporary audio file.
@@ -255,11 +271,7 @@ public sealed partial class TTSSystem : EntitySystem
         try
         {
             using var data = new MemoryStream(ev.Data, writable: false);
-            var wav = ev.Data.Length >= 4 && ev.Data[0] == 'R' && ev.Data[1] == 'I'
-                && ev.Data[2] == 'F' && ev.Data[3] == 'F';
-            stream = wav
-                ? _audioManager.LoadAudioWav(data, path.ToString())
-                : _audioManager.LoadAudioOggVorbis(data, path.ToString());
+            stream = _audioManager.LoadAudioOggVorbis(data, path.ToString());
         }
         catch (Exception e)
         {
@@ -269,23 +281,26 @@ public sealed partial class TTSSystem : EntitySystem
 
         _streams.Add(stream);
         var audioParams = AudioParams.Default
-            .WithVolume(AdjustVolume(ev.IsWhisper, ev.IsRadio))
+            .WithVolume(GetVolume(ev))
             .WithMaxDistance(AdjustDistance(ev.IsWhisper));
-        PlayVoice(stream, source, new ResolvedPathSpecifier(path), audioParams, false);
+        PlayVoice(stream, source, new ResolvedPathSpecifier(path), audioParams, false, lane);
+    }
+
+    private float GetVolume(PlayTTSEvent message)
+    {
+        var gain = _cfg.GetCVar(CCVars.TTSVolume) * (message.Kind switch
+        {
+            TTSPlaybackKind.Radio => _cfg.GetCVar(CCVars.TTSVolumeRadio),
+            TTSPlaybackKind.Announcement => _cfg.GetCVar(CCVars.TTSAnnouncementVolume),
+            _ => 1f,
+        });
+        var attenuation = message.Kind == TTSPlaybackKind.Radio ? -3f : 0f;
+        if (message.IsWhisper)
+            gain /= WhisperFade;
+
+        return MinimalVolume + SharedAudioSystem.GainToVolume(gain) + attenuation;
     }
     // SCM-end
-
-    private float AdjustVolume(bool isWhisper, bool isRadio)
-    {
-        var volume = MinimalVolume + SharedAudioSystem.GainToVolume(_volume);
-
-        if (isWhisper && !isRadio)
-            volume -= SharedAudioSystem.GainToVolume(WhisperFade);
-        else if (isRadio)
-            volume = MinimalVolume + SharedAudioSystem.GainToVolume(_volumeRadio);
-
-        return volume;
-    }
 
     private float AdjustDistance(bool isWhisper)
     {

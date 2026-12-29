@@ -1,19 +1,12 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using Content.Server.Chat.Systems;
-using Content.Shared.Chat;
-
-#pragma warning disable RA0026
 
 namespace Content.Server.Corvax.TTS;
 
 // ReSharper disable once InconsistentNaming
 public sealed partial class TTSSystem
 {
-    private const string AllowedTtsCharsPattern = @"[^a-zA-ZäöüÄÖÜßа-яА-ЯёЁ0-9,\-+?!. ]";
-    private const string AllowedTtsWordPattern = @"(?<![a-zA-ZäöüÄÖÜßа-яёА-ЯЁ])[a-zA-ZäöüÄÖÜßа-яёА-ЯЁ]+?(?![a-zA-ZäöüÄÖÜßа-яёА-ЯЁ])";
-    private const string LatinTranslitPattern = @"jsh|je|zh|ch|sh|hh|ih|jh|eh|ju|ja|[a-zA-Z]";
-
     private void OnTransformSpeech(TransformSpeechEvent args)
     {
         if (!_isEnabled) return;
@@ -23,9 +16,10 @@ public sealed partial class TTSSystem
     private string Sanitize(string text)
     {
         text = text.Trim();
-        text = Regex.Replace(text, AllowedTtsCharsPattern, "");
-        text = Regex.Replace(text, AllowedTtsWordPattern, ReplaceMatchedWord, RegexOptions.Multiline | RegexOptions.IgnoreCase);
-        text = Regex.Replace(text, LatinTranslitPattern, ReplaceLat2Cyr, RegexOptions.Multiline | RegexOptions.IgnoreCase);
+        text = Regex.Replace(text, @"\s+", " ");
+        text = Regex.Replace(text, @"[^a-zA-Zа-яА-ЯёЁ0-9,\-+?!. ]", "");
+        text = Regex.Replace(text, @"\b[a-zA-Zа-яёА-ЯЁ0-9]+\b", ReplaceMatchedWord, RegexOptions.IgnoreCase);
+        text = Regex.Replace(text, @"[a-zA-Z]", ReplaceLat2Cyr, RegexOptions.IgnoreCase);
         text = Regex.Replace(text, @"(?<=[1-90])(\.|,)(?=[1-90])", " целых ");
         text = Regex.Replace(text, @"\d+", ReplaceWord2Num);
         text = text.Trim();
@@ -34,14 +28,14 @@ public sealed partial class TTSSystem
 
     private string ReplaceLat2Cyr(Match oneChar)
     {
-        if (ReverseTranslit.TryGetValue(oneChar.Value.ToLowerInvariant(), out var replace))
+        if (ReverseTranslit.TryGetValue(oneChar.Value.ToLower(), out var replace))
             return replace;
         return oneChar.Value;
     }
 
     private string ReplaceMatchedWord(Match word)
     {
-        if (WordReplacement.TryGetValue(word.Value.ToLowerInvariant(), out var replace))
+        if (WordReplacement.TryGetValue(word.Value.ToLower(), out var replace))
             return replace;
         return word.Value;
     }
@@ -61,40 +55,24 @@ public sealed partial class TTSSystem
             {"гп", "Гэ Пэ"},
             {"рд", "Эр Дэ"},
             {"гсб", "Гэ Эс Бэ"},
-            {"нм", "Эн Эм"},
             {"гв", "Гэ Вэ"},
             {"нр", "Эн Эр"},
             {"нра", "Эн Эра"},
             {"нру", "Эн Эру"},
-            {"гнс", "Гэ Эн Эс"},
-            {"внс", "Вэ Эн Эс"},
-            {"снс", "Эс Эн Эс"},
             {"км", "Кэ Эм"},
             {"кма", "Кэ Эма"},
             {"кму", "Кэ Эму"},
-            {"зх", "Зэ Ха"},
             {"си", "Эс И"},
             {"срп", "Эс Эр Пэ"},
-            {"цк", "Цэ Ка"},
-            {"гш", "Гэ Ша"},
-            {"сцк", "Эс Цэ Ка"},
-            {"сгш", "Эс Гэ Ша"},
-            {"пцк", "Пэ Цэ Ка"},
-            {"пгш", "Пэ Гэ Ша"},
-            {"оцк", "О Цэ Ка"},
-            {"осщ", "О Сэ Ще"},
-            {"сщ", "Сэ Ще"},
-            {"окгб", "О Кэ Гэ Бэ"},
-            {"кгб", "Кэ Гэ Бэ"},
-            {"шцк", "Эш Цэ Ка"},
-            {"ншцк", "Эн Эш Цэ Ка"},
-            {"ацк", "А Цэ Ка"},
-            {"асцк", "А Эс Цэ Ка"},
-            {"ксо", "Кэ Эс О"},
+            {"цк", "Цэ Каа"},
+            {"сцк", "Эс Цэ Каа"},
+            {"пцк", "Пэ Цэ Каа"},
+            {"оцк", "О Цэ Каа"},
+            {"шцк", "Эш Цэ Каа"},
+            {"ншцк", "Эн Эш Цэ Каа"},
             {"дсо", "Дэ Эс О"},
             {"рнд", "Эр Эн Дэ"},
             {"сб", "Эс Бэ"},
-            {"сбтех", "Эс Бэ Тех"},
             {"рцд", "Эр Цэ Дэ"},
             {"брпд", "Бэ Эр Пэ Дэ"},
             {"рпд", "Эр Пэ Дэ"},
@@ -102,7 +80,7 @@ public sealed partial class TTSSystem
             {"тсф", "Тэ Эс Эф"},
             {"срт", "Эс Эр Тэ"},
             {"обр", "О Бэ Эр"},
-            {"кпк", "Кэ Пэ Ка"},
+            {"кпк", "Кэ Пэ Каа"},
             {"пда", "Пэ Дэ А"},
             {"id", "Ай Ди"},
             {"мщ", "Эм Ще"},
@@ -114,6 +92,7 @@ public sealed partial class TTSSystem
             {"лкп", "Эл Ка Пэ"},
             {"см", "Эс Эм"},
             {"ека", "Йе Ка"},
+            {"ка", "Кэ А"},
             {"бса", "Бэ Эс Аа"},
             {"тк", "Тэ Ка"},
             {"бфл", "Бэ Эф Эл"},
@@ -126,12 +105,10 @@ public sealed partial class TTSSystem
             {"нтр", "Эн Тэ Эр"},
             {"пнт", "Пэ Эн Тэ"},
             {"авд", "А Вэ Дэ"},
-            {"аск", "А Эс Ка"},
             {"пнв", "Пэ Эн Вэ"},
             {"ссд", "Эс Эс Дэ"},
             {"крс", "Ка Эр Эс"},
             {"кпб", "Кэ Пэ Бэ"},
-            {"кпс", "Кэ Пэ Эс"},
             {"сссп", "Эс Эс Эс Пэ"},
             {"крб", "Ка Эр Бэ"},
             {"бд", "Бэ Дэ"},
@@ -158,64 +135,16 @@ public sealed partial class TTSSystem
             {"мк", "Эм Ка"},
             {"mk", "Эм Ка"},
             {"рпг", "Эр Пэ Гэ"},
-            {"с4", "сичетыре"}, // cyrillic
-            {"c4", "сичетыре"}, // latinic
-            {"си4", "сичетыре"},
+            {"с4", "Си 4"}, // cyrillic
+            {"c4", "Си 4"}, // latinic
             {"бсс", "Бэ Эс Эс"},
             {"сии", "Эс И И"},
             {"ии", "И И"},
             {"опз", "О Пэ Зэ"},
-            {"чвк", "Че Вэ Ка"},
-            {"ja", "Я"},
-            {"mein", "Майн"},
-            {"gott", "Готх"},
-            {"nein", "Найнъ"},
-            {"scheisse", "Шайз"},
-            {"wurst", "Вуст"},
-            {"wurste", "Вёстэ"},
-            {"manner", "Мяннэ"},
-            {"frauen", "Фраун"},
-            {"herr", "Герр"},
-            {"herren", "Геррен"},
-            {"meine", "Майнэ"},
-            {"hier", "Хие"},
-            {"dumnkopf", "Думкопф"},
-            {"dummköpfe", "Думкёпфэ"},
-            {"schmetterling", "Шмэттерлин"},
-            {"maschine", "Машинэ"},
-            {"maschinen", "Машинэн"},
-            {"achtung", "Ахтунг"},
-            {"musik", "Музык"},
-            {"kapitän", "Капитэин"},
-            {"döner", "Дёнэр"},
-            {"dankeschön", "Данке Шён"},
-            {"gesundheit", "Гесундхайт"},
-            {"flammenwerfer", "Фламэнверфер"},
-            {"poltergeist", "Полтэргайст"},
-            {"branntwein", "Брантвайн"},
-            {"rucksack", "Рюксак"},
-            {"medizin", "Медицин"},
-            {"akzent", "Акцэнт"},
-            {"anomalie", "Аномалий"},
-            {"doof", "Доф"},
-            {"warnung" , "Варнун"},
-            {"wunderbar", "Вундэрбар"},
-            {"warnungen", "Варнунгэ"},
-            {"karpfen", "Карпфн"},
-            {"bier", "Биэ"},
-            {"guten", "Гутн"},
-            {"krankenwagen", "Кранкн Вагн"},
-            {"auf", "Ау"},
-            {"wiedersehen", "Фидерзеин"},
-            {"tschüss", "Чус"},
-            {"tschau", "Чау"},
-            {"fantastisch", "Фантастиш"},
-            {"doppelgänger", "Доппэльгнгэа"},
-            {"verboten", "Вэрботн"},
-            {"schnell", "Шнэль"},
-            {"krankenhaus", "Кранкнхауз"},
-            {"kugelblitz", "Кьюгельблиц"},
-            {"ist", "Ыст"},
+            {"рпс", "Эр Пэ Эс"},
+			{"двб", "Дэ Вэ Бэ"},
+			{"кф", "Кэ Эф"},
+			{"мнб", "Эм Эн Бэ"},
         };
 
     private static readonly IReadOnlyDictionary<string, string> ReverseTranslit =
@@ -277,111 +206,111 @@ public static class NumberConverter
         "шестнадцать", "семнадцать", "восемнадцать", "девятнадцать"
     };
 
-    private static readonly string[] Hunds =
-    {
-        "", "сто", "двести", "триста", "четыреста",
-        "пятьсот", "шестьсот", "семьсот", "восемьсот", "девятьсот"
-    };
+	private static readonly string[] Hunds =
+	{
+		"", "сто", "двести", "триста", "четыреста",
+		"пятьсот", "шестьсот", "семьсот", "восемьсот", "девятьсот"
+	};
 
-    private static readonly string[] Tens =
-    {
-        "", "десять", "двадцать", "тридцать", "сорок", "пятьдесят",
-        "шестьдесят", "семьдесят", "восемьдесят", "девяносто"
-    };
+	private static readonly string[] Tens =
+	{
+		"", "десять", "двадцать", "тридцать", "сорок", "пятьдесят",
+		"шестьдесят", "семьдесят", "восемьдесят", "девяносто"
+	};
 
-    public static string NumberToText(long value, bool male = true)
+	public static string NumberToText(long value, bool male = true)
     {
-        if (value >= (long) Math.Pow(10, 15))
+        if (value >= (long)Math.Pow(10, 15))
             return String.Empty;
 
         if (value == 0)
             return "ноль";
 
-        var str = new StringBuilder();
+		var str = new StringBuilder();
 
-        if (value < 0)
-        {
-            str.Append("минус");
-            value = -value;
-        }
+		if (value < 0)
+		{
+			str.Append("минус");
+			value = -value;
+		}
 
         value = AppendPeriod(value, 1000000000000, str, "триллион", "триллиона", "триллионов", true);
         value = AppendPeriod(value, 1000000000, str, "миллиард", "миллиарда", "миллиардов", true);
         value = AppendPeriod(value, 1000000, str, "миллион", "миллиона", "миллионов", true);
         value = AppendPeriod(value, 1000, str, "тысяча", "тысячи", "тысяч", false);
 
-        var hundreds = (int) (value / 100);
-        if (hundreds != 0)
-            AppendWithSpace(str, Hunds[hundreds]);
+		var hundreds = (int)(value / 100);
+		if (hundreds != 0)
+			AppendWithSpace(str, Hunds[hundreds]);
 
-        var less100 = (int) (value % 100);
+		var less100 = (int)(value % 100);
         var frac20 = male ? Frac20Male : Frac20Female;
-        if (less100 < 20)
-            AppendWithSpace(str, frac20[less100]);
-        else
-        {
-            var tens = less100 / 10;
-            AppendWithSpace(str, Tens[tens]);
-            var less10 = less100 % 10;
-            if (less10 != 0)
-                str.Append(" " + frac20[less100 % 10]);
-        }
+		if (less100 < 20)
+			AppendWithSpace(str, frac20[less100]);
+		else
+		{
+			var tens = less100 / 10;
+			AppendWithSpace(str, Tens[tens]);
+			var less10 = less100 % 10;
+			if (less10 != 0)
+				str.Append(" " + frac20[less100%10]);
+		}
 
-        return str.ToString();
-    }
+		return str.ToString();
+	}
 
-    private static void AppendWithSpace(StringBuilder stringBuilder, string str)
-    {
-        if (stringBuilder.Length > 0)
-            stringBuilder.Append(" ");
-        stringBuilder.Append(str);
-    }
+	private static void AppendWithSpace(StringBuilder stringBuilder, string str)
+	{
+		if (stringBuilder.Length > 0)
+			stringBuilder.Append(" ");
+		stringBuilder.Append(str);
+	}
 
-    private static long AppendPeriod(
+	private static long AppendPeriod(
         long value,
         long power,
-        StringBuilder str,
-        string declension1,
-        string declension2,
-        string declension5,
-        bool male)
-    {
-        var thousands = (int) (value / power);
-        if (thousands > 0)
-        {
-            AppendWithSpace(str, NumberToText(thousands, male, declension1, declension2, declension5));
-            return value % power;
-        }
-        return value;
-    }
+		StringBuilder str,
+		string declension1,
+		string declension2,
+		string declension5,
+		bool male)
+	{
+		var thousands = (int)(value / power);
+		if (thousands > 0)
+		{
+			AppendWithSpace(str, NumberToText(thousands, male, declension1, declension2, declension5));
+			return value % power;
+		}
+		return value;
+	}
 
-    private static string NumberToText(
+	private static string NumberToText(
         long value,
         bool male,
-        string valueDeclensionFor1,
-        string valueDeclensionFor2,
-        string valueDeclensionFor5)
-    {
-        return
+		string valueDeclensionFor1,
+		string valueDeclensionFor2,
+		string valueDeclensionFor5)
+	{
+		return
             NumberToText(value, male)
-            + " "
-            + GetDeclension((int) (value % 10), valueDeclensionFor1, valueDeclensionFor2, valueDeclensionFor5);
-    }
+			+ " "
+			+ GetDeclension((int)(value % 10), valueDeclensionFor1, valueDeclensionFor2, valueDeclensionFor5);
+	}
 
-    private static string GetDeclension(int val, string one, string two, string five)
-    {
-        var t = (val % 100 > 20) ? val % 10 : val % 20;
+	private static string GetDeclension(int val, string one, string two, string five)
+	{
+		var t = (val % 100 > 20) ? val % 10 : val % 20;
 
-        switch (t)
-        {
-            case 1:
-                return one;
-            case 2:
-            case 3:
-            case 4:
-                return two;
-            default:
-                return five;
-        }
-    }
+		switch (t)
+		{
+			case 1:
+				return one;
+			case 2:
+			case 3:
+			case 4:
+				return two;
+			default:
+				return five;
+		}
+	}
 }

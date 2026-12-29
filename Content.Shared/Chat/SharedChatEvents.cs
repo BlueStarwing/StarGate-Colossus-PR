@@ -37,19 +37,21 @@ public sealed class RadioSpokeEvent : EntityEventArgs
     public readonly string ObfuscatedMessage;
     public readonly LanguagePrototype Language;
     public readonly EntityUid[] Receivers;
+    public readonly string Channel; // SCM
 
     public RadioSpokeEvent(
         EntityUid source,
         string message,
         string obfuscatedMessage,
         LanguagePrototype language,
-        EntityUid[] receivers)
+        EntityUid[] receivers, string channel) // SCM
     {
         Source = source;
         Message = message;
         ObfuscatedMessage = obfuscatedMessage;
         Language = language;
         Receivers = receivers;
+        Channel = channel; // SCM
     }
 }
 

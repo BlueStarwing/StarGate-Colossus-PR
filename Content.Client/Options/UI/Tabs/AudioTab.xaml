@@ -20,11 +20,16 @@
                     <ui:OptionSlider Name="SliderMaxAmbienceSounds" Title="{Loc 'ui-options-ambience-max-sounds'}"
                                      Margin="0 0 0 8" />
                     <ui:OptionSlider Name="SliderVolumeTts" Title="{Loc 'ui-options-tts-volume'}" />
+                    <ui:OptionSlider Name="SliderVolumeTtsAnnouncement" Title="{Loc 'ui-options-tts-announcement-volume'}" /> <!-- SCM -->
                     <ui:OptionSlider Name="SliderVolumeTtsRadio" Title="{Loc 'ui-options-tts-radio-volume'}" />
                     <ui:OptionSlider Name="SliderVolumeCombatMusic" Title="{Loc 'ui-options-combat-music-volume'}" />
                     <ui:OptionSlider Name="SliderWindUpCombatMusic" Title="{Loc 'ui-options-combat-music-windup'}" />
                     <ui:OptionSlider Name="SliderWindDownCombatMusic" Title="{Loc 'ui-options-combat-music-winddown'}" />
                     <CheckBox Name="RadioTTSSoundsCheckBox" Text="{Loc 'ui-options-radio-tts-sounds'}" />
+                    <!-- SCM-start -->
+                    <Button Name="ToggleTtsChannels" ToggleMode="True" Text="{Loc 'tts-settings-channels'}" />
+                    <BoxContainer Name="TtsChannels" Orientation="Vertical" Visible="False" />
+                    <!-- SCM-end -->
                     <CheckBox Name="CombatMusicCheckBox" Text="{Loc 'ui-options-combat-music'}" />
                     <CheckBox Name="LobbyMusicCheckBox" Text="{Loc 'ui-options-lobby-music'}" />
                     <CheckBox Name="RestartSoundsCheckBox" Text="{Loc 'ui-options-restart-sounds'}" />

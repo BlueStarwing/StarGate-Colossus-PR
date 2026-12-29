@@ -28,7 +28,7 @@ public sealed partial class SCMNewYearCommand : LocalizedEntityCommands
             return;
         }
 
-        var id = args.Length == 0 ? "Nalo" : args[0];
+        var id = args.Length == 0 ? "Mita" : args[0];
         if (!_prototypes.TryIndex<TTSVoicePrototype>(id, out var voice))
         {
             shell.WriteError(Loc.GetString("cmd-scmnewyear-voice", ("voice", id)));

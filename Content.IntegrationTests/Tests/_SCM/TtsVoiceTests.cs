@@ -33,7 +33,7 @@ public sealed class TtsVoiceTests
             clip = copy.ToArray();
             for (var i = 0; i < 3; i++)
             {
-                client.EntMan.EventBus.RaiseEvent(EventSource.Network, new PlayTTSEvent(clip));
+                client.EntMan.EventBus.RaiseEvent(EventSource.Network, new PlayTTSEvent(clip, kind: (TTSPlaybackKind) i));
             }
         });
 
