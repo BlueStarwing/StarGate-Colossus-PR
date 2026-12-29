@@ -62,7 +62,7 @@ public sealed partial class ShuttleMapControl
 
     private void StartMapInfoClick(Vector2 position)
     {
-        _mapClickStart = _draggin ? null : position;
+        _mapClickStart = !_draggin && ContainsMapPixel(position) ? position : null;
         _pressMap = ViewingMap;
         _forceCourse = _inputs.IsKeyDown(Keyboard.Key.Shift);
     }
@@ -73,7 +73,7 @@ public sealed partial class ShuttleMapControl
             return;
 
         _mapClickStart = null;
-        if (_draggin || !VisibleInTree || ViewingMap != _pressMap || !UIBox2i.FromDimensions(Vector2i.Zero, PixelSize).Contains(position.Floored()) ||
+        if (_draggin || !VisibleInTree || ViewingMap != _pressMap || !ContainsMapPixel(position) ||
             Vector2.Distance(position, start) > MapInfoClickSlack * UIScale)
             return;
 
