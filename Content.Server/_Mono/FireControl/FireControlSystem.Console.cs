@@ -36,6 +36,7 @@ public sealed partial class FireControlSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapMan = default!;
 
     private bool _completedCheck = false;
+    private Predicate<EntityUid>? _flushConsoleUi; // SCM
     private readonly HashSet<EntityUid> _pendingUiConsoles = new(); // SCM
 
     private void InitializeConsole()
@@ -193,9 +194,11 @@ public sealed partial class FireControlSystem : EntitySystem
         if (_pendingUiConsoles.Count == 0)
             return;
 
-        var now = _timing.CurTime;
-        _pendingUiConsoles.RemoveWhere(uid =>
+        // SCM-start
+        _pendingUiConsoles.RemoveWhere(_flushConsoleUi ??= uid =>
         {
+            var now = _timing.CurTime;
+            // SCM-end
             if (!TryComp<FireControlConsoleComponent>(uid, out var component))
                 return true;
 

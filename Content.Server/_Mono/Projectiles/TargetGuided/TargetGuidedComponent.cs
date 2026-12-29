@@ -1,3 +1,4 @@
+using System.Numerics; // SCM
 using EntityCoordinates = Robust.Shared.Map.EntityCoordinates;
 
 namespace Content.Server._Mono.Projectiles.TargetGuided;
@@ -43,6 +44,8 @@ public sealed partial class TargetGuidedComponent : Component
     /// </summary>
     [DataField]
     public EntityCoordinates? TargetPosition;
+
+    public Vector2 LockVelocity; // SCM
 
     /// <summary>
     /// The console that is controlling this missile via cursor position.

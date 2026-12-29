@@ -20,6 +20,7 @@ public sealed partial class FireControlSystem
 
     private readonly Dictionary<EntityUid, TimeSpan> _shuttleConsoleNextLog = new();
     private readonly Dictionary<EntityUid, TimeSpan> _shuttleConsoleNextUi = new();
+    private Predicate<EntityUid>? _flushShuttleUi; // SCM
     private readonly HashSet<EntityUid> _pendingShuttleConsoles = new();
 
     /// <summary>
@@ -180,9 +181,11 @@ public sealed partial class FireControlSystem
         if (_pendingShuttleConsoles.Count == 0)
             return;
 
-        var now = _timing.CurTime;
-        _pendingShuttleConsoles.RemoveWhere(console =>
+        // SCM-start
+        _pendingShuttleConsoles.RemoveWhere(_flushShuttleUi ??= console =>
         {
+            var now = _timing.CurTime;
+            // SCM-end
             if (TerminatingOrDeleted(console))
                 return true;
 
