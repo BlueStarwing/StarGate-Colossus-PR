@@ -1,0 +1,10 @@
+﻿ent-SCMDragonTorso = туловище дракона
+ent-SCMDragonHead = голова дракона
+ent-SCMDragonLeftArm = левая рука дракона
+ent-SCMDragonRightArm = правая рука дракона
+ent-SCMDragonLeftHand = левая кисть дракона
+ent-SCMDragonRightHand = правая кисть дракона
+ent-SCMDragonLeftLeg = левая нога дракона
+ent-SCMDragonRightLeg = правая нога дракона
+ent-SCMDragonLeftFoot = левая стопа дракона
+ent-SCMDragonRightFoot = правая стопа дракона

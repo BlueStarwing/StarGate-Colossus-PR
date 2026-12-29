@@ -1,0 +1,53 @@
+﻿- type: body
+  id: SCMDragon
+  name: "dragon"
+  root: torso
+  # SCM-start
+  slots:
+    head:
+      part: SCMDragonHead
+      connections:
+      - torso
+      organs:
+        brain: SCMOrganDragonBrain
+        eyes: SCMOrganDragonEyes
+        tongue: SCMOrganDragonTongue
+    torso:
+      part: SCMDragonTorso
+      connections:
+      - right arm
+      - left arm
+      - right leg
+      - left leg
+      - head
+      organs:
+        lungs: SCMOrganDragonLungs
+        stomach: SCMOrganDragonStomach
+        liver: SCMOrganDragonLiver
+        heart: SCMOrganDragonHeart
+        kidneys: SCMOrganDragonKidneys
+    right arm:
+      part: SCMDragonRightArm
+      connections:
+      - right hand
+    left arm:
+      part: SCMDragonLeftArm
+      connections:
+      - left hand
+    right hand:
+      part: SCMDragonRightHand
+    left hand:
+      part: SCMDragonLeftHand
+    right leg:
+      part: SCMDragonRightLeg
+      connections:
+      - right foot
+    left leg:
+      part: SCMDragonLeftLeg
+      connections:
+      - left foot
+    right foot:
+      part: SCMDragonRightFoot
+    left foot:
+      part: SCMDragonLeftFoot
+  # SCM-end

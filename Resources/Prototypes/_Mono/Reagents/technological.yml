@@ -18,6 +18,12 @@
     Poison:
       effects:
       - !type:HealthChange
+        # SCM-start
+        conditions:
+        - !type:NFIsHumanoid
+          species: Protogen
+          invert: true
+        # SCM-end
         damage:
           types:
             Poison: 1

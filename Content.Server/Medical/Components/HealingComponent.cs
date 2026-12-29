@@ -1,5 +1,6 @@
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
+using Content.Shared.EntityEffects; // SCM
 using Robust.Shared.Audio;
 using Robust.Shared.Prototypes;
 
@@ -29,6 +30,8 @@ namespace Content.Server.Medical.Components
         [DataField("ModifyBloodLevel")]
         [ViewVariables(VVAccess.ReadWrite)]
         public float ModifyBloodLevel = 0.0f;
+
+        [DataField] public EntityEffectCondition? TargetCondition; // SCM
 
         /// <remarks>
         ///     The supported damage types are specified using a <see cref="DamageContainerPrototype"/>s. For a

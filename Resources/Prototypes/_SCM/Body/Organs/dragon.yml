@@ -1,0 +1,72 @@
+- type: entity
+  id: SCMOrganDragonHeart
+  parent: OrganAnimalHeart
+  name: crystal heart
+  description: A blue crystal that beats like a heart.
+  components:
+  - type: Sprite
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi # SCM
+
+- type: entity
+  id: SCMOrganDragonEyes
+  parent: OrganAnimalEyes
+  name: dragon eyes
+  description: A pair of bright dragon eyes.
+  components:
+  - type: Sprite
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi # SCM
+
+- type: entity
+  id: SCMOrganDragonTongue
+  parent: BaseAnimalOrgan
+  name: dragon tongue
+  description: A small pink dragon tongue.
+  components:
+  - type: Sprite
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi # SCM
+    state: tongue
+  - type: Organ
+    slotId: tongue
+  - type: SCMTongue
+
+# SCM-start
+- type: entity
+  id: SCMOrganDragonBrain
+  parent: OrganAnimalBrain
+  name: dragon brain
+  components:
+  - type: Sprite
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+
+- type: entity
+  id: SCMOrganDragonLungs
+  parent: OrganAnimalLungs
+  name: dragon lungs
+  components:
+  - type: Sprite
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+
+- type: entity
+  id: SCMOrganDragonStomach
+  parent: OrganAnimalStomach
+  name: dragon stomach
+  components:
+  - type: Sprite
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+
+- type: entity
+  id: SCMOrganDragonLiver
+  parent: OrganAnimalLiver
+  name: dragon liver
+  components:
+  - type: Sprite
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+
+- type: entity
+  id: SCMOrganDragonKidneys
+  parent: OrganAnimalKidneys
+  name: dragon kidneys
+  components:
+  - type: Sprite
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+# SCM-end

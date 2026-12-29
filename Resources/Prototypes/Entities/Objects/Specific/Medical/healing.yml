@@ -233,6 +233,11 @@
   - type: Sprite
     state: bloodpack
   - type: Healing
+    # SCM-start
+    targetCondition: !type:NFIsHumanoid
+      species: Protogen
+      invert: true
+    # SCM-end
     damageContainers:
     - Biological
     damage:

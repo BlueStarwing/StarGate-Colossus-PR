@@ -29,7 +29,7 @@
     state: full
   # SCM-start
   - type: Bloodstream
-    bloodReagent: SCMLiquidNanites
+    bloodReagent: NaniteFuel
   # SCM-end
   - type: Damageable
     damageContainer: Biological

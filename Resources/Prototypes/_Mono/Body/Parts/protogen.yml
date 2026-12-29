@@ -14,7 +14,7 @@
       reagents:
       - ReagentId: Fat
         Quantity: 3
-      - ReagentId: SCMLiquidNanites # SCM
+      - ReagentId: NaniteFuel # SCM
         Quantity: 10
 
 - type: entity
@@ -42,7 +42,7 @@
       reagents:
       - ReagentId: Fat
         Quantity: 10
-      - ReagentId: SCMLiquidNanites # SCM
+      - ReagentId: NaniteFuel # SCM
         Quantity: 20
 
 
@@ -59,7 +59,7 @@
       reagents:
       - ReagentId: Fat
         Quantity: 5
-      - ReagentId: SCMLiquidNanites # SCM
+      - ReagentId: NaniteFuel # SCM
         Quantity: 10
 
 - type: entity

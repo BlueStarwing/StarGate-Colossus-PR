@@ -1,5 +1,5 @@
-reagent-name-nanite-fuel = Nanites
-reagent-desc-nanite-fuel = Nanobots used for repairing.
+﻿reagent-name-nanite-fuel = Nanites
+reagent-desc-nanite-fuel = Nanobots used for repairs. They serve as protogen blood and replenish it when injected. Toxic to other species.
 
 reagent-name-superconductant = superconductant
 reagent-desc-superconductant = Despite its name it's actually not a superconductor and is instead just copper oxide, but nonetheless a useful component in high-speed electronics.

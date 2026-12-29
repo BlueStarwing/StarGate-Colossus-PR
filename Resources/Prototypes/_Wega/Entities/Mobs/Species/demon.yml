@@ -98,13 +98,17 @@
       types:
         Bloodloss: -2
     bleedReductionAmount: 0.2
+  # SCM-start
+  - type: LanguageSpeaker
+    currentLanguage: TauCetiBasic
   - type: LanguageKnowledge
     speaks:
-    - Kelael
     - TauCetiBasic
+    - Kelael
     understands:
-    - Kelael
     - TauCetiBasic
+    - Kelael
+  # SCM-end
   - type: Temperature
     heatDamageThreshold: 343
     coldDamageThreshold: 255

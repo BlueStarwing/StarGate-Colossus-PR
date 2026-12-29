@@ -64,12 +64,8 @@ public sealed partial class HealingSystem : EntitySystem
         if (args.Handled || args.Cancelled)
             return;
 
-        if (healing.DamageContainers is not null &&
-            entity.Comp.DamageContainerID is not null &&
-            !healing.DamageContainers.Contains(entity.Comp.DamageContainerID.Value))
-        {
+        if (!IsCompatible(entity.Owner, entity.Comp, healing)) // SCM
             return;
-        }
 
         // Heal some bloodloss damage.
         if (healing.BloodlossModifier != 0)
@@ -183,17 +179,24 @@ public sealed partial class HealingSystem : EntitySystem
             args.Handled = true;
     }
 
+    // SCM-start
+    private bool IsCompatible(EntityUid target, DamageableComponent damageable, HealingComponent healing)
+    {
+        if (healing.DamageContainers is not null && damageable.DamageContainerID is {} container
+            && !healing.DamageContainers.Contains(container))
+            return false;
+
+        return healing.TargetCondition?.Condition(new(target, EntityManager)) ?? true;
+    }
+    // SCM-end
+
     private bool TryHeal(EntityUid uid, EntityUid user, EntityUid target, HealingComponent component)
     {
         if (!TryComp<DamageableComponent>(target, out var targetDamage))
             return false;
 
-        if (component.DamageContainers is not null &&
-            targetDamage.DamageContainerID is not null &&
-            !component.DamageContainers.Contains(targetDamage.DamageContainerID.Value))
-        {
+        if (!IsCompatible(target, targetDamage, component)) // SCM
             return false;
-        }
 
         if (user != target && !_interactionSystem.InRangeUnobstructed(user, target, popup: true))
             return false;

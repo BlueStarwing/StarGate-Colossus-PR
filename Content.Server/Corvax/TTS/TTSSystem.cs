@@ -343,6 +343,16 @@ public sealed partial class TTSSystem : EntitySystem
         return recipients.Keys;
     }
 
+    // SCM-start
+    public Task<byte[]?> PrepareAnnouncement(string message, TTSVoicePrototype voice)
+    {
+        if (!_isEnabled || message.Length > _cfg.GetCVar(CCVars.ChatMaxAnnouncementLength))
+            return Task.FromResult<byte[]?>(null);
+
+        return GenerateTTS(message, voice.Speaker);
+    }
+    // SCM-end
+
     // ReSharper disable once InconsistentNaming
     private async Task<byte[]?> GenerateTTS(string text, string speaker, bool isWhisper = false)
     {

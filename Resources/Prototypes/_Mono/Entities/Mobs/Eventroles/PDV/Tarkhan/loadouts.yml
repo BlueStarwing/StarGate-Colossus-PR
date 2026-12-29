@@ -5,6 +5,7 @@
     back: ClothingBackpackHolding # SCM: ClothingBackpackPDVTarkhan > ClothingBackpackHolding
     ears: ClothingHeadsetAltTarkhan # SCM: ClothingHeadsetAltVanguardCommand > ClothingHeadsetAltTarkhan
     gloves: ClothingHandsGlovesTarkhan # SCM: ClothingHandsGlovesTacticalCombatBlack > ClothingHandsGlovesTarkhan
+    eyes: SCMClothingEyesPaladin # SCM
     outerClothing: ClothingOuterHardsuitTarkhan
     suitstorage: JetpackTarkhanFilled # SCM
     shoes: ClothingShoesBootsMagTarkhan # SCM: ClothingShoesBootsMagAshen > ClothingShoesBootsMagPDVAdvanced > ClothingShoesBootsMagTarkhan

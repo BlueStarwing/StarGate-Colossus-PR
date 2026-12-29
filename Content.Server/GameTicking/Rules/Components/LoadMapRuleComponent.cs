@@ -30,6 +30,20 @@ public sealed partial class LoadMapRuleComponent : Component
     [DataField]
     public ResPath? GridPath;
 
+    // SCM-start
+    [DataField]
+    public LocId? GridName;
+
+    [DataField]
+    public bool RandomGridNumber;
+
+    [DataField]
+    public ComponentRegistry? GridComponents;
+
+    [DataField]
+    public Dictionary<EntProtoId, List<System.Numerics.Vector2>>? Crew;
+    // SCM-end
+
     /// <summary>
     /// A <see cref="PreloadedGridPrototype"/> to move to a new map.
     /// If there are no instances left nothing is done.
