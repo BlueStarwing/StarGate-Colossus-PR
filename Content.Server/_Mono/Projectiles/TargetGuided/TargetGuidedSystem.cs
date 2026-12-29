@@ -121,29 +121,26 @@ public sealed partial class TargetGuidedSystem : EntitySystem
         // Store the previous position to check if it's changed
         component.PreviousCursorPosition = component.TargetPosition;
 
-        // If the position has changed, reset fallback timers
-        if (component.TargetPosition.HasValue)
+        // SCM-start
+        if (component.TargetPosition is { } previous && previous != coordinates)
         {
-            // Convert both coordinates to map positions to compare them
-            var currentMapPos = _transform.ToMapCoordinates(coordinates);
-            var previousMapPos = _transform.ToMapCoordinates(component.TargetPosition.Value);
-
-            // Check if they're on the same map and calculate distance
-            if (currentMapPos.MapId == previousMapPos.MapId)
+            // A shared parent preserves distances, even when the grid moves or rotates.
+            const float threshold = 0.1f;
+            if (previous.EntityId == coordinates.EntityId)
             {
-                var distance = Vector2.Distance(currentMapPos.Position, previousMapPos.Position);
-                if (distance > 0.1f)
-                {
-                    // Reset the timer only when the cursor actually moves
+                if (Vector2.DistanceSquared(previous.Position, coordinates.Position) > threshold * threshold)
                     component.TimeSinceLastCursorMovement = 0f;
-                }
             }
             else
             {
-                // Different maps - definitely moved
-                component.TimeSinceLastCursorMovement = 0f;
+                var currentMapPos = _transform.ToMapCoordinates(coordinates);
+                var previousMapPos = _transform.ToMapCoordinates(previous);
+                if (currentMapPos.MapId != previousMapPos.MapId ||
+                    Vector2.DistanceSquared(currentMapPos.Position, previousMapPos.Position) > threshold * threshold)
+                    component.TimeSinceLastCursorMovement = 0f;
             }
         }
+        // SCM-end
 
         // Always reset the update time as we're receiving input
         component.TimeSinceLastUpdate = 0f;
