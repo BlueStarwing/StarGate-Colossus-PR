@@ -29,6 +29,14 @@ public sealed class ShuttleRadarMenuMessage : BoundUserInterfaceMessage
     }
 }
 
+// SCM-start
+[Serializable, NetSerializable]
+public sealed class SCMShuttleMissileLockMessage(NetEntity? grid) : BoundUserInterfaceMessage
+{
+    public readonly NetEntity? Grid = grid;
+}
+// SCM-end
+
 [Serializable, NetSerializable]
 public sealed class ShuttleRadarFollowMessage : BoundUserInterfaceMessage
 {

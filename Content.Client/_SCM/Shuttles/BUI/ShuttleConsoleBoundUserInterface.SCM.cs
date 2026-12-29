@@ -22,6 +22,7 @@ public sealed partial class ShuttleConsoleBoundUserInterface
         _window.OnHoloCommsPressed += () => SendMessage(new HoloCommsToggleWindowMessage());
         _window.OnRadarMenuRequest += grid => SendMessage(new ShuttleRadarMenuRequestMessage(grid));
         _window.OnRadarFollow += grid => SendMessage(new ShuttleRadarFollowMessage(grid));
+        _window.OnMissileLock += grid => SendMessage(new SCMShuttleMissileLockMessage(grid)); // SCM
         _window.OnRadarCall += target => SendMessage(new ShuttleRadarCallMessage(target));
     }
 
@@ -32,6 +33,8 @@ public sealed partial class ShuttleConsoleBoundUserInterface
         if (message is ShuttleRadarMenuMessage menu)
             _window?.ShowRadarMenu(menu);
         // SCM-start
+        else if (message is SCMShuttleMissileLockMessage missileLock)
+            _window?.SetMissileLock(missileLock.Grid);
         else if (message is ShuttleConsoleWeaponsMessage update)
             _window?.UpdateWeapons(update.Weapons);
         else if (message is ToggleFTLLockRequestMessage sync)

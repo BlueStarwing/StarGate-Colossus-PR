@@ -88,6 +88,7 @@ public partial class ShuttleNavControl
     private EntityUid? _scopeInspected;
     private EntityUid? _scopeDismissed;
 
+    internal EntityUid? MissileLock { get; set; } // SCM
     public ContactPanel? FocusPanel => _scopePanel.Entity != null ? _scopePanel : null;
 
     // -- выбор пилота кликом или крестиком; карта выбирает то же
@@ -643,7 +644,11 @@ public partial class ShuttleNavControl
         if (focus == null)
             return;
 
-        var accent = focus.Kind == ScopeKind.Enemy ? HudPalette.Bad : MapGlyphs.SelectColor;
+        // SCM-start
+        var accent = focus.Kind == ScopeKind.Enemy || MissileLock != null && MissileLock == focusUid
+            ? HudPalette.Bad
+            : MapGlyphs.SelectColor;
+        // SCM-end
         var lockIn = ContactHud.LockIn(Timing.RealTime - _scopeFocusSince, ScopeLockTime);
 
         if (focus.Outside)

@@ -185,6 +185,7 @@ public sealed partial class ShuttleConsoleSystem : SharedShuttleConsoleSystem
             return;
         }
 
+        _fireControl.ClearMissileLock(uid, args.Actor); // SCM
         RemovePilot(args.Actor);
     }
 
