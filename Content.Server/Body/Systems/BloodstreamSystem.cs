@@ -72,18 +72,15 @@ public sealed partial class BloodstreamSystem : EntitySystem
     // SCM-start
     private void OnTransfusion(Entity<BloodstreamComponent> ent, ref ReactionEntityEvent args)
     {
-        if (args.Method != ReactionMethod.Injection || args.Reagent.ID is not ("Blood" or "SCMLiquidNanites"))
+        if (args.Method != ReactionMethod.Injection || args.Reagent.ID is not ("Blood" or "NaniteFuel")
+            || !TryComp(ent, out HumanoidAppearanceComponent? appearance) || appearance.Species != "Protogen")
             return;
 
         var amount = args.Source?.GetReagentQuantity(args.ReagentQuantity.Reagent) ?? args.ReagentQuantity.Quantity;
         if (amount <= 0)
             return;
 
-        var protogen = TryComp(ent, out HumanoidAppearanceComponent? appearance) && appearance.Species == "Protogen";
-        if (args.Reagent.ID == "Blood" && !protogen)
-            return;
-
-        if (args.Reagent.ID == "SCMLiquidNanites" && protogen)
+        if (args.Reagent.ID == "NaniteFuel")
         {
             if (!HasComp<NoExternalBloodRestoreComponent>(ent))
                 TryModifyBloodLevel(ent, amount, ent.Comp);

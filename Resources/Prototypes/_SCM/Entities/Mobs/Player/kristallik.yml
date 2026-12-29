@@ -1,0 +1,72 @@
+- type: entity
+  id: SCMMobKristallik
+  parent: BaseMobSpeciesOrganic
+  save: false
+  name: Kristallik
+  description: A little white and light blue dragon with a blue crystal for a heart.
+  components:
+  - type: HumanoidAppearance
+    species: SCMDragon
+    initial: SCMKristallikProfile # SCM
+  - type: Icon
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi # SCM
+    state: full # SCM
+  - type: Body
+    prototype: SCMDragon
+    requiredLegs: 2
+  - type: Hunger
+  - type: Thirst
+  - type: Carriable
+  - type: Butcherable
+    butcheringType: Spike
+    spawned:
+    - id: FoodMeatDragon
+      amount: 1
+  - type: Speech
+    speechSounds: Lizard
+    speechVerb: Reptilian
+    allowedEmotes: [ReptilianHiss]
+  - type: Vocal
+    sounds:
+      Male: MaleReptilian
+      Female: FemaleReptilian
+      Unsexed: MaleReptilian
+  - type: TypingIndicator
+    proto: lizard
+  - type: LizardAccent
+  - type: TTS
+    voice: Nalo
+  - type: LanguageSpeaker
+    currentLanguage: TauCetiBasic
+  - type: LanguageKnowledge
+    speaks:
+    - TauCetiBasic
+    - Draconic
+    understands:
+    - TauCetiBasic
+    - Draconic
+
+- type: entity
+  id: SCMMobDragonDummy
+  parent: BaseSpeciesDummy
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: HumanoidAppearance
+    species: SCMDragon
+    initial: SCMKristallikProfile # SCM
+  - type: Icon
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi # SCM
+    state: full # SCM
+  - type: Body
+    prototype: SCMDragon
+
+# SCM-start
+- type: humanoidProfile
+  id: SCMKristallikProfile
+  profile:
+    species: SCMDragon
+    voice: Nalo
+    appearance:
+      skinColor: "#ffffff"
+      eyeColor: "#ffffff"
+# SCM-end

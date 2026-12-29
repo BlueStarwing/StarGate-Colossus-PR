@@ -1,5 +1,37 @@
 using System.Linq;
 using System.Text.RegularExpressions;
+// SCM-start
+using System.Numerics;
+using Content.Server._EinsteinEngines.Language;
+using Content.Server._EinsteinEngines.Traits.Assorted;
+using Content.Server._Mono.PDV.Components;
+using Content.Server._SCM.Delivery;
+using Content.Server.Cargo.Components;
+using Content.Server.Jobs;
+using Content.Server.SizeAttribute;
+using Content.Server.Traits.Assorted;
+using Content.Server.Wagging;
+using Content.Shared._EinsteinEngines.Language.Components;
+using Content.Shared._Mono.Traits.Physical;
+using Content.Shared._SCM.Cyberware;
+using Content.Shared._SCM.Traits;
+using Content.Shared._Shitmed.Cybernetics;
+using Content.Shared.Body.Components;
+using Content.Shared.Body.Organ;
+using Content.Shared.Body.Part;
+using Content.Shared.Body.Prototypes;
+using Content.Shared.Body.Systems;
+using Content.Shared.DetailExaminable;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Humanoid.Prototypes;
+using Content.Shared.NPC.Components;
+using Content.Shared.NPC.Systems;
+using Content.Shared.Roles;
+using Content.Shared.Sprite;
+using Content.Shared.Traits;
+using Content.Shared.Traits.Assorted;
+using Robust.Shared.Serialization.Manager;
+// SCM-end
 using Content.Server._Mono.Cleanup;
 using Content.Server._SCM.Body;
 using Content.Server.Body.Components;
@@ -8,6 +40,8 @@ using Content.Server.Polymorph.Components;
 using Content.Server.Polymorph.Systems;
 using Content.Server.Popups;
 using Content.Server.Speech;
+using Content.Shared._NF.Bank.Components; // SCM
+using Content.Shared._NF.Cloning; // SCM
 using Content.Shared.Chat.Prototypes;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
@@ -20,7 +54,7 @@ using Content.Shared.Polymorph;
 using Content.Shared.Rejuvenate;
 using Content.Shared.Speech;
 using Content.Shared.Speech.Components;
-using Content.Shared.Verbs;
+using Content.Shared.Wagging; // SCM
 using Robust.Shared.Containers;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
@@ -35,6 +69,16 @@ public sealed partial class SCMAnimalMutationSystem : EntitySystem
     [Dependency] private BloodstreamSystem _blood = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
+    // SCM-start
+    [Dependency] private SharedBodySystem _body = default!;
+    [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private LanguageSystem _languages = default!;
+    [Dependency] private NpcFactionSystem _factions = default!;
+    [Dependency] private ISerializationManager _serialization = default!;
+    [Dependency] private DeliverySystem _delivery = default!;
+    [Dependency] private WaggingSystem _wagging = default!;
+    [Dependency] private SharedScaleVisualsSystem _scale = default!;
+    // SCM-end
     [Dependency] private SharedHumanoidAppearanceSystem _appearance = default!;
     [Dependency] private SharedSubdermalImplantSystem _implants = default!;
     [Dependency] private PolymorphSystem _polymorph = default!;
@@ -66,7 +110,6 @@ public sealed partial class SCMAnimalMutationSystem : EntitySystem
         SubscribeLocalEvent<SCMAnimalMutationComponent, RejuvenateEvent>(OnRejuvenate);
         SubscribeLocalEvent<SCMAnimalMutationComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<SCMAnimalMutationComponent, AccentGetEvent>(OnAccent);
-        SubscribeLocalEvent<SCMAnimalMutationComponent, GetVerbsEvent<Verb>>(OnVerbs);
     }
 
     private void OnChanged(Entity<BloodstreamComponent> ent, ref SolutionContainerChangedEvent args)
@@ -133,6 +176,15 @@ public sealed partial class SCMAnimalMutationSystem : EntitySystem
                 continue;
 
             Evaluate(uid, state, blood);
+            // SCM-start
+            // Change bodies outside solution callbacks, once metabolism has finished.
+            if (state.Ready)
+            {
+                TransformBody(uid, state);
+                continue;
+            }
+            // SCM-end
+
             if (state.Traits)
                 EnsureFeatures(uid, state.Ears!, state.Tail!, null);
             if (!state.SpeechActive && !state.Traits && state.Intake.Count == 0 &&
@@ -272,10 +324,7 @@ public sealed partial class SCMAnimalMutationSystem : EntitySystem
             Notify(uid, traits ? "scm-mutation-grow" : "scm-mutation-fade");
         }
 
-        var ready = state.PermanentTraits && Reached(uid, state, heavy, 40, "scm-mutation-warn-body");
-        if (ready && !state.Ready)
-            Notify(uid, "scm-mutation-ready");
-        state.Ready = ready;
+        state.Ready = state.PermanentTraits && Reached(uid, state, heavy, 40, "scm-mutation-warn-body"); // SCM
     }
 
     private static Color Hair(HumanoidAppearanceComponent human)
@@ -454,22 +503,9 @@ public sealed partial class SCMAnimalMutationSystem : EntitySystem
         });
     }
 
-    private void OnVerbs(Entity<SCMAnimalMutationComponent> ent, ref GetVerbsEvent<Verb> args)
+    private void TransformBody(EntityUid uid, SCMAnimalMutationComponent state) // SCM
     {
-        if (args.User != ent.Owner || !args.CanInteract || !ent.Comp.Ready)
-            return;
-
-        args.Verbs.Add(new Verb
-        {
-            Text = Loc.GetString(ent.Comp.Feline ? "scm-mutation-cat" : "scm-mutation-dog"),
-            Act = () => TransformBody(ent.Owner),
-        });
-    }
-
-    private void TransformBody(EntityUid uid)
-    {
-        if (!TryComp<SCMAnimalMutationComponent>(uid, out var state) || !state.Ready ||
-            !TryComp<HumanoidAppearanceComponent>(uid, out var human) || human.Species == "IPC" ||
+        if (!TryComp<HumanoidAppearanceComponent>(uid, out var human) || human.Species == "IPC" || // SCM
             HasComp<PolymorphedEntityComponent>(uid))
             return;
 
@@ -485,6 +521,15 @@ public sealed partial class SCMAnimalMutationSystem : EntitySystem
             RevertOnCrit = false,
             RevertOnDeath = false,
         };
+        // SCM-start
+        config.CopiedComponents.Remove(Factory.GetComponentName<LanguageKnowledgeComponent>());
+        config.CopiedComponents.Remove(Factory.GetComponentName<LanguageSpeakerComponent>());
+        config.CopiedComponents.UnionWith(CharacterComponents(uid));
+        var scale = HasComp<ScaleVisualsComponent>(uid)
+            ? _scale.GetSpriteScale(uid)
+            : new Vector2(human.Width, human.Height);
+        // SCM-end
+
         if (_polymorph.PolymorphEntity(uid, config) is not { } body)
             return;
 
@@ -507,9 +552,18 @@ public sealed partial class SCMAnimalMutationSystem : EntitySystem
         if (!state.Feline)
             transformed.Snout = _random.Pick(Snouts);
         var appearance = Comp<HumanoidAppearanceComponent>(body);
+        // SCM-start
+        // Profile height is relative to the species average. Keep the same height in cm.
+        var ratio = _prototypes.Index(human.Species).AverageHeight / _prototypes.Index<SpeciesPrototype>(species).AverageHeight;
+        appearance.Height = human.Height * ratio;
+        Dirty(body, appearance);
+        scale.Y *= ratio;
+        _scale.SetSpriteScale(body, scale);
+        // SCM-end
         appearance.MarkingSet.RemoveCategory(MarkingCategories.HeadTop);
         appearance.MarkingSet.RemoveCategory(MarkingCategories.Tail);
         EnsureFeatures(body, transformed.Ears, transformed.Tail, transformed.Snout);
+        _wagging.UpdateWaggingAction(body, EnsureComp<WaggingComponent>(body), appearance); // SCM
         _jitter.DoJitter(body, TimeSpan.FromSeconds(8), true, amplitude: 4);
         Notify(body, "scm-mutation-complete");
 
@@ -517,6 +571,7 @@ public sealed partial class SCMAnimalMutationSystem : EntitySystem
         RemComp<SCMAnimalMutationComponent>(uid);
         TransferBloodstream(uid, body);
         TransferImplants(uid, body);
+        TransferCharacterState(uid, body); // SCM
     }
 
     private void OnRevert(Entity<SCMAnimalTransformationComponent> ent, ref PolymorphedEvent args)
@@ -528,9 +583,221 @@ public sealed partial class SCMAnimalMutationSystem : EntitySystem
         if (ent.Comp.AddedCleanupImmunity)
             RemComp<CleanupImmuneComponent>(original);
 
+        // SCM-start
+        foreach (var name in CharacterComponents(ent.Owner))
+        {
+            var reg = Factory.GetRegistration(name);
+            if (EntityManager.TryGetComponent(ent.Owner, reg.Idx, out var component) &&
+                (component is ITransferredByCloning and not SizeAttributeComponent || !EntityManager.HasComponent(original, reg)))
+                CopyComp(ent.Owner, original, component);
+        }
+        // SCM-end
+
         TransferBloodstream(ent.Owner, original);
         TransferImplants(ent.Owner, original);
+        TransferCharacterState(ent.Owner, original); // SCM
     }
+
+    // SCM-start
+    private IEnumerable<string> CharacterComponents(EntityUid source)
+    {
+        var acquired = new HashSet<string>();
+        foreach (var trait in _prototypes.EnumeratePrototypes<TraitPrototype>())
+        {
+            if (trait.Components == null)
+                continue;
+
+            acquired.UnionWith(trait.Components.Keys);
+            foreach (var entry in trait.Components.Values)
+            {
+                if (entry.Component is AddComponentsAfterTimeComponent delayed)
+                    acquired.UnionWith(delayed.AddComponentsOnSelection.Keys);
+                if (entry.Component is AccentlessComponent accents)
+                    acquired.UnionWith(accents.RemovedAccents.Keys);
+            }
+        }
+
+        foreach (var job in _prototypes.EnumeratePrototypes<JobPrototype>())
+        {
+            foreach (var special in job.Special.OfType<AddComponentSpecial>())
+                acquired.UnionWith(special.Components.Keys);
+        }
+
+        var native = Prototype(source)?.Components;
+        foreach (var component in AllComps(source))
+        {
+            // Replaying spawn-only traits would generate duplicate equipment.
+            if (component is BionicLegsComponent or PrybarProstheticsComponent or LiquorLifelineComponent
+                or ForeignerTraitComponent or BuckleOnMapInitComponent or TraitOrganForEachPartComponent
+                or LanguageKnowledgeComponent or LanguageSpeakerComponent
+                or ChemicalDependencyComponent or NpcFactionMemberComponent)
+                continue;
+
+            var name = Factory.GetRegistration(component).Name;
+            if (component is ITransferredByCloning or BankAccountComponent or DetailExaminableComponent or CargoSellBlacklistComponent ||
+                acquired.Contains(name) && native?.ContainsKey(name) != true)
+                yield return name;
+        }
+    }
+
+    private void TransferCharacterState(EntityUid source, EntityUid target)
+    {
+        _delivery.TransferOrders(source, target);
+        if (HasComp<AddComponentsAfterTimeComponent>(target))
+            RemComp<AddComponentsAfterTimeComponent>(source);
+
+        if (TryComp<ChemicalDependencyComponent>(source, out var addiction))
+        {
+            // Runtime withdrawal progress is not serialized. Do not roll another dependency on MapInit.
+            var next = _serialization.CreateCopy(addiction, notNullableOverride: true);
+            next.PickRandom = false;
+            next.Dependencies = addiction.Dependencies;
+            next.NextEffect = addiction.NextEffect;
+            next.NextRelapsePopup = addiction.NextRelapsePopup;
+            AddComp(target, next, overwrite: true);
+            next.PickRandom = addiction.PickRandom;
+            RemComp<ChemicalDependencyComponent>(source);
+        }
+
+        TransferAnatomy(source, target);
+
+        // Only changes relative to the old species belong to the character.
+        if (TryComp<NpcFactionMemberComponent>(source, out var factions) &&
+            Prototype(source) is { } sourceProto &&
+            sourceProto.TryComp<NpcFactionMemberComponent>(out var defaults, Factory))
+        {
+            foreach (var removed in defaults.Factions.Except(factions.Factions))
+                _factions.RemoveFaction(target, removed.Id);
+            _factions.AddFactions(target, factions.Factions.Except(defaults.Factions).ToHashSet());
+        }
+
+        if (TryComp<LanguageKnowledgeComponent>(source, out var known) &&
+            TryComp<LanguageKnowledgeComponent>(target, out var learned) &&
+            Prototype(source) is { } prototype &&
+            prototype.TryComp<LanguageKnowledgeComponent>(out var native, Factory))
+        {
+            ApplyChanges(known.SpokenLanguages, native.SpokenLanguages, learned.SpokenLanguages);
+            ApplyChanges(known.UnderstoodLanguages, native.UnderstoodLanguages, learned.UnderstoodLanguages);
+            _languages.UpdateEntityLanguages(target);
+            if (TryComp<LanguageSpeakerComponent>(source, out var speaker))
+                _languages.SetLanguage(target, speaker.CurrentLanguage);
+        }
+
+        static void ApplyChanges<T>(List<T> current, List<T> original, List<T> destination)
+        {
+            destination.RemoveAll(item => original.Contains(item) && !current.Contains(item));
+            destination.AddRange(current.Except(original).Except(destination).ToArray());
+        }
+    }
+
+    private void TransferAnatomy(EntityUid source, EntityUid target)
+    {
+        if (!TryComp<BodyComponent>(source, out var body) ||
+            body.Prototype is not { } id || !_prototypes.TryIndex(id, out BodyPrototype? template))
+            return;
+
+        var held = _hands.EnumerateHeld(target).ToArray();
+        var destinations = _body.GetBodyChildren(target).ToArray();
+        foreach (var (part, data) in _body.GetBodyChildren(source).ToArray())
+        {
+            if (data.Body != source)
+                continue;
+
+            var (other, otherData) = destinations.FirstOrDefault(p =>
+                p.Component.PartType == data.PartType && p.Component.Symmetry == data.Symmetry);
+            if (otherData?.Body != target)
+                continue;
+
+            var slot = _body.GetParentPartAndSlotOrNull(part)?.Slot ?? template.Root;
+            template.Slots.TryGetValue(slot, out var native);
+            if ((data.Mechanical || HasComp<CyberneticsComponent>(part)) && native?.Part?.Id != Prototype(part)?.ID &&
+                data.PartType is BodyPartType.Arm or BodyPartType.Leg or BodyPartType.Hand or BodyPartType.Foot &&
+                SwapProsthetic(part, other))
+                continue;
+
+            foreach (var (organ, component) in _body.GetPartOrgans(part, data).ToArray())
+            {
+                var oldSlot = component.SlotFor(data);
+                var organId = Prototype(organ)?.ID;
+                if (native?.Organs.GetValueOrDefault(oldSlot) == organId ||
+                    !HasComp<CyberneticsComponent>(organ) && !HasComp<CyberwareHumanityComponent>(organ) &&
+                    !HasComp<SubdermalImplantComponent>(organ) && !HasComp<HumanityChipComponent>(organ) &&
+                    organId != "OrganDwarfLiver")
+                    continue;
+
+                var newSlot = component.SlotFor(otherData);
+                if (!_body.CanInsertOrgan(other, newSlot))
+                    _body.TryCreateOrganSlot(other, newSlot, out _);
+
+                var existing = _body.GetPartOrgans(other, otherData)
+                    .FirstOrDefault(o => o.Component.SlotFor(otherData) == newSlot);
+                if (existing.Component != null && !_body.RemoveOrgan(existing.Id))
+                    continue;
+
+                if (!_body.InsertOrgan(other, organ, newSlot))
+                {
+                    if (existing.Component != null)
+                        _body.InsertOrgan(other, existing.Id, newSlot);
+                    continue;
+                }
+
+                if (existing.Component != null && !_body.InsertOrgan(part, existing.Id, oldSlot))
+                    Log.Warning($"Could not swap {ToPrettyString(existing.Id)} into {oldSlot}");
+            }
+        }
+
+        // Replacing a hand can release the item transferred by PolymorphSystem.
+        foreach (var item in held)
+        {
+            if (!_containers.IsEntityInContainer(item))
+                _hands.TryPickupAnyHand(target, item, checkActionBlocker: false);
+        }
+    }
+
+    private bool SwapProsthetic(EntityUid part, EntityUid other)
+    {
+        if (_body.GetParentPartAndSlotOrNull(part) is not { } from ||
+            _body.GetParentPartAndSlotOrNull(other) is not { } to)
+            return false;
+
+        // Detach hands/feet first. Removing their parent would otherwise drop them on the paused map.
+        var children = new List<(EntityUid Parent, string Slot, EntityUid Child)>();
+        foreach (var parent in new[] { part, other })
+        {
+            foreach (var (child, _) in _body.GetBodyPartChildren(parent).Skip(1).ToArray())
+            {
+                if (_body.GetParentPartAndSlotOrNull(child) is { } link && link.Parent == parent &&
+                    _body.DetachPart(parent, link.Slot, child))
+                    children.Add((parent, link.Slot, child));
+            }
+        }
+
+        var swapped = _body.DetachPart(from.Parent, from.Slot, part) &&
+                      _body.DetachPart(to.Parent, to.Slot, other) &&
+                      _body.AttachPart(to.Parent, to.Slot, part) &&
+                      _body.AttachPart(from.Parent, from.Slot, other);
+        if (!swapped)
+        {
+            if (_body.GetParentPartOrNull(part) == to.Parent)
+                _body.DetachPart(to.Parent, to.Slot, part);
+            if (_body.GetParentPartOrNull(part) == null)
+                _body.AttachPart(from.Parent, from.Slot, part);
+            if (_body.GetParentPartOrNull(other) == null)
+                _body.AttachPart(to.Parent, to.Slot, other);
+        }
+
+        // A natural hand fitted to a prosthetic arm still belongs to its original species.
+        var keepNatural = swapped && children.Any(c => c.Parent == part &&
+            !Comp<BodyPartComponent>(c.Child).Mechanical && !HasComp<CyberneticsComponent>(c.Child));
+        foreach (var (parent, slot, child) in children)
+        {
+            var destination = keepNatural ? (parent == part ? other : part) : parent;
+            if (!_body.AttachPart(destination, slot, child))
+                Log.Warning($"Could not attach {ToPrettyString(child)} to {ToPrettyString(destination)}");
+        }
+        return swapped;
+    }
+    // SCM-end
 
     private void TransferImplants(EntityUid uid, EntityUid body)
     {
@@ -541,10 +808,10 @@ public sealed partial class SCMAnimalMutationSystem : EntitySystem
                 if (!TryComp<SubdermalImplantComponent>(implant, out var component))
                     continue;
 
-                // Remove on the new body's map so storage contents cannot end up on the paused map.
-                _containers.Remove(implant, implants.ImplantContainer, force: true, destination: Transform(body).Coordinates);
-                _implants.ForceImplant(body, implant, component);
-                Dirty(implant, component);
+                // SCM-start
+                if (!_implants.TransferImplant((implant, component), body))
+                    Log.Warning($"Could not transfer {ToPrettyString(implant)} to {ToPrettyString(body)}");
+                // SCM-end
             }
         }
     }

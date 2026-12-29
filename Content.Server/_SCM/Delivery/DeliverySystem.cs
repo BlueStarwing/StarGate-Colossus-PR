@@ -490,6 +490,31 @@ public sealed partial class DeliverySystem : EntitySystem
         _audio.PlayPvs(telepad.Comp.ArriveSound, telepad);
     }
 
+    // SCM-start
+    public void TransferOrders(EntityUid source, EntityUid target)
+    {
+        if (TryComp<DeliveryCourierComponent>(source, out var previous))
+        {
+            var courier = EnsureComp<DeliveryCourierComponent>(target);
+            courier.Delivered = previous.Delivered;
+            courier.Earned = previous.Earned;
+        }
+
+        foreach (var order in _orders.Values)
+        {
+            if (order.Courier == source)
+                order.Courier = target;
+
+            if (order.Customer != source)
+                continue;
+
+            order.Customer = target;
+            if (order.Parcel is { } parcel && TryComp<PinpointerComponent>(parcel, out var pointer))
+                _pinpointer.SetTarget(parcel, target, pointer);
+        }
+    }
+    // SCM-end
+
     private int CountCourierOrders(EntityUid courier)
     {
         var count = 0;

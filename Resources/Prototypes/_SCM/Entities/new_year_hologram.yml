@@ -1,0 +1,12 @@
+- type: entity
+  parent: HolopadHologram
+  id: SCMNewYearHologram
+  name: BlueStarwing
+  categories: [ HideSpawnMenu, DoNotMap ]
+  components:
+  - type: Transform
+    anchored: false
+    gridTraversal: false
+  - type: HolopadHologram
+    rsiPath: _SCM/Mobs/Animals/kristallik.rsi
+    rsiState: dragon

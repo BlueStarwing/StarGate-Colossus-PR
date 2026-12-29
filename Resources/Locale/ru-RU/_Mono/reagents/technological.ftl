@@ -1,5 +1,5 @@
-reagent-name-nanite-fuel = Наниты
-reagent-desc-nanite-fuel = Наноботы, используемые для ремонта разного рода поверхностей.
+﻿reagent-name-nanite-fuel = Наниты
+reagent-desc-nanite-fuel = Наноботы для ремонта поверхностей. Служат кровью протогенов и восполняют её при переливании. Для других видов токсичны.
 reagent-name-superconductant = сверхпроводник
 reagent-desc-superconductant = Несмотря на название, это на самом деле не сверхпроводник, а просто оксид меди, но тем не менее полезный компонент в высокоскоростной электронике.
 reagent-name-lithiumhydroxide = гидроксид лития

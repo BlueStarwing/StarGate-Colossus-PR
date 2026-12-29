@@ -8,6 +8,7 @@ using Robust.Shared.EntitySerialization;
 using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Random; // SCM
 using Robust.Shared.Utility;
 
 namespace Content.Server.GameTicking.Rules;
@@ -16,9 +17,32 @@ public sealed partial class LoadMapRuleSystem : StationEventSystem<LoadMapRuleCo
 {
     [Dependency] private IPrototypeManager _prototypeManager = default!;
     [Dependency] private MapSystem _map = default!;
+    [Dependency] private MetaDataSystem _metadata = default!; // SCM
     [Dependency] private MapLoaderSystem _mapLoader = default!;
     [Dependency] private TransformSystem _transform = default!;
     [Dependency] private GridPreloaderSystem _gridPreloader = default!;
+
+    // SCM-start
+    private readonly List<int> _availableGridNumbers = new();
+    private int _lastGridNumber = -1;
+
+    private string NextGridNumber()
+    {
+        if (_availableGridNumbers.Count == 0)
+        {
+            _availableGridNumbers.AddRange(Enumerable.Range(0, 1000));
+            _availableGridNumbers.Remove(_lastGridNumber);
+            var first = RobustRandom.PickAndTake(_availableGridNumbers);
+            if (_lastGridNumber >= 0)
+                _availableGridNumbers.Add(_lastGridNumber);
+            _lastGridNumber = first;
+        }
+        else
+            _lastGridNumber = RobustRandom.PickAndTake(_availableGridNumbers);
+
+        return _lastGridNumber.ToString("D3");
+    }
+    // SCM-end
 
     protected override void Added(EntityUid uid, LoadMapRuleComponent comp, GameRuleComponent rule, GameRuleAddedEvent args)
     {
@@ -73,7 +97,30 @@ public sealed partial class LoadMapRuleSystem : StationEventSystem<LoadMapRuleCo
                 return;
             }
 
-            grids = new List<EntityUid> {grid.Value.Owner};
+            // SCM-start
+            var ship = grid.Value.Owner;
+            if (comp.GridName is { } name)
+            {
+                var gridName = comp.RandomGridNumber
+                    ? Loc.GetString(name, ("number", NextGridNumber()))
+                    : Loc.GetString(name);
+                _metadata.SetEntityName(ship, gridName);
+            }
+
+            if (comp.GridComponents != null)
+                EntityManager.AddComponents(ship, comp.GridComponents);
+
+            if (comp.Crew != null)
+            {
+                foreach (var (prototype, positions) in comp.Crew)
+                {
+                    foreach (var position in positions)
+                        Spawn(prototype, new EntityCoordinates(ship, position));
+                }
+            }
+
+            grids = [ship];
+            // SCM-end
         }
         else if (comp.PreloadedGrid is {} preloaded)
         {

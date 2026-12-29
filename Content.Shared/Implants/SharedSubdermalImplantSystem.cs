@@ -26,6 +26,7 @@ public abstract partial class SharedSubdermalImplantSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     public const string BaseStorageId = "storagebase";
+    private EntityUid? _transferringImplant; // SCM
 
     private static readonly ProtoId<TagPrototype> MicroBombTag = "MicroBomb";
     private static readonly ProtoId<TagPrototype> MacroBombTag = "MacroBomb";
@@ -112,7 +113,7 @@ public abstract partial class SharedSubdermalImplantSystem : EntitySystem
         if (component.ImplantAction != null)
             _actionsSystem.RemoveProvidedActions(component.ImplantedEntity.Value, uid);
 
-        if (!_container.TryGetContainer(uid, BaseStorageId, out var storageImplant))
+        if (uid == _transferringImplant || !_container.TryGetContainer(uid, BaseStorageId, out var storageImplant)) // SCM
             return;
 
         var containedEntites = storageImplant.ContainedEntities.ToArray();
@@ -122,6 +123,35 @@ public abstract partial class SharedSubdermalImplantSystem : EntitySystem
             _transformSystem.DropNextTo(entity, uid);
         }
     }
+
+    // SCM-start
+    public bool TransferImplant(Entity<SubdermalImplantComponent> implant, EntityUid target)
+    {
+        if (implant.Comp.ImplantedEntity is not { } source ||
+            !TryComp<ImplantedComponent>(source, out var implants))
+            return false;
+
+        var previous = _transferringImplant;
+        _transferringImplant = implant.Owner;
+        try
+        {
+            if (!_container.Remove(implant.Owner, implants.ImplantContainer, force: true, destination: Transform(target).Coordinates))
+                return false;
+
+            if (ForceImplant(target, implant.Owner, implant.Comp))
+                return true;
+
+            if (!ForceImplant(source, implant.Owner, implant.Comp))
+                implant.Comp.ImplantedEntity = null;
+            return false;
+        }
+        finally
+        {
+            _transferringImplant = previous;
+            Dirty(implant);
+        }
+    }
+    // SCM-end
 
     /// <summary>
     /// Add a list of implants to a person.

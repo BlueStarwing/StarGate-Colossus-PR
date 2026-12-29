@@ -1,0 +1,59 @@
+- type: entity
+  parent: BaseGameRule
+  id: SCMMarsoc
+  name: MARSOC
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: RuleGrids
+  - type: LoadMapRule
+    gridPath: /Maps/_Mono/Supercapitals/chengdu.yml
+    gridName: scm-squad-ship-chengdu
+    randomGridNumber: true # SCM
+    crew:
+      MobHumanMarsocOperative:
+      - 9.5,-61.5
+      - 10.5,-61.5
+      - 11.5,-61.5
+      - 9.5,-62.5
+      - 10.5,-62.5
+      - 11.5,-62.5
+    gridComponents:
+    - type: Company
+      companyName: TSF
+    - type: WallStyle
+      style: TSF
+    - type: IFF
+      color: "#047abd"
+      flags: [HideLabel]
+      readOnly: false
+
+- type: entity
+  parent: BaseGameRule
+  id: SCMPaladins
+  name: Paladins
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: RuleGrids
+  - type: LoadMapRule
+    gridPath: /Maps/_Mono/Supercapitals/jupiter_hw.yml
+    gridName: scm-squad-ship-jupiter
+    randomGridNumber: true # SCM
+    crew:
+      MobHumanTarkhanBase:
+      - -7.5,47.5
+      - -6.5,47.5
+      - -5.5,47.5
+      - -4.5,47.5
+      - -12.5,48.5
+      - -12.5,52.5
+    gridComponents:
+    - type: Company
+      companyName: PDV
+    - type: WallStyle
+      style: PDV
+    - type: IFF
+      color: "#d1bf58"
+      flags: [HideLabel]
+      readOnly: false
+    - type: ShipyardOrigin
+      group: BlackMarket

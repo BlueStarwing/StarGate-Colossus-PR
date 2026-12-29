@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-4.0",
+  "copyright": "BlueStarwing, 2026",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "dragon",
+      "directions": 4
+    },
+    {
+      "name": "heart"
+    },
+    {
+      "name": "eyes"
+    },
+    {
+      "name": "tongue"
+    }
+  ],
+  "license_note": "Proprietary assets. Redistribution, modification, or reuse on other servers without written permission is strictly prohibited."
+}

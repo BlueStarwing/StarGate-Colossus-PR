@@ -1,0 +1,160 @@
+- type: species
+  id: SCMDragon
+  name: species-name-scm-dragon
+  roundStart: false
+  prototype: SCMMobKristallik
+  dollPrototype: SCMMobDragonDummy
+  sprites: SCMDragonSprites
+  markingLimits: SCMDragonMarkingLimits
+  skinColoration: Hues
+
+# SCM-start
+- type: markingPoints
+  id: SCMDragonMarkingLimits
+  onlyWhitelisted: true
+  points:
+    Tail:
+      points: 1
+      required: true
+      defaultMarkings: [SCMDragonTail]
+
+- type: marking
+  id: SCMDragonTail
+  bodyPart: Tail
+  markingCategory: Tail
+  speciesRestriction: [SCMDragon]
+  sprites:
+  - sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: tail_smooth_primary
+  - sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: tail_smooth_secondary
+
+- type: speciesBaseSprites
+  id: SCMDragonSprites
+  sprites:
+    Tail: MobHumanoidAnyMarking
+    Chest: SCMDragonTorso
+    Head: SCMDragonHead
+    Snout: SCMDragonSnout
+    Eyes: SCMDragonEyes
+    LArm: SCMDragonLeftArm
+    RArm: SCMDragonRightArm
+    LHand: SCMDragonLeftHand
+    RHand: SCMDragonRightHand
+    LLeg: SCMDragonLeftLeg
+    RLeg: SCMDragonRightLeg
+    LFoot: SCMDragonLeftFoot
+    RFoot: SCMDragonRightFoot
+
+- type: humanoidBaseSprite
+  id: SCMDragonTorso
+  matchSkin: false
+  baseSprite:
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: torso_m
+
+- type: humanoidBaseSprite
+  id: SCMDragonTorsoMale
+  matchSkin: false
+  baseSprite:
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: torso_m
+
+- type: humanoidBaseSprite
+  id: SCMDragonTorsoFemale
+  matchSkin: false
+  baseSprite:
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: torso_m
+
+- type: humanoidBaseSprite
+  id: SCMDragonHead
+  matchSkin: false
+  baseSprite:
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: head_m
+
+- type: humanoidBaseSprite
+  id: SCMDragonHeadMale
+  matchSkin: false
+  baseSprite:
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: head_m
+
+- type: humanoidBaseSprite
+  id: SCMDragonHeadFemale
+  matchSkin: false
+  baseSprite:
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: head_m
+
+- type: humanoidBaseSprite
+  id: SCMDragonSnout
+  matchSkin: false
+  baseSprite:
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: snout_round
+
+- type: humanoidBaseSprite
+  id: SCMDragonEyes
+  matchSkin: false
+  baseSprite:
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: eyes
+
+- type: humanoidBaseSprite
+  id: SCMDragonLeftArm
+  matchSkin: false
+  baseSprite:
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: l_arm
+
+- type: humanoidBaseSprite
+  id: SCMDragonRightArm
+  matchSkin: false
+  baseSprite:
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: r_arm
+
+- type: humanoidBaseSprite
+  id: SCMDragonLeftHand
+  matchSkin: false
+  baseSprite:
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: l_hand
+
+- type: humanoidBaseSprite
+  id: SCMDragonRightHand
+  matchSkin: false
+  baseSprite:
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: r_hand
+
+- type: humanoidBaseSprite
+  id: SCMDragonLeftLeg
+  matchSkin: false
+  baseSprite:
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: l_leg
+
+- type: humanoidBaseSprite
+  id: SCMDragonRightLeg
+  matchSkin: false
+  baseSprite:
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: r_leg
+
+- type: humanoidBaseSprite
+  id: SCMDragonLeftFoot
+  matchSkin: false
+  baseSprite:
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: l_foot
+
+- type: humanoidBaseSprite
+  id: SCMDragonRightFoot
+  matchSkin: false
+  baseSprite:
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: r_foot
+# SCM-end

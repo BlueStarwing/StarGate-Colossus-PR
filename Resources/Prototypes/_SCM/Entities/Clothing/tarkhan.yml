@@ -60,6 +60,19 @@
   - type: Clothing
     sprite: _SCM/Clothing/Uniforms/Jumpsuit/tarkhan.rsi
 
+# SCM-start
+- type: entity
+  parent: ClothingEyesTSFOfficerGlasses
+  id: SCMClothingEyesPaladin
+  name: Paladin tactical glasses
+  description: Tactical glasses with night and thermal vision. The graphite frame and ice-blue lenses match the CV-280 Basilisk hardsuit.
+  components:
+  - type: Sprite
+    sprite: _SCM/Clothing/Eyes/Glasses/paladin.rsi
+  - type: Clothing
+    sprite: _SCM/Clothing/Eyes/Glasses/paladin.rsi
+# SCM-end
+
 - type: entity
   parent: ClothingHeadsetAltVanguardCommand
   id: ClothingHeadsetAltTarkhan

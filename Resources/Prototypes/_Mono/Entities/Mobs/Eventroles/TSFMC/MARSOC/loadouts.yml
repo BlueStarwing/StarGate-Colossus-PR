@@ -3,11 +3,11 @@
   equipment:
     jumpsuit: ClothingUniformTSFMC # SCM: ClothingUniformTsfmcMopp > ClothingUniformTSFMC
     back: ClothingBackpackHolding # SCM: ClothingBackpackERTLeader > ClothingBackpackHolding
-    eyes: ClothingEyesHudNfsd
+    eyes: ClothingEyesTSFOfficerGlasses # SCM
     ears: ClothingHeadsetAltTsfmcMarsoc
     gloves: ClothingHandsGlovesTacticalCombatBlack
-    outerClothing: ClothingOuterHardsuitM86Mk4
-    shoes: ClothingShoesBootsMagAdv
+    outerClothing: ClothingOuterHardsuitNfsdSheriff # SCM
+    shoes: ClothingShoesBootsMagM94 # SCM
     id: MarsocPDA
     pocket1: CrowbarPocket
     pocket2: WeaponPistolMk58

@@ -1,0 +1,84 @@
+- type: entity
+  id: SCMDragonPart
+  abstract: true
+  parent: [BaseItem, BasePart]
+  components:
+  - type: BodyPart
+    species: SCMDragon
+  - type: Icon
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+  - type: Sprite
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+  - type: Extractable
+    juiceSolution:
+      reagents:
+      - ReagentId: Fat
+        Quantity: 3
+      - ReagentId: Blood
+        Quantity: 10
+
+- type: entity
+  id: SCMDragonTorso
+  parent: [SCMDragonPart, BaseTorso]
+  name: torso of a dragon
+  components:
+  - type: Extractable
+    juiceSolution:
+      reagents:
+      - ReagentId: Fat
+        Quantity: 10
+      - ReagentId: Blood
+        Quantity: 20
+
+- type: entity
+  id: SCMDragonHead
+  parent: [SCMDragonPart, BaseHead]
+  name: head of a dragon
+  components:
+  - type: Extractable
+    juiceSolution:
+      reagents:
+      - ReagentId: Fat
+        Quantity: 5
+      - ReagentId: Blood
+        Quantity: 10
+
+- type: entity
+  id: SCMDragonLeftArm
+  parent: [SCMDragonPart, BaseLeftArm]
+  name: left arm of a dragon
+
+- type: entity
+  id: SCMDragonRightArm
+  parent: [SCMDragonPart, BaseRightArm]
+  name: right arm of a dragon
+
+- type: entity
+  id: SCMDragonLeftHand
+  parent: [SCMDragonPart, BaseLeftHand]
+  name: left hand of a dragon
+
+- type: entity
+  id: SCMDragonRightHand
+  parent: [SCMDragonPart, BaseRightHand]
+  name: right hand of a dragon
+
+- type: entity
+  id: SCMDragonLeftLeg
+  parent: [SCMDragonPart, BaseLeftLeg]
+  name: left leg of a dragon
+
+- type: entity
+  id: SCMDragonRightLeg
+  parent: [SCMDragonPart, BaseRightLeg]
+  name: right leg of a dragon
+
+- type: entity
+  id: SCMDragonLeftFoot
+  parent: [SCMDragonPart, BaseLeftFoot]
+  name: left foot of a dragon
+
+- type: entity
+  id: SCMDragonRightFoot
+  parent: [SCMDragonPart, BaseRightFoot]
+  name: right foot of a dragon

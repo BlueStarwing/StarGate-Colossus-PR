@@ -63,7 +63,7 @@ public sealed partial class WaggingSystem : EntitySystem
     }
 
     // Forge-Change-start: only provide wagging action when the entity has a tail marking.
-    private void UpdateWaggingAction(EntityUid uid, WaggingComponent component, HumanoidAppearanceComponent? humanoid = null)
+    public void UpdateWaggingAction(EntityUid uid, WaggingComponent component, HumanoidAppearanceComponent? humanoid = null) // SCM
     {
         if (!Resolve(uid, ref humanoid, false))
         {

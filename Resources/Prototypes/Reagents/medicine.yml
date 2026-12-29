@@ -807,6 +807,12 @@
             type: Feroxi
           factor: 2
         - !type:ModifyBloodLevel
+          # SCM-start
+          conditions:
+          - !type:NFIsHumanoid
+            species: Protogen
+            invert: true
+          # SCM-end
           amount: 6
 
 - type: reagent
