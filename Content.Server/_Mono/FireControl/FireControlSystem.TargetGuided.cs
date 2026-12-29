@@ -34,6 +34,7 @@ public sealed partial class FireControlSystem
     /// </summary>
     private void InitializeTargetGuided()
     {
+        UpdatesBefore.Add(typeof(TargetGuidedSystem)); // SCM: apply the latest cursor before steering.
         SubscribeLocalEvent<GunComponent, AmmoShotEvent>(OnTargetGuidedShot);
         SubscribeLocalEvent<TargetGuidedComponent, ComponentShutdown>(OnGuidedMissileShutdown);
         // Track fire messages to update cursor positions
@@ -207,31 +208,8 @@ public sealed partial class FireControlSystem
     /// </summary>
     public void OnGuidanceUpdate(EntityUid consoleUid, EntityCoordinates targetCoordinates)
     {
-        // Store the updated position for this console
+        // SCM: coalesce input and let SetTargetPosition compare against the previous target once per tick.
         _consoleMousePositions[consoleUid] = targetCoordinates;
-        // SCM-start
-        if (_missileLocks.ContainsKey(consoleUid))
-            return;
-        // SCM-end
-
-        // Update any active missiles being controlled by this console
-        foreach (var missile in _activeMissiles)
-        {
-            if (!TryComp<TargetGuidedComponent>(missile, out var guidedComp))
-                continue;
-
-            if (guidedComp.ControllingConsole != consoleUid)
-                continue;
-
-            // Don't update position if the missile's ship is in FTL
-            if (TryComp<ProjectileComponent>(missile, out var projectileComp) &&
-                ShooterInFtl(projectileComp.Shooter)) // SCM
-            {
-                continue;
-            }
-
-            guidedComp.TargetPosition = targetCoordinates;
-        }
     }
 
     /// <summary>
@@ -249,9 +227,18 @@ public sealed partial class FireControlSystem
     {
         base.Update(frameTime);
 
-        UpdatePendingConsoleUi(); // SCM
-        UpdateMissileLocks(); // SCM
-        UpdatePendingShuttleConsoles(); // Lua
+        // SCM-start
+        try
+        {
+            UpdatePendingConsoleUi();
+            UpdateMissileLocks();
+            UpdatePendingShuttleConsoles();
+        }
+        finally
+        {
+            _pendingWeaponEntries.Clear();
+        }
+        // SCM-end
 
 // SCM-start:
         if (_activeMissiles.Count == 0 && _consoleMousePositions.Count == 0)

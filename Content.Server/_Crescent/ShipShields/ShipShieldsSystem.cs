@@ -41,11 +41,14 @@ public sealed partial class ShipShieldsSystem : EntitySystem
 
     private EntityQuery<ProjectileComponent> _projectileQuery;
     private EntityQuery<ShipWeaponProjectileComponent> _shipWeaponProjectileQuery;
+    private readonly HashSet<EntityUid> _changedShieldGrids = new(); // SCM
+
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
 
         UpdateShieldVisuals(frameTime); // SCM
+        _changedShieldGrids.Clear(); // SCM
 
         var query = EntityQueryEnumerator<ShipShieldEmitterComponent, ApcPowerReceiverComponent>();
         while (query.MoveNext(out var uid, out var emitter, out var power))
@@ -87,7 +90,7 @@ public sealed partial class ShipShieldsSystem : EntitySystem
             if (emitter.Shielded is { } previous && previous != parent)
             {
                 DropEmitterShield(uid, emitter);
-                RefreshShieldConsoles(previous);
+                _changedShieldGrids.Add(previous);
             }
 
             if (parent == null)
@@ -124,11 +127,26 @@ public sealed partial class ShipShieldsSystem : EntitySystem
             if (emitter.LastConsoleState != consoleState) // SCM
             {
                 emitter.LastConsoleState = consoleState; // SCM
-                RefreshShieldConsoles(parent.Value); // SCM
+                _changedShieldGrids.Add(parent.Value); // SCM
             }
             // Forge-Change-End
         }
+
+        // SCM-start
+        if (_changedShieldGrids.Count > 0)
+            RefreshChangedShields(_changedShieldGrids);
     }
+
+    internal void RefreshChangedShields(HashSet<EntityUid> grids)
+    {
+        grids.RemoveWhere(grid => TerminatingOrDeleted(grid));
+        if (grids.Count == 0)
+            return;
+
+        _shuttleConsole.RefreshShuttleConsoles(grids);
+        _fireControl.RefreshConsolesOnGrids(grids);
+    }
+    // SCM-end
 
     // SCM-start: animate shuttle shield formation and destruction.
     private void UpdateShieldVisuals(float frameTime)

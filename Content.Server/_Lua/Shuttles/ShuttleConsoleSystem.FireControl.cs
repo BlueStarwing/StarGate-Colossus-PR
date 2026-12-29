@@ -29,23 +29,23 @@ public sealed partial class ShuttleConsoleSystem
     }
 
     // SCM-start
-    public void UpdateConsoleWeapons(EntityUid console)
+    public void UpdateConsoleWeapons(EntityUid console, Dictionary<EntityUid, FireControllableEntry[]>? cache = null)
     {
         if (!_ui.IsUiOpen(console, ShuttleConsoleUiKey.Key))
             return;
 
-        var weapons = _fireControl.GetShuttleConsoleWeapons(console);
+        var weapons = _fireControl.GetShuttleConsoleWeapons(console, cache);
         _ui.ServerSendUiMessage(console, ShuttleConsoleUiKey.Key, new ShuttleConsoleWeaponsMessage(weapons));
     }
-    // SCM-end
 
-    private ShuttleBoundUserInterfaceState WithFireControl(EntityUid console, ShuttleBoundUserInterfaceState state)
+    private ShuttleBoundUserInterfaceState WithFireControl(EntityUid console, ShuttleBoundUserInterfaceState state, SCMConsoleRefresh refresh)
     {
-        var weapons = _fireControl.GetShuttleConsoleWeapons(console);
+        var weapons = _fireControl.GetShuttleConsoleWeapons(console, refresh.Weapons ??= new());
         state.FireControlConnected = weapons != null;
         state.FireControllables = weapons;
         return state;
     }
+    // SCM-end
 
     private void OnShuttleConsoleFire(EntityUid uid, ShuttleConsoleComponent component, ShuttleConsoleFireMessage args)
     {

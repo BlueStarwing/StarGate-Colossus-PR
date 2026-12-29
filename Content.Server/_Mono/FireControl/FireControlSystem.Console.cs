@@ -36,7 +36,11 @@ public sealed partial class FireControlSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapMan = default!;
 
     private bool _completedCheck = false;
-    private Predicate<EntityUid>? _flushConsoleUi; // SCM
+    // SCM-start
+    // Both queues share entries only for the current flush. Published arrays remain immutable.
+    private readonly Dictionary<EntityUid, FireControllableEntry[]> _pendingWeaponEntries = new();
+    private Predicate<EntityUid>? _flushConsoleUi;
+    // SCM-end
     private readonly HashSet<EntityUid> _pendingUiConsoles = new(); // SCM
 
     private void InitializeConsole()
@@ -206,7 +210,7 @@ public sealed partial class FireControlSystem : EntitySystem
                 return false;
 
             component.NextUiUpdate = now + component.UiUpdateSpacing;
-            UpdateUi(uid, component);
+            UpdateUi(uid, component, _pendingWeaponEntries); // SCM
             return true;
         });
     }
@@ -317,20 +321,39 @@ public sealed partial class FireControlSystem : EntitySystem
     /// <summary>
     /// Pushes refreshed UI state to every fire control console anchored to the given grid.
     /// </summary>
-    public void RefreshConsolesOnGrid(EntityUid gridUid)
+    // SCM-start
+    public void RefreshConsolesOnGrid(EntityUid gridUid) => RefreshConsolesOnGrids([gridUid]);
+
+    internal void RefreshConsolesOnGrids(HashSet<EntityUid> grids)
     {
-        var query = EntityQueryEnumerator<FireControlConsoleComponent, TransformComponent>();
-        while (query.MoveNext(out var consoleUid, out var consoleComp, out var xform))
+        Dictionary<EntityUid, FireControllableEntry[]>? cache = null;
+        var query = EntityQueryEnumerator<ActiveUserInterfaceComponent, FireControlConsoleComponent, TransformComponent>();
+        while (query.MoveNext(out var consoleUid, out _, out var consoleComp, out var xform))
         {
-            if (xform.GridUid != gridUid)
-                continue;
-            UpdateUi(consoleUid, consoleComp);
+            if (xform.GridUid is { } grid && grids.Contains(grid))
+                UpdateUi(consoleUid, consoleComp, cache ??= new());
         }
     }
+    // SCM-end
     // Forge-Change-End
 
-    private void UpdateUi(EntityUid uid, FireControlConsoleComponent? component = null)
+    // SCM-start
+    private FireControllableEntry[] GetWeaponEntries(EntityUid uid, FireControlServerComponent server,
+        Dictionary<EntityUid, FireControllableEntry[]>? cache)
     {
+        if (cache == null)
+            return BuildControllableEntries(server);
+
+        if (!cache.TryGetValue(uid, out var entries))
+            cache[uid] = entries = BuildControllableEntries(server);
+
+        return entries;
+    }
+
+    private void UpdateUi(EntityUid uid, FireControlConsoleComponent? component = null,
+        Dictionary<EntityUid, FireControllableEntry[]>? cache = null)
+    {
+        // SCM-end
         if (!Resolve(uid, ref component))
             return;
 
@@ -345,7 +368,7 @@ public sealed partial class FireControlSystem : EntitySystem
             if (!server.Consoles.Contains(uid))
                 return;
 
-            array = BuildControllableEntries(server); // Lua
+            array = GetWeaponEntries(component.ConnectedServer.Value, server, cache); // SCM
         }
 
         // SCM-start
