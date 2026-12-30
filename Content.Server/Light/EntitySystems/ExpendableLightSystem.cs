@@ -2,10 +2,12 @@ using Content.Server.Light.Components;
 using Content.Shared.Clothing.Components;
 using Content.Shared.Clothing.EntitySystems;
 using Content.Shared.IgnitionSource;
+using Content.Shared.Interaction; // SCM
 using Content.Shared.Interaction.Events;
 using Content.Shared.Item;
 using Content.Shared.Light.Components;
 using Content.Shared.Tag;
+using Content.Shared.Temperature; // SCM
 using Content.Shared.Verbs;
 using JetBrains.Annotations;
 using Robust.Server.GameObjects;
@@ -32,6 +34,10 @@ namespace Content.Server.Light.EntitySystems
             base.Initialize();
 
             SubscribeLocalEvent<ExpendableLightComponent, ComponentInit>(OnExpLightInit);
+            // SCM-start
+            SubscribeLocalEvent<ExpendableLightComponent, InteractUsingEvent>(OnInteractUsing);
+            SubscribeLocalEvent<ExpendableLightComponent, AfterInteractEvent>(OnAfterInteract);
+            // SCM-end
             SubscribeLocalEvent<ExpendableLightComponent, UseInHandEvent>(OnExpLightUse);
             SubscribeLocalEvent<ExpendableLightComponent, GetVerbsEvent<ActivationVerb>>(AddIgniteVerb);
         }
@@ -176,9 +182,33 @@ namespace Content.Server.Light.EntitySystems
             EnsureComp<PointLightComponent>(uid);
         }
 
+        // SCM-start
+        private void OnInteractUsing(Entity<ExpendableLightComponent> ent, ref InteractUsingEvent args)
+        {
+            if (!args.Handled && TryIgnite(ent, args.Used))
+                args.Handled = true;
+        }
+
+        private void OnAfterInteract(Entity<ExpendableLightComponent> ent, ref AfterInteractEvent args)
+        {
+            if (!args.Handled && args.CanReach && args.Target is { } target && TryIgnite(ent, target))
+                args.Handled = true;
+        }
+
+        private bool TryIgnite(Entity<ExpendableLightComponent> ent, EntityUid source)
+        {
+            if (!ent.Comp.RequiresIgnition || ent.Comp.CurrentState != ExpendableLightState.BrandNew)
+                return false;
+
+            var heat = new IsHotEvent();
+            RaiseLocalEvent(source, heat);
+            return heat.IsHot && TryActivate(ent);
+        }
+        // SCM-end
+
         private void OnExpLightUse(Entity<ExpendableLightComponent> ent, ref UseInHandEvent args)
         {
-            if (args.Handled)
+            if (args.Handled || ent.Comp.RequiresIgnition) // SCM
                 return;
 
             if (TryActivate(ent))
@@ -187,7 +217,7 @@ namespace Content.Server.Light.EntitySystems
 
         private void AddIgniteVerb(Entity<ExpendableLightComponent> ent, ref GetVerbsEvent<ActivationVerb> args)
         {
-            if (!args.CanAccess || !args.CanInteract)
+            if (!args.CanAccess || !args.CanInteract || ent.Comp.RequiresIgnition) // SCM
                 return;
 
             if (ent.Comp.CurrentState != ExpendableLightState.BrandNew)

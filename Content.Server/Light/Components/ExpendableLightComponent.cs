@@ -21,5 +21,7 @@ namespace Content.Server.Light.Components
         /// </summary>
         [DataField("activateOnSpawn")]
         public bool ActivateOnSpawn = false;
+
+        [DataField] public bool RequiresIgnition; // SCM
     }
 }

@@ -1,0 +1,60 @@
+- type: entity
+  parent: BaseItem
+  id: SCMSparkler
+  name: sparkler
+  description: Hold the tip to a flame for half a minute of golden sparks.
+  components:
+  - type: Sprite
+    sprite: _SCM/Objects/Fun/sparkler.rsi
+    layers:
+    - state: unlit
+      map: [ enum.ExpendableLightVisualLayers.Overlay ]
+    - state: sparks
+      map: [ enum.ExpendableLightVisualLayers.Glow ]
+      visible: false
+      shader: unshaded
+  - type: Item
+    size: Tiny
+    sprite: _SCM/Objects/Fun/sparkler.rsi
+    heldPrefix: unlit
+  - type: Appearance
+  - type: ExpendableLight
+    requiresIgnition: true
+    spentName: scm-sparkler-spent-name
+    spentDesc: scm-sparkler-spent-desc
+    iconStateSpent: spent
+    glowDuration: 27
+    fadeOutDuration: 3
+    turnOnBehaviourID: turn_on
+    fadeOutBehaviourID: fade_out
+    litSound:
+      path: /Audio/Items/match_strike.ogg
+    loopedSound:
+      path: /Audio/Items/Flare/flare_burn.ogg
+      params:
+        loop: true
+        volume: -16
+        maxDistance: 4
+  - type: PointLight
+    enabled: false
+    color: "#FFD48A"
+    radius: 2.5
+    energy: 2
+    netsync: false
+  - type: LightBehaviour
+    behaviours:
+    - !type:RandomizeBehaviour
+      id: turn_on
+      property: Energy
+      interpolate: Nearest
+      minDuration: 0.06
+      maxDuration: 0.12
+      startValue: 1.6
+      endValue: 2.4
+      isLooped: true
+    - !type:FadeBehaviour
+      id: fade_out
+      property: Energy
+      maxDuration: 3
+      startValue: 2
+      endValue: 0

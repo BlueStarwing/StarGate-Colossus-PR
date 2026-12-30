@@ -73,6 +73,12 @@ namespace Content.Server.Entry
 
             LoadConfigPresets(cfg, res, logManager.GetSawmill("configpreset"));
 
+            // SCM-start
+            var hostname = Robust.Shared.CVars.GameHostName;
+            if (cfg.GetCVar(hostname) == hostname.DefaultValue)
+                cfg.SetCVar(hostname, "StarGate: Colossus");
+            // SCM-end
+
             var aczProvider = new ContentMagicAczProvider(IoCManager.Resolve<IDependencyCollection>());
             IoCManager.Resolve<IStatusHost>().SetMagicAczProvider(aczProvider);
 

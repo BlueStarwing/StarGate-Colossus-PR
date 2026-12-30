@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 280" width="1200" height="280">
-  <title>Stargate: Colossus — Space Station 14</title>
+  <title>StarGate: Colossus — Space Station 14</title>
   <defs>
     <radialGradient id="space" cx="80%" cy="45%" r="80%">
       <stop stop-color="#104042"/>
@@ -34,7 +34,7 @@
   </g>
   <g font-family="Arial, Helvetica, sans-serif" font-weight="bold">
     <text x="77" y="95" font-size="21" letter-spacing="7" fill="#70f3c6">SPACE STATION 14</text>
-    <text x="70" y="191" font-size="74" letter-spacing="-2" fill="#f3fffd">Stargate: <tspan fill="#58edbc">Colossus</tspan></text>
+    <text x="70" y="191" font-size="74" letter-spacing="-2" fill="#f3fffd">StarGate: <tspan fill="#58edbc">Colossus</tspan></text>
   </g>
   <path d="M22 59V22H117M1083 258H1178V221M22 221V258H117M1083 22H1178V59" fill="none" stroke="#62eebc" stroke-width="3"/>
 </svg>
