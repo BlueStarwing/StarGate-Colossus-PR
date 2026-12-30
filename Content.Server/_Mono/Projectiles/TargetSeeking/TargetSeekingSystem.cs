@@ -3,7 +3,7 @@ using Content.Shared.Interaction;
 using Content.Shared.Projectiles;
 using Robust.Server.GameObjects;
 using Robust.Shared.Physics.Components;
-using Robust.Shared.Timing;
+using Content.Server._Mono.FireControl; // SCM
 using Robust.Shared.Utility;
 
 namespace Content.Server._Mono.Projectiles.TargetSeeking;
@@ -16,12 +16,10 @@ public sealed partial class TargetSeekingSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = null!;
     [Dependency] private RotateToFaceSystem _rotateToFace = null!;
     [Dependency] private PhysicsSystem _physics = null!;
-    [Dependency] private IGameTiming _gameTiming = default!; // Mono
+    [Dependency] private FireControlSystem _fireControl = default!; // SCM
 
     private EntityQuery<ProjectileComponent> _projectileQuery;
     private EntityQuery<PhysicsComponent> _physicsQuery;
-
-    private static readonly TimeSpan AcquireInterval = TimeSpan.FromSeconds(0.25); // SCM
 
     public override void Initialize()
     {
@@ -155,132 +153,63 @@ public sealed partial class TargetSeekingSystem : EntitySystem
             if (velLen > seekingComp.MaxSpeed)
                 _physics.SetLinearVelocity(uid, body.LinearVelocity * (seekingComp.MaxSpeed / velLen), body: body);
 
-            // Skip seeking behavior if disabled (e.g., after entering an enemy grid)
-            if (seekingComp.SeekingDisabled)
-                continue;
-
+            // SCM-start
             if (seekingComp.TrackDelay > 0f)
             {
                 seekingComp.TrackDelay -= frameTime;
                 continue;
             }
 
-            // If we have a target, track it using the selected algorithm
-            if (seekingComp.CurrentTarget.HasValue && !TerminatingOrDeleted(seekingComp.CurrentTarget))
+            if (seekingComp.SeekingDisabled ||
+                seekingComp.ControllingConsole is not { } console ||
+                _fireControl.GetMissileLock(console) is not { } target ||
+                TerminatingOrDeleted(target) ||
+                !_physicsQuery.TryGetComponent(target, out var targetBody) ||
+                !TryComp<TransformComponent>(target, out var targetXform) ||
+                targetXform.MapID != xform.MapID)
             {
-                var target = seekingComp.CurrentTarget.Value;
-                if (!_physicsQuery.TryGetComponent(target, out var targetBody))
-                    continue;
-
-                var targetXform = Transform(target);
-                // SCM-start
-                if (targetXform.MapID != xform.MapID)
-                {
+                if (seekingComp.CurrentTarget != null)
                     SetSeekerTarget((uid, seekingComp), null, xform);
+                continue;
+            }
+
+            if (seekingComp.CurrentTarget != target)
+            {
+                var offset = GetAimPoint((target, targetBody, targetXform)) - _transform.GetWorldPosition(xform);
+                var angle = Angle.ShortestDistance(_transform.GetWorldRotation(xform), offset.ToWorldAngle());
+                if (seekingComp.ScanArc <= 0f || seekingComp.DetectionRange <= 0f ||
+                    offset.LengthSquared() > seekingComp.DetectionRange * seekingComp.DetectionRange ||
+                    Math.Abs(angle.Degrees) > seekingComp.ScanArc / 2)
+                {
+                    if (seekingComp.CurrentTarget != null)
+                        SetSeekerTarget((uid, seekingComp), null, xform);
                     continue;
                 }
-                // SCM-end
 
-                Angle wantAngle = new Angle(0);
-                switch (seekingComp.TrackingAlgorithm)
-                {
-                    case TrackingMethod.Direct:
-                        wantAngle = ApplyDirectTracking((uid, xform), (target, targetBody, targetXform), frameTime); break; // SCM
-                    case TrackingMethod.Predictive:
-                        wantAngle = ApplyPredictiveTracking((uid, seekingComp, body, xform), (target, targetBody, targetXform), frameTime); break;
-                    case TrackingMethod.AdvancedPredictive:
-                        wantAngle = ApplyAdvancedTracking((uid, seekingComp, body, xform), (target, targetBody, targetXform), frameTime); break;
-                }
-
-                _rotateToFace.TryRotateTo(
-                    uid,
-                    wantAngle,
-                    frameTime,
-                    seekingComp.Tolerance,
-                    seekingComp.TurnRate?.Theta ?? MathF.PI * 2,
-                    xform
-                );
+                SetSeekerTarget((uid, seekingComp), target, xform);
             }
-            else if (_gameTiming.CurTime >= seekingComp.NextAcquire) // SCM: the search walks every shuttle console, don't run it every tick
+
+            Angle wantAngle = new Angle(0);
+            switch (seekingComp.TrackingAlgorithm)
             {
-                seekingComp.NextAcquire = _gameTiming.CurTime + AcquireInterval; // SCM
-                // Try to acquire a new target
-                AcquireTarget(uid, seekingComp, xform);
+                case TrackingMethod.Direct:
+                    wantAngle = ApplyDirectTracking((uid, xform), (target, targetBody, targetXform), frameTime); break; // SCM
+                case TrackingMethod.Predictive:
+                    wantAngle = ApplyPredictiveTracking((uid, seekingComp, body, xform), (target, targetBody, targetXform), frameTime); break;
+                case TrackingMethod.AdvancedPredictive:
+                    wantAngle = ApplyAdvancedTracking((uid, seekingComp, body, xform), (target, targetBody, targetXform), frameTime); break;
             }
-        }
-    }
 
-    /// <summary>
-    /// Finds the closest valid target within range and tracking parameters.
-    /// </summary>
-    public void AcquireTarget(EntityUid uid, TargetSeekingComponent component, TransformComponent transform)
-    {
-        var closestDistance = float.MaxValue;
-        EntityUid? bestTarget = null;
-
-        // SCM-start
-        if (component.ScanArc <= 0f)
-            return;
-
-        var sourceMap = transform.MapID;
-        var sourcePos = _transform.GetWorldPosition(transform);
-        var currentRotation = _transform.GetWorldRotation(transform);
-        // SCM-end
-
-        // Look for shuttles to target
-        var shuttleQuery = EntityQueryEnumerator<TargetSeekingTargetComponent>();
-
-        while (shuttleQuery.MoveNext(out var targetUid, out _))
-        {
-            var targetXform = Transform(targetUid);
-
-            // SCM-start
-            if (targetXform.MapID != sourceMap)
-                continue;
-
-            var targetPos = _transform.GetWorldPosition(targetXform);
-            var distance = Vector2.Distance(sourcePos, targetPos);
-            if (distance > component.DetectionRange)
-                continue;
+            _rotateToFace.TryRotateTo(
+                uid,
+                wantAngle,
+                frameTime,
+                seekingComp.Tolerance,
+                seekingComp.TurnRate?.Theta ?? MathF.PI * 2,
+                xform
+            );
             // SCM-end
-
-            // If this entity has a grid UID, use that as our actual target
-            // This targets the ship grid rather than just the console
-            var actualTarget = targetXform.GridUid ?? targetUid;
-
-            var angleToTarget = (targetPos - sourcePos).ToWorldAngle();
-
-            // Check if target is within field of view
-            var angleDifference = Angle.ShortestDistance(currentRotation, angleToTarget).Degrees;
-            if (MathF.Abs((float)angleDifference) > component.ScanArc / 2)
-            {
-                continue; // Target is outside our field of view
-            }
-
-            // Skip if the target is our own launcher (don't target our own ship)
-            if (_projectileQuery.TryGetComponent(uid, out var projectile) &&
-                TryComp(projectile.Shooter, out TransformComponent? shooterTransform))
-            {
-                var shooterGridUid = shooterTransform.GridUid;
-
-                // If the shooter is on the same grid as this potential target, skip it
-                if (targetXform.GridUid.HasValue && shooterGridUid == targetXform.GridUid)
-                {
-                    continue;
-                }
-            }
-
-            // If this is closer than our previous best target, update
-            if (closestDistance > distance)
-            {
-                closestDistance = distance;
-                bestTarget = actualTarget;
-            }
         }
-
-        // Set our new target
-        if (bestTarget.HasValue)
-            SetSeekerTarget((uid, component), bestTarget, transform);
     }
 
     /// <summary>

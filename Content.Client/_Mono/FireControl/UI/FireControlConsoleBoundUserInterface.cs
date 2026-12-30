@@ -2,6 +2,7 @@
 // All rights reserved. Relicensed under AGPL with permission
 
 using Content.Shared._Mono.FireControl;
+using Content.Shared._SCM.Shuttles.Events; // SCM
 using JetBrains.Annotations;
 using Robust.Client.UserInterface;
 using Robust.Shared.Map;
@@ -24,9 +25,37 @@ public sealed class FireControlConsoleBoundUserInterface : BoundUserInterface
         _window = this.CreateWindow<FireControlWindow>();
 
         _window.OnServerRefresh += OnRefreshServer;
+        // SCM-start
+        _window.MissileLockButton.OnPressed += _ =>
+        {
+            if (_window.Radar.MissileLock != null)
+            {
+                SetLock(null);
+                SendMessage(new SCMShuttleMissileLockMessage(null));
+                return;
+            }
+
+            _selectingTarget = !_selectingTarget;
+            _window.MissileLockButton.Text = Loc.GetString(_selectingTarget ? "scm-gunner-lock-select" : "scm-missile-lock");
+        };
+        _window.Radar.OnInspect += grid =>
+        {
+            if (_window.Radar.MissileLock is { } locked)
+                _window.Radar.Inspect(locked);
+
+            if (!_selectingTarget || grid == null)
+                return;
+
+            SetLock(null);
+            SendMessage(new SCMShuttleMissileLockMessage(EntMan.GetNetEntity(grid.Value)));
+        };
+        // SCM-end
 
         _window.Radar.OnRadarClick += (coords) =>
         {
+            if (_selectingTarget && _window.Radar.IsMouseDown()) // SCM
+                return;
+
             var netCoords = EntMan.GetNetCoordinates(coords);
 
             // Send empty list of weapons for cursor tracking only when not clicking
@@ -47,6 +76,29 @@ public sealed class FireControlConsoleBoundUserInterface : BoundUserInterface
         // Add event handler for when weapons are selected/deselected
         _window.OnWeaponSelectionChanged += UpdateSelectedWeapons;
     }
+
+    // SCM-start
+    private bool _selectingTarget;
+
+    private void SetLock(NetEntity? grid)
+    {
+        _selectingTarget = false;
+        if (_window == null)
+            return;
+
+        _window.Radar.MissileLock = EntMan.GetEntity(grid);
+        _window.Radar.Inspect(_window.Radar.MissileLock);
+        _window.MissileLockButton.Pressed = grid != null;
+        _window.MissileLockButton.Text = Loc.GetString(grid == null ? "scm-missile-lock" : "scm-gunner-lock-release");
+    }
+
+    protected override void ReceiveMessage(BoundUserInterfaceMessage message)
+    {
+        base.ReceiveMessage(message);
+        if (message is SCMShuttleMissileLockMessage response)
+            SetLock(response.Grid);
+    }
+    // SCM-end
 
     private void OnRefreshServer()
     {
@@ -100,6 +152,11 @@ public sealed class FireControlConsoleBoundUserInterface : BoundUserInterface
         _window?.UpdateStatus(castState);
         if (_window?.Radar is FireControlNavControl navControl)
         {
+            // SCM-start
+            _window.MissileLockButton.Disabled = !castState.Connected;
+            if (!castState.Connected)
+                SetLock(null);
+            // SCM-end
             navControl.SetConsole(Owner);
             navControl.UpdateControllables(Owner, castState.FireControllables);
 

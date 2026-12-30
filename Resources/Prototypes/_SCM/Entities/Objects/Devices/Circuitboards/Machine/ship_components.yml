@@ -12,7 +12,7 @@
   - type: Sprite
     state: security
   - type: MachineBoard
-    prototype: GunneryServerExtra
+    prototype: SCMGunneryServerExtraCrafted # SCM
     requirements:
       Capacitor: 2
       Manipulator: 2

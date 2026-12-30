@@ -84,14 +84,16 @@
     radius: 3.5
     color: orange
     energy: 0.5
-  - type: TargetSeeking # This is just for the acceleration and rocket shit, to make it, you know, be an actual rocket.
+  # SCM-start
+  - type: TargetSeeking
     acceleration: 30
-    detectionRange: 0
-    scanArc: 0
+    detectionRange: 2000
+    scanArc: 35
+  # SCM-end
     launchSpeed: 10
     maxSpeed: 300
     trackDelay: 0
-    exposesTracking: false
+    exposesTracking: true # SCM
   - type: ExplodeOnTrigger
   - type: ConcussiveExplosive # SCM
   - type: Explosive
