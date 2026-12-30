@@ -5,6 +5,10 @@
   name: TSFMC jetpack
   suffix: Empty
   components:
+  # SCM-start
+  - type: Jetpack
+    trailColor: "#82AEFF"
+  # SCM-end
   - type: Item
     sprite: _SCM/Objects/Tanks/Jetpacks/tsf.rsi # SCM: _NF/Objects/Tanks/Jetpacks/nfsd.rsi > tsf.rsi, the TSFMC colours
   - type: Sprite
@@ -19,6 +23,10 @@
   name: TSFMC jetpack
   suffix: Filled
   components:
+  # SCM-start
+  - type: Jetpack
+    trailColor: "#82AEFF"
+  # SCM-end
   - type: Item
     sprite: _SCM/Objects/Tanks/Jetpacks/tsf.rsi # SCM: _NF/Objects/Tanks/Jetpacks/nfsd.rsi > tsf.rsi, the TSFMC colours
   - type: Sprite

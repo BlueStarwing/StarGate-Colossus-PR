@@ -1,9 +1,9 @@
 <h1 align="center">
-  <img src=".github/stargate-colossus.svg" width="100%" alt="Stargate: Colossus">
+  <img src=".github/stargate-colossus.svg" width="100%" alt="StarGate: Colossus">
 </h1>
 
 <p align="center">
-  <strong>Stargate: Colossus — русскоязычная сборка Space Station 14 на базе <a href="https://github.com/Monolith-Station/Monolith">Monolith</a></strong>
+  <strong>StarGate: Colossus — русскоязычная сборка Space Station 14 на базе <a href="https://github.com/Monolith-Station/Monolith">Monolith</a></strong>
 </p>
 
 <p align="center">
@@ -59,7 +59,7 @@ dotnet build --configuration DebugOpt
 
 ## Собственные разработки
 
-Команда **Stargate: Colossus** разрабатывает код и ресурсы в каталогах `_SCM`. Основные авторы — **Covral**, **CQuarian** и другие контрибьюторы проекта.
+Команда **StarGate: Colossus** разрабатывает код и ресурсы в каталогах `_SCM`. Основные авторы — **Covral**, **CQuarian** и другие контрибьюторы проекта.
 
 ## Лицензия
 

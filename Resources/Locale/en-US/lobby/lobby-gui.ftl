@@ -1,4 +1,4 @@
-ui-lobby-title = Lobby: {$serverName}
+﻿ui-lobby-title = StarGate: Colossus
 ui-lobby-ahelp-button = AHelp
 ui-lobby-options-button = Options
 ui-lobby-leave-button = Leave

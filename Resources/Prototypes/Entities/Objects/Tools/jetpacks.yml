@@ -8,8 +8,14 @@
     drawdepth: SmallMobs
     noRot: true
     layers:
+    # SCM-start
     - shader: unshaded
-      map: ["enum.EffectLayers.Unshaded"]
+      sprite: _Starfall/Particles/generic.rsi
+      state: soft_dot_big
+      map: ["SCMMist"]
+    - shader: SCMJetpackCrystals
+      map: ["enum.EffectLayers.Unshaded", "SCMCrystals"]
+    # SCM-end
       sprite: Effects/atmospherics.rsi
       state: frezon_old
   - type: EffectVisuals
@@ -113,6 +119,10 @@
   name: jetpack
   suffix: Empty
   components:
+  # SCM-start
+  - type: Jetpack
+    trailColor: "#ABB8D2"
+  # SCM-end
   - type: Item
     sprite: _DV/Objects/Tanks/Jetpacks/black.rsi # DeltaV - Modified sprites to allow SUITSTORAGE use.
   - type: Sprite
@@ -148,6 +158,10 @@
   name: captain's jetpack
   suffix: Empty
   components:
+  # SCM-start
+  - type: Jetpack
+    trailColor: "#FFE48F"
+  # SCM-end
   - type: Sprite
     sprite: Objects/Tanks/Jetpacks/captain.rsi
   - type: Clothing
@@ -191,6 +205,10 @@
   description: It's a jetpack. It can hold 1 L of gas.
   suffix: Empty
   components:
+    # SCM-start
+    - type: Jetpack
+      trailColor: "#89F4CA"
+    # SCM-end
     - type: Item
       size: Normal # Mono
       sprite: Objects/Tanks/Jetpacks/mini.rsi
@@ -233,6 +251,10 @@
   name: security jetpack
   suffix: Empty
   components:
+  # SCM-start
+  - type: Jetpack
+    trailColor: "#FF838B"
+  # SCM-end
   - type: Item
     sprite: _DV/Objects/Tanks/Jetpacks/security.rsi # DeltaV - Modified sprites to allow SUITSTORAGE use.
   - type: Sprite
@@ -268,6 +290,10 @@
   name: void jetpack
   suffix: Empty
   components:
+  # SCM-start
+  - type: Jetpack
+    trailColor: "#BD9BFF"
+  # SCM-end
   - type: Item
     sprite: Objects/Tanks/Jetpacks/void.rsi
   - type: Sprite

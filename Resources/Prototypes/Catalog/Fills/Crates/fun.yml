@@ -263,6 +263,10 @@
         amount: 2
       - id: GlowstickYellow
         amount: 2
+      # SCM-start
+      - id: SCMSparkler
+        amount: 6
+      # SCM-end
       - id: FoodCakeBirthday
       - id: DrinkLean
         amount: 4

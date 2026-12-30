@@ -27,6 +27,7 @@
         - 10000 # oxygen
         - 10000 # nitrogen
   - type: Jetpack
+    trailColor: "#99FFF6" # SCM
     moleUsage: 0.00002
   - type: MovementSpeedModifier
     weightlessAcceleration: 1.5
