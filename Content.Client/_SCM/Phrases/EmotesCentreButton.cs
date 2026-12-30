@@ -15,9 +15,11 @@ public sealed class EmotesCentreButton : RadialMenuTextureButtonBase
     private const float CrossOffset = 0.45f;
     private const float GearOffset = 0.5f;
 
-    private static readonly Color Background = Color.ToSrgb(new Color(30, 30, 33, 128));
-    private static readonly Color HoverBackground = Color.ToSrgb(new Color(107, 107, 112, 128));
-    private static readonly Color Border = Color.ToSrgb(new Color(255, 255, 255, 70));
+    // SCM-start
+    private static readonly Color Background = new Color(30, 30, 33, 128);
+    private static readonly Color HoverBackground = new Color(107, 107, 112, 128);
+    private static readonly Color Border = new Color(255, 255, 255, 70);
+    // SCM-end
 
     private readonly TextureButton _cross;
     private readonly TextureButton _gear;

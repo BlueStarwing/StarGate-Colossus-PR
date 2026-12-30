@@ -54,7 +54,7 @@ public abstract partial class SharedMaterialReclaimerSystem : EntitySystem
         component.NextSound = Timing.CurTime;
     }
 
-    private void OnShutdown(EntityUid uid, MaterialReclaimerComponent component, ComponentShutdown args)
+    private void OnShutdown(EntityUid uid, MaterialReclaimerComponent component, ref ComponentShutdown args) // SCM
     {
         _audio.Stop(component.Stream);
     }
@@ -242,7 +242,7 @@ public abstract partial class SharedMaterialReclaimerSystem : EntitySystem
                 active.ReclaimingContainer is { ContainedEntities.Count: > 0 });
     }
 
-    private void OnProcessingStopped(EntityUid uid, ActiveMaterialReclaimerComponent active, ComponentShutdown args)
+    private void OnProcessingStopped(EntityUid uid, ActiveMaterialReclaimerComponent active, ref ComponentShutdown args) // SCM
     {
         if (_net.IsServer && TryComp<MaterialReclaimerComponent>(uid, out var component) && component.ProcessingAmbience)
             AmbientSound.SetAmbience(uid, false);

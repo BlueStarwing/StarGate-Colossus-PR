@@ -3,7 +3,7 @@ using System.Threading.Tasks;
 using Content.Shared.NPC;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
-using Robust.Shared.Utility;
+using Microsoft.Extensions.ObjectPool; // SCM
 
 namespace Content.Server.NPC.Pathfinding;
 
@@ -18,18 +18,13 @@ public abstract class PathRequest
     public readonly TaskCompletionSource<PathResult> Tcs;
     public readonly CancellationToken Cancellation; // SCM
 
-    public List<PathPoly> Polys = new();
+    // SCM-start
+    // The result can outlive the search and be pruned by the steering system.
+    public readonly List<PathPoly> Polys = new();
 
-    public bool Started = false;
-
-    #region Pathfinding state
-
-    public readonly Stopwatch Stopwatch = new();
-    public PriorityQueue<ValueTuple<float, PathPoly>> Frontier = default!;
-    public readonly Dictionary<PathPoly, float> CostSoFar = new();
-    public readonly Dictionary<PathPoly, PathPoly> CameFrom = new();
-
-    #endregion
+    internal PathSearch? Search;
+    public bool Started => Search != null;
+    // SCM-end
 
     #region Data
 
@@ -49,6 +44,28 @@ public abstract class PathRequest
         Tcs = new TaskCompletionSource<PathResult>(); // SCM
     }
 }
+
+// SCM-start
+internal sealed class PathSearch : IResettable
+{
+    public readonly Stopwatch Stopwatch = new();
+    public readonly PriorityQueue<PathPoly, float> Frontier = new();
+    public readonly Dictionary<PathPoly, float> CostSoFar = new();
+    public readonly Dictionary<PathPoly, PathPoly> CameFrom = new();
+
+    public bool TryReset()
+    {
+        // Do not retain oversized searches or references to grids between requests.
+        if (CostSoFar.Capacity > 2048 || CameFrom.Capacity > 2048 || Frontier.Capacity > 1024)
+            return false;
+
+        Frontier.Clear();
+        CostSoFar.Clear();
+        CameFrom.Clear();
+        return true;
+    }
+}
+// SCM-end
 
 public sealed class AStarPathRequest : PathRequest
 {

@@ -1,0 +1,135 @@
+// SCM - This file is licensed under AGPLv3.
+// Copyright (c) 2026 SCM Contributors. See AGPLv3.txt.
+light_mode unshaded;
+
+#include "/Textures/_FarHorizons/Shaders/shader_utils.swsl"
+#include "/Textures/_FarHorizons/Shaders/StarSystem/planet_rings.swsl"
+const highp float g_MinVariance = 0.0;
+#include "/Shaders/Internal/shadow_cast_shared.swsl"
+uniform sampler2D fovDepth;
+uniform bool useFov;
+uniform highp vec2 starWorldPos;
+uniform highp float starRadius;
+uniform highp vec3 starColor;
+uniform highp float starLuminosity;
+uniform highp float rotationAngle;
+uniform highp vec2 viewportMin;
+uniform highp vec2 viewportSize;
+uniform highp vec2 parallaxCenter;
+uniform highp vec2 fovOrigin; // SCM
+uniform highp float parallaxFactor;
+uniform highp float solarRadiusFactor;
+uniform highp float scopePixelWidth; // SCM
+
+// The dust travels out along a rotating wind front. Sample the turbulence
+// in Cartesian space so the angular seam never cuts a filament.
+highp vec3 phoenixWind(highp vec2 p, highp float pixel) {
+    highp float r = length(p);
+    if (r >= 1.40 || r < 0.075) {
+        return vec3(0.0);
+    }
+
+    highp vec2 direction = p / r;
+    highp float phase = TIME * 0.012;
+    highp float travel = 1.95 * r + 0.23 * p.x - 0.12 * p.y - phase;
+    highp vec2 plume = direction * 2.4 + travel * vec2(2.15, -1.84) + p * 1.45;
+    highp float billow = fbm(plume + vec2(5.2, 1.7));
+    highp vec2 fold = plume.yx * 2.34 + p * 4.8 + vec2(billow, -billow) * 1.44;
+    highp float cloud = fbm(fold);
+    highp float detail = 1.0 - smoothstep(0.002, 0.012, pixel);
+    highp float grain = 0.0;
+    if (detail > 0.0) {
+        highp vec2 curls = fold * 3.37 + vec2(cloud, billow) * 1.36;
+        grain = noise(curls) * detail;
+        if (pixel < 0.004) {
+            grain += 0.54 * noise(curls.yx * 2.8 + cloud) * (1.0 - smoothstep(0.001, 0.004, pixel));
+        }
+    }
+
+    // One dense shock, a cooling wake, and lace torn from its leading edge.
+    highp float angle = atan(p.y, p.x) * 0.15915494;
+    highp float winding = travel - angle - 0.29;
+    highp float ripple = (0.134 * billow + 0.043 * cloud + 0.009 * grain) * smoothstep(0.10, 0.56, r);
+    highp float front = fract(winding + ripple + 0.5) - 0.5;
+    highp float width = 0.51 + 0.86 * r + 0.45 * billow;
+    highp float delta = front / width;
+    highp float wake = exp(-abs(delta) * mix(5.4, 14.0, smoothstep(-0.06, 0.04, delta)));
+    highp float lip = exp(-abs(delta + 0.048 * cloud) / (0.023 + 1.4 * pixel));
+    highp float shell = exp(-abs(delta + 0.116 + 0.093 * billow) * 24.0);
+    highp float knots = exp(1.94 * billow + cloud * 1.66 + grain * 0.60);
+    highp float fading = 1.0 - smoothstep(0.80, 1.33, r - 0.068 * billow);
+    highp float outer = smoothstep(0.22, 1.08, r + 0.12 * billow);
+    highp float hot = exp(-3.9 * max(0.0, r - 0.19));
+    highp vec3 dust = mix(vec3(0.14, 0.34, 0.72), vec3(0.91, 0.155, 0.033), outer);
+    highp vec3 veil = mix(vec3(0.073, 0.16, 0.42), vec3(0.32, 0.041, 0.060), outer);
+    highp vec3 fire = mix(vec3(1.0, 0.60, 0.32), vec3(0.36, 0.69, 1.0), hot);
+    highp float halo = 0.31 * exp(-1.75 * r) * knots;
+    highp vec3 gas = dust * (wake * 0.72 + shell * 0.53) * knots;
+    gas += fire * (lip * 1.12 + wake * hot * 0.85) * sqrt(knots);
+    gas *= 1.0 - smoothstep(0.21, 0.50, abs(front));
+    gas += veil * halo;
+    return gas * fading * smoothstep(0.075, 0.17, r) * (0.37 + 0.78 * hot);
+}
+
+highp vec3 phoenixCore(highp vec2 p, highp float r, highp float pixel) {
+    highp float size = 0.112;
+    highp float height = max(0.0, r - size);
+    highp vec3 blue = starColor * starColor;
+    highp vec3 light = vec3(0.029, 0.13, 0.43) * exp(-6.2 * height);
+    if (r > 0.47) {
+        return light;
+    }
+
+    highp vec2 q = p / size;
+    highp vec2 drift = vec2(0.08, -0.043) * TIME;
+    highp vec2 ray = p / max(0.01, r);
+    highp vec2 windPos = ray * 3.4 + vec2(q.y, -q.x) * 1.5;
+    highp float gas = fbm(windPos + drift);
+    highp float filament = noise(windPos * 3.1 + q * 2.7 - drift - gas);
+    highp float wind = exp(1.42 * gas + 0.61 * filament);
+    light += blue * exp(-height * 49.0) * (0.79 + wind * 0.58);
+    light += vec3(0.062, 0.24, 0.68) * wind * exp(-height * 17.0) * (1.0 - smoothstep(0.29, 0.47, r));
+
+    highp float feather = max(pixel, 0.0055);
+    if (r < size + feather + 0.006) {
+        highp float edge = smoothstep(size - feather, size + feather, r - 0.0035 * gas - 0.0015 * filament);
+        highp float depth = sqrt(max(0.0, 1.0 - dot(q, q)));
+        highp vec2 surface = q * (1.48 - depth * 0.48);
+        highp float flow = fbm(surface * 4.2 + drift);
+        highp float cells = fbm(surface * 17.0 - drift + flow * 0.93);
+        highp float heat = 0.52 * flow + 0.46 * cells + 0.16 * noise(surface * 54.0 + cells);
+        highp vec3 body = mix(vec3(0.35, 1.13, 2.26), vec3(3.15, 4.2, 5.7), depth * depth);
+        light = mix(body * exp(heat * 1.6), light, edge);
+    }
+    return light;
+}
+
+void fragment() {
+    highp vec2 worldPos = viewportMin + UV * viewportSize;
+    if (useFov) {
+        if (doesOcclude(worldPos - fovOrigin, fovDepth, 0.25, 0.0)) {
+            discard;
+        }
+    }
+    highp vec2 center = starWorldPos + (parallaxCenter - starWorldPos) * (1.0 - parallaxFactor);
+    highp float radius = max(starRadius * solarRadiusFactor, 0.001);
+    highp vec2 p = (worldPos - center) / radius;
+    highp float r = length(p);
+    if (r > 1.44) {
+        discard;
+    }
+
+    bool onScope = solarRadiusFactor == 1.0;
+    // SCM-start
+    highp float pixel = onScope && scopePixelWidth > 0.0
+        ? scopePixelWidth : max(0.0001, viewportSize.y * SCREEN_PIXEL_SIZE.y / radius);
+    // SCM-end
+    highp vec2 axis = vec2(cos(rotationAngle), sin(rotationAngle));
+    highp vec2 plane = vec2(dot(p, axis), dot(p, vec2(-axis.y, axis.x)) / 0.78);
+    highp vec3 light = phoenixWind(plane, pixel) + phoenixCore(p, r, pixel);
+    highp vec3 emission = (1.0 - exp(-light)) * (1.0 - smoothstep(1.23, 1.42, r));
+    highp float alpha = min(1.0, 1.48 * max(max(emission.x, emission.y), emission.z));
+    // Compensate with the same coverage the 8-bit target uses for blending.
+    alpha = ceil(alpha * 255.0) / 255.0;
+    COLOR = vec4(emission / max(alpha, 0.0001), alpha);
+}

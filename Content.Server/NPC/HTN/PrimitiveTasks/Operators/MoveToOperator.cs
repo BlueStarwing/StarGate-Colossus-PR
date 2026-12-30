@@ -250,7 +250,7 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
                 _steering.PrunePath(uid, mapCoords, _transform.ToMapCoordinates(targetCoordinates).Position - mapCoords.Position, result.Path);
             }
 
-            comp.CurrentPath = new Queue<PathPoly>(result.Path);
+            comp.SetPath(result.Path); // SCM
         }
         comp.InRangeMaxSpeed = BrakeMaxVelocity; // Monolith
     }

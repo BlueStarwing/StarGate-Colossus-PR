@@ -52,13 +52,13 @@ highp vec4 sampleRingProcedural(
     highp float opacity,
     highp float bandFrequency
 ) {
-    if (distFromCenter < innerR || distFromCenter > outerR) {
+    if (outerR <= innerR || distFromCenter < innerR || distFromCenter > outerR) { // SCM
         return vec4(0.0);
     }
 
     highp float t = (distFromCenter - innerR) / (outerR - innerR);
 
-    highp float edgeAlpha = smoothstep(0.0, 0.05, t) * smoothstep(1.0, 0.92, t);
+    highp float edgeAlpha = smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.92, 1.0, t)); // SCM
 
     highp float ringSeed = fract(sin(innerR * 12.9898 + outerR * 78.233 + bandFrequency * 43758.5453) * 43758.5453);
 
@@ -71,7 +71,7 @@ highp vec4 sampleRingProcedural(
     highp float gapNoise = fbm(vec2(t * (12.0 + ringSeed * 10.0), ringSeed * 50.0));
 
     highp float gapCenter = mix(0.55, 0.80, ringSeed);
-    highp float cassiniGap = 1.0 - smoothstep(gapCenter - 0.03, gapCenter, t) * smoothstep(gapCenter + 0.03, gapCenter, t) * 0.85;
+    highp float cassiniGap = 1.0 - 0.85 * (1.0 - smoothstep(0.0, 0.03, abs(t - gapCenter))); // SCM
 
     highp float colorSplit = mix(0.4, 0.6, ringSeed);
     highp vec3 baseColor;
@@ -82,7 +82,7 @@ highp vec4 sampleRingProcedural(
     }
 
     highp float density = (bands * 0.5 + gapNoise * 0.5) * cassiniGap;
-    density = pow(density, 0.7) * 1.5;
+    density = pow(max(density, 0.0), 0.7) * 1.5; // SCM
 
     highp float finalAlpha = clamp(density * edgeAlpha * opacity, 0.0, 1.0);
     highp vec3 finalColor = baseColor * (0.8 + 0.4 * density);

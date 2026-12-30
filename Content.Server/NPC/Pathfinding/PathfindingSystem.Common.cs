@@ -1,6 +1,7 @@
 using Content.Shared.Gravity;
 using Content.Shared.Maps;
 using Content.Shared.NPC;
+using Microsoft.Extensions.ObjectPool; // SCM
 using Robust.Shared.Map.Components;
 using Robust.Shared.Spawners;
 
@@ -17,30 +18,53 @@ public sealed partial class PathfindingSystem
     /// </summary>
     private const int NodeLimit = 512;
 
-    private sealed class PathComparer : IComparer<ValueTuple<float, PathPoly>>
-    {
-        public int Compare((float, PathPoly) x, (float, PathPoly) y)
-        {
-            return y.Item1.CompareTo(x.Item1);
-        }
-    }
+    // SCM-start
+    private readonly DefaultObjectPool<PathSearch> _searchPool =
+        new(new DefaultPooledObjectPolicy<PathSearch>(), maximumRetained: 96);
 
-    private static readonly PathComparer PathPolyComparer = new();
-
-    private List<PathPoly> ReconstructPath(Dictionary<PathPoly, PathPoly> path, PathPoly currentNodeRef)
+    private PathSearch? BeginSearch(PathRequest request, PathPoly start)
     {
-        var running = new List<PathPoly> { currentNodeRef };
-        while (path.ContainsKey(currentNodeRef))
+        if (request.Search is not { } search)
         {
-            var previousCurrent = currentNodeRef;
-            currentNodeRef = path[currentNodeRef];
-            path.Remove(previousCurrent);
-            running.Add(currentNodeRef);
+            search = _searchPool.Get();
+            request.Search = search;
+            search.Frontier.Enqueue(start, 0f);
+            search.CostSoFar[start] = 0f;
+            return search;
         }
 
-        running.Reverse();
-        return running;
+        // A time-sliced search keeps its frontier, but the grid may have changed.
+        if (!search.Frontier.TryPeek(out var next, out _) || !next.IsValid())
+            return null;
+
+        if (search.CameFrom.TryGetValue(next, out var parent) && !parent.IsValid())
+            return null;
+
+        return search;
     }
+
+    private static PathResult ReconstructPath(PathRequest request, PathSearch search, PathPoly node)
+    {
+        var route = request.Polys;
+        while (true)
+        {
+            if (!node.IsValid())
+            {
+                route.Clear();
+                return PathResult.NoPath;
+            }
+
+            route.Add(node);
+            if (!search.CameFrom.Remove(node, out var parent))
+                break;
+
+            node = parent;
+        }
+
+        route.Reverse();
+        return PathResult.Path;
+    }
+    // SCM-end
 
     private float GetTileCost(PathRequest request, PathPoly start, PathPoly end)
     {

@@ -15,6 +15,7 @@ using Content.Shared.Storage.EntitySystems;
 using Robust.Shared.EntitySerialization.Systems; // SCM
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map; // SCM
+using Robust.Shared.Maths; // SCM
 using Robust.Shared.Utility; // SCM
 using Robust.Shared.Prototypes;
 using Robust.Shared.IoC;
@@ -88,6 +89,66 @@ namespace Content.IntegrationTests.Tests
         }
 
         // SCM-start
+        [Test]
+        public async Task GridSearchMatchesIndividualPlacementChecks()
+        {
+            await using var pair = await PoolManager.GetServerClient();
+            var map = await pair.CreateTestMap();
+            var server = pair.Server;
+            await server.WaitAssertion(() =>
+            {
+                var entities = server.EntMan;
+                var storage = server.System<SharedStorageSystem>();
+                var items = server.System<SharedItemSystem>();
+                var bag = entities.Spawn("ClothingBackpack", map.MapCoords);
+                var grid = entities.GetComponent<StorageComponent>(bag);
+                grid.DefaultStorageOrientation = null;
+                grid.Grid = [new Box2i(0, 0, 1, 2), new Box2i(3, 0, 5, 1)];
+                var item = entities.Spawn("Crowbar", map.MapCoords);
+                var other = entities.Spawn("Crowbar", map.MapCoords);
+                items.SetShape(item, [new Box2i(0, 0, 1, 0), new Box2i(0, 1, 0, 1)]);
+                items.SetShape(other, [new Box2i(0, 0, 2, 0)]);
+                grid.StoredItems[item] = new ItemStorageLocation(Angle.Zero, (0, 0));
+                var start = Angle.FromDegrees(-entities.GetComponent<ItemComponent>(item).StoredRotation);
+
+                // Include moving the item itself, a rotated blocker, a gap in the grid and a full bag.
+                Check();
+                grid.StoredItems[other] = new ItemStorageLocation(Angle.FromDegrees(90), (0, 0));
+                Check();
+                grid.Grid.RemoveAt(1);
+                Check();
+                grid.StoredItems.Clear();
+
+                // Only the vertical orientation fits in the remaining 2x3 grid.
+                items.SetShape(item, [new Box2i(0, 0, 2, 0)]);
+                Check();
+                Assert.That(storage.TryGetAvailableGridSpace(bag, item, out var rotated), Is.True);
+                Assert.That(rotated!.Value.Position, Is.EqualTo(Vector2i.Zero));
+                Assert.That(items.GetAdjustedItemShape(item, rotated.Value).Single(), Is.EqualTo(new Box2i(0, 0, 0, 2)));
+
+                void Check()
+                {
+                    var bounds = grid.Grid.GetBoundingBox();
+                    ItemStorageLocation? expected = null;
+                    for (var y = bounds.Bottom; y <= bounds.Top && expected == null; y++)
+                    for (var x = bounds.Left; x <= bounds.Right && expected == null; x++)
+                    for (var angle = start; angle <= Angle.FromDegrees(360 - start); angle += Math.PI / 2f)
+                    {
+                        var candidate = new ItemStorageLocation(angle, (x, y));
+                        if (!storage.ItemFitsInGridLocation(item, bag, candidate))
+                            continue;
+
+                        expected = candidate;
+                        break;
+                    }
+
+                    Assert.That(storage.TryGetAvailableGridSpace(bag, item, out var actual), Is.EqualTo(expected != null));
+                    Assert.That(actual, Is.EqualTo(expected));
+                }
+            });
+            await pair.CleanReturnAsync();
+        }
+
         [Test]
         public async Task StasisCageOnlyFreezesActualOccupants()
         {

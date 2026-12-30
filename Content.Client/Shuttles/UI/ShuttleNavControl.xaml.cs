@@ -1507,7 +1507,7 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
                 }
 
                 //var color = Color.ToSrgb(Color.Magenta); // Frontier
-                var color = Color.ToSrgb(state.HighlightedRadarColor); // Frontier
+                var color = state.HighlightedRadarColor; // SCM
 
 // SCM-start: docks of the grid are drawn together, small squares of a fixed size; the name shows on hover
                 var verts = _shapeScratch;

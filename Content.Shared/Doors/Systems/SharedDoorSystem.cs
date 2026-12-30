@@ -187,11 +187,13 @@ public abstract partial class SharedDoorSystem : EntitySystem
         switch (state)
         {
             case DoorState.Opening:
+                door.Partial = false; // SCM - A reversal must run the new direction's collision phase.
                 _activeDoors.Add((uid, door));
                 door.NextStateChange = GameTiming.CurTime + door.OpenTimeOne;
                 break;
 
             case DoorState.Closing:
+                door.Partial = false; // SCM
                 _activeDoors.Add((uid, door));
                 door.NextStateChange = GameTiming.CurTime + door.CloseTimeOne;
                 break;
@@ -408,7 +410,7 @@ public abstract partial class SharedDoorSystem : EntitySystem
 
         SetCollidable(uid, false, door);
         door.Partial = true;
-        door.NextStateChange = GameTiming.CurTime + door.CloseTimeTwo;
+        door.NextStateChange = GameTiming.CurTime + door.OpenTimeTwo; // SCM
         _activeDoors.Add((uid, door));
         Dirty(uid, door);
 
@@ -730,7 +732,13 @@ public abstract partial class SharedDoorSystem : EntitySystem
         // Is this trying to prevent an update? (e.g., cancel an auto-close)
         if (delay == null || delay.Value <= TimeSpan.Zero)
         {
-            door.NextStateChange = null;
+            // SCM-start
+            if (door.NextStateChange != null)
+            {
+                door.NextStateChange = null;
+                Dirty(uid, door);
+            }
+            // SCM-end
             _activeDoors.Remove((uid, door));
             return;
         }
@@ -834,6 +842,7 @@ public abstract partial class SharedDoorSystem : EntitySystem
                 {
                     // The door failed to close (blocked?). Try again in one second.
                     door.NextStateChange = time + TimeSpan.FromSeconds(1);
+                    Dirty(ent, door); // SCM
                 }
                 break;
 

@@ -165,7 +165,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
             _subscribedSessions.Remove(args.SenderSession);
     }
 
-    private void OnSteeringShutdown(EntityUid uid, NPCSteeringComponent component, ComponentShutdown args)
+    private void OnSteeringShutdown(EntityUid uid, NPCSteeringComponent component, ref ComponentShutdown args) // SCM
     {
         // Cancel any active pathfinding jobs as they're irrelevant.
         component.PathfindToken?.Cancel();
@@ -535,7 +535,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         var ourPos = _transform.GetMapCoordinates(uid, xform: xform);
 
         PrunePath(uid, ourPos, targetPos.Position - ourPos.Position, result.Path);
-        steering.CurrentPath = new Queue<PathPoly>(result.Path);
+        steering.SetPath(result.Path); // SCM
     }
 
     // TODO: Move these to movercontroller

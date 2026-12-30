@@ -1,4 +1,14 @@
 using System.Linq;
+// SCM-start
+using System.Reflection;
+using CompilerServices = System.Runtime.CompilerServices;
+using System.Threading.Tasks;
+using Content.Server._SCM.Salvage;
+using Content.Server._SCM.Shuttles.FtlEffects;
+using Content.Server._WG.Planets.Bounds;
+using Content.Server.Procedural.DungeonJob;
+using Content.Shared._WG.LandingGuide;
+// SCM-end
 using System.Threading;
 using Content.Server._NF.Salvage; // Frontier: graceful exped spawn failures
 using Content.Server._CE.ZLevels.Core; // SCM
@@ -51,8 +61,72 @@ public sealed partial class SalvageSystem
     private float _cooldown;
     private float _failedCooldown;
 
+    // SCM-start
+    private static int _expeditionWarmupStarted;
+
+    // The first jump otherwise compiles the entire departure and landing chains on the simulation thread.
+    // Prepare code only. No maps, entities, random rolls or system instances belong on this worker.
+    private static void WarmupExpeditions()
+    {
+        Prepare(typeof(SalvageSystem), nameof(OnSalvageClaimMessage), nameof(SpawnMission), nameof(OnFTLStarted),
+            nameof(OnFTLCompleted), nameof(Announce), nameof(UpdateExpeditionLanding), nameof(PrepareExpeditionLanding));
+        Prepare(typeof(SpawnSalvageMissionJob), "Process", "InternalProcess", "SetEnvironment", "SetupObjectives",
+            "FindPaths", "SpawnMobsRandomRooms");
+        Prepare(typeof(DungeonJob), nameof(DungeonJob.RememberRoomContents), "BuildExpeditionCorridors",
+            "GetAccessibleInterior", "DecorateExpeditionRoom", "PlaceExpeditionSeat", "MarkExpeditionRoutes");
+        Prepare(typeof(ExpeditionStairsSystem), nameof(ExpeditionStairsSystem.Install));
+        Prepare(typeof(ExpeditionHudSystem), nameof(ExpeditionHudSystem.Setup), nameof(ExpeditionHudSystem.PublishLayer), "GetObjectives");
+        Prepare(typeof(ShuttleSystem), nameof(ShuttleSystem.GetAllDockedShuttles), nameof(ShuttleSystem.Enable),
+            nameof(ShuttleSystem.WgRefusesFtlDeparture), nameof(ShuttleSystem.IsExpeditionMap), nameof(ShuttleSystem.Smimsh),
+            "TrySetupFTL", "EnsureFTLMap", "TryFTLToCoordinates", "UpdateFTLStarting", "UpdateFTLTravelling",
+            "UpdateFTLArriving", nameof(ShuttleSystem.LeaveNoFTLBehind), "RedockFlight");
+        Prepare(typeof(FTLAntiCollisionSystem), "OnFTLCompleted");
+        Prepare(typeof(FtlDepartureSystem), "SendAhead", nameof(FtlDepartureSystem.Publish));
+        Prepare(typeof(WGPlanetBoundsSystem), nameof(WGPlanetBoundsSystem.ClampHull),
+            nameof(WGPlanetBoundsSystem.InsideCircle), nameof(WGPlanetBoundsSystem.IsHullInside), "InsidePad");
+        Prepare(typeof(WGLandingSurveySystem), nameof(WGLandingSurveySystem.GetFootprint), nameof(WGLandingSurveySystem.UnderHull));
+
+        static void Prepare(Type type, params string[] names)
+        {
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance |
+                                       BindingFlags.Static | BindingFlags.DeclaredOnly;
+            foreach (var method in type.GetMethods(flags))
+            {
+                if (method.ContainsGenericParameters || !names.Contains(method.Name))
+                    continue;
+
+                CompilerServices.RuntimeHelpers.PrepareMethod(method.MethodHandle);
+                // The body of an async job lives in the compiler-generated state machine.
+                var state = method.GetCustomAttribute<CompilerServices.AsyncStateMachineAttribute>()?.StateMachineType;
+                if (state?.GetMethod(nameof(CompilerServices.IAsyncStateMachine.MoveNext), flags) is { } moveNext)
+                    CompilerServices.RuntimeHelpers.PrepareMethod(moveNext.MethodHandle);
+            }
+        }
+    }
+    // SCM-end
+
     private void InitializeExpeditions()
     {
+        // SCM-start
+        if (CompilerServices.RuntimeFeature.IsDynamicCodeCompiled && Interlocked.Exchange(ref _expeditionWarmupStarted, 1) == 0)
+        {
+            var log = Log;
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    var start = System.Diagnostics.Stopwatch.GetTimestamp();
+                    WarmupExpeditions();
+                    log.Debug($"Expedition code warmup took {System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds:F1} ms");
+                }
+                catch (Exception e)
+                {
+                    log.Warning($"Expedition code warmup skipped: {e}");
+                }
+            });
+        }
+        // SCM-end
+
         SubscribeLocalEvent<SalvageExpeditionConsoleComponent, ComponentInit>(OnSalvageConsoleInit);
         SubscribeLocalEvent<SalvageExpeditionConsoleComponent, EntParentChangedMessage>(OnSalvageConsoleParent);
         SubscribeLocalEvent<SalvageExpeditionConsoleComponent, ClaimSalvageMessage>(OnSalvageClaimMessage);
@@ -286,7 +360,7 @@ public sealed partial class SalvageSystem
         }
     }
 
-    private void OnExpeditionShutdown(EntityUid uid, SalvageExpeditionComponent component, ComponentShutdown args)
+    private void OnExpeditionShutdown(EntityUid uid, SalvageExpeditionComponent component, ref ComponentShutdown args) // SCM
     {
         component.Stream = _audio.Stop(component.Stream);
         component.BasementStream = _audio.Stop(component.BasementStream);

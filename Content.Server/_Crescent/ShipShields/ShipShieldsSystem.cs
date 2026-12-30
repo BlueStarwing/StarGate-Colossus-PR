@@ -268,7 +268,7 @@ public sealed partial class ShipShieldsSystem : EntitySystem
         return (grid, emitter.Shield != null, percent, emitter.OverloadAccumulator > 0);
     }
 
-    private void OnEmitterShutdown(EntityUid uid, ShipShieldEmitterComponent emitter, ComponentShutdown args) // Mono
+    private void OnEmitterShutdown(EntityUid uid, ShipShieldEmitterComponent emitter, ref ComponentShutdown args) // Mono // SCM
     {
         var parent = Transform(uid).GridUid; // Forge-Change
 

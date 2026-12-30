@@ -20,7 +20,6 @@ public sealed partial class PowerMonitoringConsoleNavMapControl : NavMapControl
 
     private readonly Color[] _powerCableColors = { Color.OrangeRed, Color.Yellow, Color.LimeGreen };
     private readonly Vector2[] _powerCableOffsets = { new Vector2(-0.2f, -0.2f), Vector2.Zero, new Vector2(0.2f, 0.2f) };
-    private Dictionary<Color, Color> _sRGBLookUp = new Dictionary<Color, Color>();
 
     public PowerMonitoringCableNetworksComponent? PowerMonitoringCableNetworks;
     public List<PowerMonitoringConsoleLineGroup> HiddenLineGroups = new();
@@ -108,13 +107,7 @@ public sealed partial class PowerMonitoringConsoleNavMapControl : NavMapControl
                 {
                     var color = _powerCableColors[cableNetworkIdx] * modulator;
 
-                    if (!_sRGBLookUp.TryGetValue(color, out var sRGB))
-                    {
-                        sRGB = Color.ToSrgb(color);
-                        _sRGBLookUp[color] = sRGB;
-                    }
-
-                    handle.DrawPrimitives(DrawPrimitiveTopology.LineList, cableNetwork.Span, sRGB);
+                    handle.DrawPrimitives(DrawPrimitiveTopology.LineList, cableNetwork.Span, color); // SCM
                 }
             }
         }
@@ -166,13 +159,7 @@ public sealed partial class PowerMonitoringConsoleNavMapControl : NavMapControl
                 {
                     var color = _powerCableColors[cableNetworkIdx] * modulator;
 
-                    if (!_sRGBLookUp.TryGetValue(color, out var sRGB))
-                    {
-                        sRGB = Color.ToSrgb(color);
-                        _sRGBLookUp[color] = sRGB;
-                    }
-
-                    handle.DrawPrimitives(DrawPrimitiveTopology.TriangleList, cableVertexUV.Span, sRGB);
+                    handle.DrawPrimitives(DrawPrimitiveTopology.TriangleList, cableVertexUV.Span, color); // SCM
                 }
             }
         }

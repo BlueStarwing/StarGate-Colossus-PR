@@ -452,14 +452,14 @@ public partial class BaseShuttleControl : MapGridControl
         handle.SetTransform(gridToView * oldTransform);
 
         DrawGridVertices(handle, gridData, DrawPrimitiveTopology.TriangleList, 0, gridData.EdgeIndex, fillColor);
-        DrawGridVertices(handle, gridData, DrawPrimitiveTopology.LineList, gridData.EdgeIndex, gridData.Vertices.Count, outlineColor);
+        DrawGridVertices(handle, gridData, DrawPrimitiveTopology.LineList, gridData.EdgeIndex, gridData.Vertices.Count, Color.FromSrgb(outlineColor)); // SCM - retain the 291 outline contrast.
 
         handle.SetTransform(oldTransform);
     }
 
     protected Color GetGridFillColor(Color color, float alpha)
     {
-        return Color.ToSrgb(Color.InterpolateBetween(BackingColor, color, alpha)).WithAlpha(1f);
+        return Color.InterpolateBetween(BackingColor, color, alpha).WithAlpha(1f); // SCM
     }
 
     private static void DrawGridVertices(DrawingHandleScreen handle, GridDrawData gridData, DrawPrimitiveTopology topology, int start, int end, Color color)

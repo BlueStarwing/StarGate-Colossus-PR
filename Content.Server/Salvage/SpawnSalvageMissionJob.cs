@@ -340,6 +340,10 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
                 foreach (var tile in floors[1].Dungeon.AllTiles)
                     dungeonBox = dungeonBox.ExtendToContain(tile);
                 dungeonBox = new Box2(dungeonBox.BottomLeft, dungeonBox.TopRight + Vector2.One);
+
+                await SuspendIfOutOfTime();
+                if (!Ready(expedition))
+                    return false;
             }
 
             var mine = dungeonConfig.Layers.Any(layer => layer is WormCorridorDunGen);
@@ -356,6 +360,9 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
             if (loot.Guaranteed)
                 SpawnDungeonLoot(missionBiome, loot, mapUid);
         }
+
+        if (_twoLevels)
+            await SuspendIfOutOfTime();
 
         if (!Ready(expedition) || !_entManager.TryGetComponent<MapGridComponent>(_shuttleUid, out var shuttleGrid))
             return false;

@@ -160,6 +160,31 @@ public sealed class NPCTest
             Assert.That(result.Effects.ContainsKey(move.DirectMoveTargetKey), Is.False);
             var route = (PathResultEvent) result.Effects[move.PathfindKey];
             Assert.That(route.Path.Any(node => node.GraphUid == other), Is.True);
+        });
+
+        // A later search can reuse the working buffers, but must not overwrite the plan.
+        var saved = ((PathResultEvent) result.Effects[move.PathfindKey]).Path;
+        var snapshot = saved.ToArray();
+        Task<PathResultEvent> wander = null;
+        Task<PathResultEvent> direct = null;
+        await server.WaitPost(() =>
+        {
+            wander = paths.GetRandomPath(board.GetValue<EntityUid>(NPCBlackboard.Owner), 4f, default);
+            direct = paths.GetPath(new EntityCoordinates(map.Grid, 0.5f, 0.5f),
+                new EntityCoordinates(map.Grid, 2.5f, 0.5f), 0f, 0, 0, default);
+        });
+        await server.WaitRunTicks(8);
+        var randomPath = await wander.WaitAsync(TimeSpan.FromSeconds(5));
+        var shortPath = await direct.WaitAsync(TimeSpan.FromSeconds(5));
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(randomPath.Result, Is.EqualTo(PathResult.Path));
+            Assert.That(randomPath.Path, Is.Not.SameAs(saved));
+            Assert.That(randomPath.Path.First().Coordinates, Is.EqualTo(snapshot[0].Coordinates));
+            Assert.That(shortPath.Result, Is.EqualTo(PathResult.Path));
+            Assert.That(shortPath.Path, Is.Not.SameAs(saved));
+            Assert.That(shortPath.Path.Last().GraphUid, Is.EqualTo(map.Grid.Owner));
+            Assert.That(saved, Is.EqualTo(snapshot));
             Assert.That(paths.RemovePortal(portal), Is.True);
             Assert.That(check.IsMet(board), Is.True);
             em.DeleteEntity(other);

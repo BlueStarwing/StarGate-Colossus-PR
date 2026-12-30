@@ -154,7 +154,7 @@ public sealed partial class ShuttleDockControl : BaseShuttleControl
             // this has no detection logic but this is probably fine
             var color = hideColor ? Color.White : _shuttles.GetIFFColor(grid.Owner, grid.Owner == GridEntity, component: iffComp);
 
-            DrawGrid(handle, curGridToView, grid, color);
+            DrawGrid(handle, curGridToView, grid, Color.FromSrgb(color)); // SCM
 
             // Draw any docks on that grid
             if (!DockState.Docks.TryGetValue(EntManager.GetNetEntity(grid), out var gridDocks))
@@ -198,7 +198,7 @@ public sealed partial class ShuttleDockControl : BaseShuttleControl
 
                 var collisionCenter = verts[0] + verts[1] + verts[3] + verts[5];
 
-                var otherDockConnection = Color.ToSrgb(Color.Pink);
+                var otherDockConnection = Color.Pink; // SCM
                 handle.DrawPrimitives(DrawPrimitiveTopology.TriangleFan, verts, otherDockConnection.WithAlpha(0.2f));
                 handle.DrawPrimitives(DrawPrimitiveTopology.LineList, verts, otherDockConnection);
 
@@ -225,12 +225,12 @@ public sealed partial class ShuttleDockControl : BaseShuttleControl
                 if (HighlightedDock == dock.Entity)
                 {
                     //otherDockColor = Color.ToSrgb(Color.Magenta); // Frontier
-                    otherDockColor = Color.ToSrgb(dock.HighlightedRadarColor); // Frontier
+                    otherDockColor = dock.HighlightedRadarColor; // SCM
                 }
                 else
                 {
                     // otherDockColor = Color.ToSrgb(Color.Purple); // Frontier
-                    otherDockColor = Color.ToSrgb(dock.RadarColor); // Frontier
+                    otherDockColor = dock.RadarColor; // SCM
                 }
 
                 /*

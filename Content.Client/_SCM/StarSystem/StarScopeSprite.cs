@@ -91,10 +91,10 @@ public sealed class StarScopeSprite : IDisposable
             reach = MathF.Max(2.6f, diskReach / (25f * star.Radius));
         // SCM-start
         else if (star.Shader == "GalaxyStar")
-        {
             reach = 1.35f;
+
+        if (blackHole || supernova || star.Shader is "GalaxyStar" or "EchoStar" or "DysonStar" or "WolfRayetStar")
             _shader.SetParameter("scopePixelWidth", reach / radius);
-        }
         // SCM-end
         _shader.SetParameter("starWorldPos", Vector2.Zero);
         _shader.SetParameter("starRadius", 1f);
@@ -106,7 +106,6 @@ public sealed class StarScopeSprite : IDisposable
         _shader.SetParameter("useFov", false);
         if (blackHole || supernova)
         {
-            _shader.SetParameter("scopePixelWidth", reach / radius); // SCM
             _shader.SetParameter("effectRadius", reach);
             _shader.SetParameter("hasBackground", false);
             _shader.SetParameter("worldToScreenX", Vector2.Zero);

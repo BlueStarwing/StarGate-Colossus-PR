@@ -1,0 +1,16 @@
+- type: starType
+  id: StarDyson
+  name: Ковчег
+  shader: DysonStar
+  solarMass: 0.62
+  color: '#52BCF3'
+  rotation: 0.39
+
+- type: shader
+  id: DysonStar
+  kind: source
+  path: "/Textures/_SCM/Shaders/dyson.swsl"
+  params:
+    parallaxFactor: 0.05
+    solarRadiusFactor: 34.0
+    scopePixelWidth: 0.0 # SCM

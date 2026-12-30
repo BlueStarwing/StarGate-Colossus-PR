@@ -187,7 +187,7 @@ public sealed class StyleBoxHud : StyleBox
         }
     }
 
-    public static Color Flat(Color color) => Color.ToSrgb(color);
+    public static Color Flat(Color color) => color; // SCM - RT 300 consumes sRGB directly.
 
     public static void DrawBrackets(DrawingHandleScreen handle, UIBox2 box, float uiScale, Color color)
     {

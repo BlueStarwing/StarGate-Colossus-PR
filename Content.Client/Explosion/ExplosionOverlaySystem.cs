@@ -56,6 +56,7 @@ public sealed partial class ExplosionOverlaySystem : EntitySystem
 
         SubscribeLocalEvent<ExplosionVisualsComponent, ComponentInit>(OnExplosionInit);
         SubscribeLocalEvent<ExplosionVisualsComponent, ComponentRemove>(OnCompRemove);
+        SubscribeLocalEvent<ExplosionVisualsTexturesComponent, ComponentRemove>(OnTexturesRemove); // SCM
         SubscribeLocalEvent<ExplosionVisualsComponent, ComponentHandleState>(OnExplosionHandleState);
         _overlayMan.AddOverlay(new ExplosionOverlay(_appearance));
     }
@@ -80,19 +81,36 @@ public sealed partial class ExplosionOverlaySystem : EntitySystem
         component.SpaceTileSize = state.SpaceTileSize;
     }
 
+    // SCM-start
     private void OnCompRemove(EntityUid uid, ExplosionVisualsComponent component, ComponentRemove args)
     {
-        // SCM-start
-        if (!TryComp(uid, out ExplosionVisualsTexturesComponent? textures)
-            || TerminatingOrDeleted(textures.LightEntity))
+        // The networked component can be removed while the entity stays alive.
+        if (TryComp(uid, out ExplosionVisualsTexturesComponent? textures))
+            ReleaseLight(textures);
+    }
+
+    private void OnTexturesRemove(EntityUid uid, ExplosionVisualsTexturesComponent textures, ComponentRemove args)
+    {
+        // RT 300 can remove the holder of the light UID first during entity deletion.
+        ReleaseLight(textures);
+    }
+
+    private void ReleaseLight(ExplosionVisualsTexturesComponent textures)
+    {
+        var uid = textures.LightEntity;
+        if (uid == EntityUid.Invalid)
             return;
 
-        if (_fadingLights.Count < MaxFadingLights && _lights.TryGetLight(textures.LightEntity, out var light))
-            _fadingLights.Add((textures.LightEntity, light.Energy, 0f));
+        textures.LightEntity = EntityUid.Invalid;
+        if (TerminatingOrDeleted(uid))
+            return;
+
+        if (_fadingLights.Count < MaxFadingLights && _lights.TryGetLight(uid, out var light))
+            _fadingLights.Add((uid, light.Energy, 0f));
         else
-            QueueDel(textures.LightEntity);
-        // SCM-end
+            QueueDel(uid);
     }
+    // SCM-end
 
     private void OnExplosionInit(EntityUid uid, ExplosionVisualsComponent component, ComponentInit args)
     {

@@ -7,8 +7,13 @@ uniform highp vec3 radius;
 void fragment() {
     highp vec3 sum = vec3(0.0);
     highp vec3 total = vec3(0.0);
+    // SCM-start
+    // The radius is uniform across the mask. Skip only taps with zero weight in every channel.
+    highp float extent = max(max(radius.x, radius.y), radius.z) + 1.0;
     for (int i = -8; i <= 8; i++) {
         highp float k = abs(float(i));
+        if (k >= extent) continue;
+        // SCM-end
         highp vec3 w = max(vec3(0.0), vec3(1.0) - vec3(k) / (radius + vec3(1.0)));
         sum += texture2D(TEXTURE, UV + texelStep * float(i)).rgb * w; // SCM
         total += w;

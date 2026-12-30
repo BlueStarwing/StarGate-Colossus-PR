@@ -26,7 +26,7 @@ public sealed partial class ShipyardDockRadarControl : BaseShuttleControl
     private readonly SharedTransformSystem _transform;
 
     private static readonly Color ShipyardTileColor = Color.FromHex("#1a1a1a");
-    private static readonly Color ShipyardWallColor = Color.ToSrgb(Color.FromHex("#404040"));
+    private static readonly Color ShipyardWallColor = Color.FromHex("#404040"); // SCM
     private static readonly Color HighlightDockColor = Color.Gold;
     private static readonly Color DockLabelColor = Color.White;
     private static readonly Color PlayerMarkerColor = Color.ToSrgb(Color.Cyan).WithAlpha(0.9f);
@@ -147,7 +147,7 @@ public sealed partial class ShipyardDockRadarControl : BaseShuttleControl
                 continue;
 
             var highlighted = HighlightDockPort == state.Entity;
-            var color = highlighted ? HighlightDockColor : Color.ToSrgb(state.HighlightedRadarColor);
+            var color = highlighted ? HighlightDockColor : state.HighlightedRadarColor; // SCM
             var scale = highlighted ? HighlightDockScale : DockScale;
 
             var verts = new[]

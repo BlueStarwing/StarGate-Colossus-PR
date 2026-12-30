@@ -142,7 +142,9 @@ void fragment() {
     highp vec2 dustFlow = vec2(billow, eddy);
     highp float knots = 0.0;
     highp float grain = 0.0;
-    highp float relief = inner * closeDetail * smoothstep(0.008, 0.036, r);
+    // SCM-start: resolve diffuse gas along the bar at player scale. Keep the
+    // broad density field for the silhouette and for the scanner.
+    highp float relief = closeDetail * (1.0 - smoothstep(0.27, 0.72, r));
     if (medium > 0.0) {
         knots = galaxyFlowNoise(p * 20.0, vec2(gas, cloud) * 0.48, gasAxis, gasMix) * medium;
         // Only the arms stretch dust along the spiral. Clouds in the bar
@@ -164,13 +166,20 @@ void fragment() {
         if (inner < 1.0) {
             filaments = galaxyDustFlow(spiral * 34.0, wisps, dustAxis, dustMix) * fine * 0.68 * (1.0 - inner);
         }
-        // Keep fine texture out of the dust masks and arm positions.
-        detail = galaxyDustFlow(p * 72.0, dustFlow.yx * 0.66 + gas * 0.36, dustAxis, dustMix) * 0.54 * fine;
+        // Shear the texture coordinates, not the paths of stars or dust lanes.
+        // A low-frequency bend keeps nearby filaments in the same flow.
+        highp vec2 stream = vec2(p.x * 0.57 + p.y * 0.24, p.y * 1.28 - p.x * 0.33);
+        stream += vec2(eddy, billow) * 0.012 + vec2(grain, knots) * 0.0038;
+        detail = galaxyDustFlow(stream * 72.0, dustFlow.yx * 0.66 + gas * 0.36, dustAxis, dustMix) * 0.54 * fine;
         highp float resolved = 1.0 - smoothstep(0.00024, 0.00084, pixel);
         if (resolved > 0.0) {
-            detail += galaxyDust(p * 215.0 + dustFlow.yx + filaments * 0.29) * 0.33 * resolved;
+            highp vec2 fibers = mix(p, stream, 0.78) * 215.0 + dustFlow.yx + filaments * 0.29;
+            detail += galaxyDust(fibers + vec2(0.38, -0.52) * detail) * 0.33 * resolved;
         }
     }
+    knots *= 1.0 - 0.66 * relief;
+    grain *= 1.0 - 0.56 * relief;
+    // SCM-end
 
     highp float edge = 1.0 - smoothstep(0.77, 1.32, r + cloud * 0.07);
     highp float outer = smoothstep(0.32, 0.50, r) * edge;
@@ -216,9 +225,11 @@ void fragment() {
     dust = clamp(dust, 0.0, 1.0) * smoothstep(0.018, 0.15, r) * (1.0 - 0.45 * inner);
     light *= 1.0 - vec3(0.54, 0.76, 0.87) * dust;
 
-    highp float billows = 0.13 * grain + 0.08 * knots + 0.045 * billow;
-    light *= 1.0 + relief * clamp(billows, -0.075, 0.14);
-    light += vec3(0.087, 0.063, 0.054) * relief * smoothstep(0.12, 0.73, knots + 0.45 * grain);
+    // SCM-start: bounded, continuous scattering in place of isolated bright patches.
+    highp float scattering = clamp(detail * 0.32 + grain * 0.061, -0.125, 0.145);
+    highp float response = closeDetail * smoothstep(0.009, 0.042, r);
+    light *= 1.0 + vec3(0.79, 0.94, 1.04) * scattering * response;
+    // SCM-end
 
     highp float clusters = 0.035 + field * (0.13 + 0.31 * clumps) + 0.31 * bar
         + arms * (0.32 + clouds) + 0.12 * outer * haze;
