@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "license": "CC-BY-NC-SA-3.0",
+  "copyright": "Made by kasature90 (github)/_starch_ (discord) Faction recolors for SectorColoss.",
+  "size": {
+    "x": 96,
+    "y": 96
+  },
+  "states": [
+    {
+      "name": "TSF"
+    },
+    {
+      "name": "PDV"
+    },
+    {
+      "name": "Colossus"
+    },
+    {
+      "name": "Viper Group"
+    },
+    {
+      "name": "USSP"
+    },
+    {
+      "name": "MMC"
+    },
+    {
+      "name": "MD"
+    }
+  ]
+}

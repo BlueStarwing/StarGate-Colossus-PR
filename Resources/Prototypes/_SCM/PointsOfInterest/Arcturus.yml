@@ -4,7 +4,7 @@
   name: 'Крейсер Арктурус'
   minimumDistance: 4500
   maximumDistance: 5500
-  spawnGamePreset: [ NFAdventure, NFPirate, MonoStandard, MonoRogueTSF, MonoTSFUSSP, MonoADS, MonoChimera, MonoMixed, MonoAllAtOnce, MonoChimeraTsfPdv ]
+  spawnGamePreset: [ NFAdventure, NFPirate, MonoStandard, MonoRogueTSF, MonoTSFUSSP, MonoChimera, MonoMixed, MonoAllAtOnce, MonoChimeraTsfPdv ] # SCM
   spawnGroup: Required
   gridPath: /Maps/_SCM/POI/ArcturusPOI.yml
   addComponents:

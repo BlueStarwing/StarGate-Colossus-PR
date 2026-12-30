@@ -13,6 +13,11 @@
   # SCM-end
   - type: StaticPrice
     price: 50000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/sandbox.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/sandbox.rsi
     drawdepth: Overdoors

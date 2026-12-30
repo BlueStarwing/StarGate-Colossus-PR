@@ -80,6 +80,12 @@ public sealed partial class WallStyleSystem : EntitySystem
         // SCM-start
         if (!_styleQuery.TryComp(wall.Owner, out var comp))
             _styleQuery.TryComp(grid, out comp);
+
+        if (smooth.FactionLayer is { } path)
+        {
+            UpdateFactionLayer(wall, smooth, path, comp);
+            return;
+        }
         // SCM-end
 
         // nothing to apply and nothing to take off
@@ -103,6 +109,29 @@ public sealed partial class WallStyleSystem : EntitySystem
         if (_resourceCache.TryGetResource<RSIResource>(original, out var resource))
             _sprite.SetBaseRsi(wall.AsNullable(), resource.RSI);
     }
+
+    // SCM-start
+    private void UpdateFactionLayer(Entity<SpriteComponent> entity, IconSmoothComponent smooth, ResPath path,
+        WallStyleComponent? style)
+    {
+        if (entity.Comp.LayerData.Count == 0)
+            return;
+
+        var layer = entity.Comp.LayerData[0];
+        if (style != null &&
+            _resourceCache.TryGetResource<RSIResource>(SpriteSystem.TextureRoot / path, out var resource) &&
+            resource.RSI.TryGetState(style.Style.Id, out _))
+        {
+            smooth.UnstyledState ??= layer.State;
+            _sprite.LayerSetRsi(layer, resource.RSI, style.Style.Id);
+        }
+        else if (smooth.UnstyledState is { } original)
+        {
+            _sprite.LayerSetRsi(layer, null, original);
+            smooth.UnstyledState = null;
+        }
+    }
+    // SCM-end
 
     private Dictionary<ResPath, RSIResource> GetWalls(ProtoId<WallStylePrototype> style)
     {

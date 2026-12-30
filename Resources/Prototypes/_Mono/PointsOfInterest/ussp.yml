@@ -14,7 +14,7 @@
   name: 'Станция «Камелот»' # SCM: 'Camelot Station' > 'Станция «Камелот»'
   minimumDistance: 10650
   maximumDistance: 12400
-  spawnGamePreset: [ NFAdventure, NFPirate, MonoStandard, MonoRogueUSSP, MonoTSFUSSP, MonoADS, MonoChimera, MonoMixed, MonoAllAtOnce, MonoChimeraTsfPdv ] # SCM: MonoChimeraTsf/MonoChimeraPdv > MonoChimeraTsfPdv
+  spawnGamePreset: [ NFAdventure, NFPirate, MonoStandard, MonoRogueUSSP, MonoTSFUSSP, MonoChimera, MonoMixed, MonoAllAtOnce, MonoChimeraTsfPdv ] # SCM: MonoChimeraTsf/MonoChimeraPdv > MonoChimeraTsfPdv
   spawnGroup: Required
   separationGroup: FactionBases # SCM: never closer than 7.5 km to Helios and Halcyon
   separationDistance: 7500 # SCM

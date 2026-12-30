@@ -4,7 +4,7 @@
   name: 'Узел «Зета»' # SCM: 'Zeta Node' > 'Узел «Зета»'
   minimumDistance: 500
   maximumDistance: 750
-  spawnGamePreset: [ NFAdventure, NFPirate, MonoStandard, MonoRogueTSF, MonoTSFUSSP, MonoADS, MonoChimera, MonoMixed, MonoAllAtOnce, MonoChimeraTsfPdv ] # SCM: MonoChimeraTsf/MonoChimeraPdv > MonoChimeraTsfPdv
+  spawnGamePreset: [ NFAdventure, NFPirate, MonoStandard, MonoRogueTSF, MonoTSFUSSP, MonoChimera, MonoMixed, MonoAllAtOnce, MonoChimeraTsfPdv ] # SCM: MonoChimeraTsf/MonoChimeraPdv > MonoChimeraTsfPdv
   spawnGroup: Required
   gridPath: /Maps/_Mono/POI/zetanode.yml
   randomRotation: false # SCM: also applies to Zeta-2 and Zeta-3

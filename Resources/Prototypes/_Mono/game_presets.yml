@@ -94,31 +94,6 @@
 #  - PortstrikeAnnounceRuleHour3 # SCM: auto portstrike removed, manual only (faction heads)
 
 - type: gamePreset
-  id: MonoADS
-  name: mono-ads-title
-  description: mono-ads-description
-  showInVote: true # mono: "deprecate remnants (for now)" 8/31/2026 # SCM: false > true
-  rules:
-  - NFAdventure
-  - BasicStationEventScheduler
-  - BluespaceEventScheduler
-#  - BluespaceDungeonEventScheduler # SCM: planetoids removed
-  - BluespaceSalvageEventScheduler
-  - SmugglingEventScheduler
-  - FrontierRoundstartVariation
-  - MonoAISTCShuttleSpawnerScheduler
-  - MonoAISTCShuttleSpawnerSchedulerTier2
-  - MonoAsakimSTCShuttleSpawnerScheduler # SCM: uncommented
-  - MonoMonolithicEventsScheduler
-  - SCMSectorAnomalyScheduler # SCM: sector darkness or brightness, about once per 3-4 shifts
-  - SCMNebulaShift # SCM: hazardous nebulae pass their weather to harmless ones every 40-60 minutes
-  - SCMPlanetWreck # SCM: occasional unpowered shuttle over Verda
-  - SCMMonolithFragmentLargeScheduler # SCM: the huge monolith fragment, once per shift at 1:30
-  - ManualPortstrikeTsfPdv
-  - StarSystemKyphrus
-#  - PortstrikeAnnounceRuleHour3 # SCM: auto portstrike removed, manual only (faction heads)
-
-- type: gamePreset
   id: MonoChimera
   weight: 0.75 # mono: needs 25% of votes
   name: mono-chimera-title

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-4.0",
+  "copyright": "Made by LuaWorld/LuaTech tm. (discord)#hackslua Faction recolors for SectorColoss.",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "TSF",
+      "directions": 8
+    },
+    {
+      "name": "PDV",
+      "directions": 8
+    },
+    {
+      "name": "Colossus",
+      "directions": 8
+    },
+    {
+      "name": "Viper Group",
+      "directions": 8
+    },
+    {
+      "name": "USSP",
+      "directions": 8
+    },
+    {
+      "name": "MMC",
+      "directions": 8
+    },
+    {
+      "name": "MD",
+      "directions": 8
+    }
+  ]
+}

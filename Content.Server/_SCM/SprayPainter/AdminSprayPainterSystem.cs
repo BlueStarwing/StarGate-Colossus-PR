@@ -1,3 +1,4 @@
+using Content.Server._Mono.FireControl; // SCM
 using Content.Server._SCM.Shuttles;
 using Content.Server.Administration.Managers;
 using Content.Server.Popups;
@@ -169,7 +170,10 @@ public sealed partial class AdminSprayPainterSystem : EntitySystem
         if (selected == null && !painted)
             return false;
 
-        if (selected is { } style && (!painted || !_tags.HasTag(target, WallTag)))
+        // SCM-start: server prototype composition skips inherited client-only components on guns.
+        if (selected is { } style && !HasComp<FireControllableComponent>(target) &&
+            (!painted || !_tags.HasTag(target, WallTag)))
+        // SCM-end
         {
             // Sprite and IconSmooth are client-only. Check their inherited prototype data.
             var data = _proto.GetPrototypeData(prototype);

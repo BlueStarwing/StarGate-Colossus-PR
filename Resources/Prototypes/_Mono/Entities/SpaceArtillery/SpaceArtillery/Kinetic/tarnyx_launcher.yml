@@ -17,6 +17,11 @@
   # SCM-end
   - type: StaticPrice
     price: 10000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/tarnyx.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/tarnyx.rsi
     layers:
@@ -78,6 +83,11 @@
   components:
   - type: StaticPrice
     price: 10000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/tarnyx.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/tarnyx.rsi
     layers:
@@ -135,6 +145,11 @@
   suffix: Ship, Infinite Standard AP Ammo
   description: A knockoff heavy cannon made by GS, unlike the ABDX-31, it automatically loads AP shells. Effective in asymmetric combat. Fired from a console. # SCM
   components:
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/equinox.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/equinox.rsi
     layers:

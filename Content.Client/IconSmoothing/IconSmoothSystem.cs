@@ -44,10 +44,27 @@ namespace Content.Client.IconSmoothing
             SubscribeLocalEvent<IconSmoothComponent, AnchorStateChangedEvent>(OnAnchorChanged);
             SubscribeLocalEvent<IconSmoothComponent, ComponentShutdown>(OnShutdown);
             SubscribeLocalEvent<IconSmoothComponent, ComponentStartup>(OnStartup);
+            SubscribeLocalEvent<IconSmoothComponent, EntParentChangedMessage>(OnParentChanged); // SCM
         }
+
+        // SCM-start
+        private void OnParentChanged(EntityUid uid, IconSmoothComponent component, ref EntParentChangedMessage args)
+        {
+            if (component.FactionLayer != null)
+                QueueUpdate(uid);
+        }
+        // SCM-end
 
         private void OnStartup(EntityUid uid, IconSmoothComponent component, ComponentStartup args)
         {
+            // SCM-start
+            if (component.FactionLayer != null)
+            {
+                QueueUpdate(uid);
+                return;
+            }
+            // SCM-end
+
             var xform = Transform(uid);
             if (xform.Anchored)
             {

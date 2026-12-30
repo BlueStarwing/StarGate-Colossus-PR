@@ -11,7 +11,7 @@
   name: 'Крепость «Гелиос»' # SCM: 'PDV Helios Fortress' > 'Крепость «Гелиос»'
   minimumDistance: 13000 # SCM: 22000 > 13000
   maximumDistance: 15000 # SCM: 27000 > 15000
-  spawnGamePreset: [ NFAdventure, NFPirate, MonoStandard, MonoRogueTSF, MonoRogueUSSP, MonoADS, MonoChimera, MonoMixed, MonoAllAtOnce, MonoChimeraTsfPdv ] # SCM: MonoChimeraPdv > MonoChimeraTsfPdv
+  spawnGamePreset: [ NFAdventure, NFPirate, MonoStandard, MonoRogueTSF, MonoRogueUSSP, MonoChimera, MonoMixed, MonoAllAtOnce, MonoChimeraTsfPdv ] # SCM: MonoChimeraPdv > MonoChimeraTsfPdv
   spawnGroup: Required
   separationGroup: FactionBases # SCM: never closer than 7.5 km to Halcyon and Camelot
   separationDistance: 7500 # SCM
