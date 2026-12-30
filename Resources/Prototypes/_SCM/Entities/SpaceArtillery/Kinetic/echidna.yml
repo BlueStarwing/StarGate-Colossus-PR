@@ -12,6 +12,11 @@
     - ColossusCatalogueShipWeapons
   - type: StaticPrice
     price: 8000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/echidna.rsi
+  # SCM-end
   - type: Sprite
     sprite: _SCM/Objects/ShuttleWeapons/echidna.rsi
     layers:

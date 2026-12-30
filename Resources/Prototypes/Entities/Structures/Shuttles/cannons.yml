@@ -43,6 +43,11 @@
   description: Basic stationary laser unit. Effective against live targets and electronics. Uses regular power cells to fire, and has an extremely high rate of fire.
   categories: [ DoNotMap ]
   components:
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/lse-400c.rsi
+  # SCM-end
   - type: Sprite
     sprite: Objects/Weapons/Guns/Shuttles/laser.rsi
     layers:
@@ -99,6 +104,11 @@
   description: Advanced stationary laser unit. Annihilates electronics and is extremely dangerous to health! Uses the power cage to fire.
   categories: [ DoNotMap ]
   components:
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/lse-1200c.rsi
+  # SCM-end
   - type: Sprite
     sprite: Objects/Weapons/Guns/Shuttles/laser.rsi
     layers:
@@ -157,6 +167,11 @@
   description: A small stationary grenade launcher that holds 2 grenades.
   categories: [ DoNotMap ]
   components:
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/exp-320g.rsi
+  # SCM-end
   - type: Sprite
     sprite: Objects/Weapons/Guns/Shuttles/launcher.rsi
     layers:
@@ -211,6 +226,11 @@
   description: A powerful stationary grenade launcher. A cartridge is required for use.
   categories: [ DoNotMap ]
   components:
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/exp-2100g.rsi
+  # SCM-end
   - type: Sprite
     sprite: Objects/Weapons/Guns/Shuttles/launcher.rsi
     layers:
@@ -285,6 +305,11 @@
       behaviors:
         - !type:DoActsBehavior
           acts: ["Destruction"]
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/pirate_cannon.rsi
+  # SCM-end
   - type: Sprite
     sprite: Objects/Weapons/Guns/Shuttles/pirate_cannon.rsi
     layers:
@@ -318,6 +343,11 @@
   - type: GuideHelp
     guides:
     - ColossusCatalogueShipWeapons
+  # SCM-end
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/kinetic.rsi
   # SCM-end
   - type: Sprite
     sprite: Objects/Weapons/Guns/Shuttles/kinetic.rsi

@@ -15,6 +15,11 @@
     - ColossusCatalogueShipWeapons
   - type: StaticPrice
     price: 17500
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/charonette.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/charonette.rsi
     layers:

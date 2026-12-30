@@ -49,6 +49,12 @@ namespace Content.Client.IconSmoothing
         /// </summary>
         [ViewVariables]
         public ResPath? UnstyledRsi;
+
+        /// <summary>Faction states for the first layer only. Other layers keep the base RSI.</summary>
+        [DataField]
+        public ResPath? FactionLayer;
+
+        public RSI.StateId? UnstyledState;
         // SCM-end
 
         /// <summary>

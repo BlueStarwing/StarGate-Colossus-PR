@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Sprite by Avalon-Proto, base by Kyres1 Faction recolors for SectorColoss.",
+  "size": {
+    "x": 48,
+    "y": 48
+  },
+  "states": [
+    {
+      "name": "TSF"
+    },
+    {
+      "name": "PDV"
+    },
+    {
+      "name": "Colossus"
+    },
+    {
+      "name": "Viper Group"
+    },
+    {
+      "name": "USSP"
+    },
+    {
+      "name": "MMC"
+    },
+    {
+      "name": "MD"
+    }
+  ]
+}

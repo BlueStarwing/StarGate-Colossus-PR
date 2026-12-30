@@ -43,6 +43,12 @@ namespace Content.Server.Voting.Managers
 
         public void CreateStandardVote(ICommonSession? initiator, StandardVoteType voteType, string[]? args = null)
         {
+            // SCM-start
+            var presets = voteType == StandardVoteType.Preset ? GetGamePresets() : null;
+            if (presets is { Count: < 2 })
+                return;
+            // SCM-end
+
             if (initiator != null && args == null)
                 _adminLogger.Add(LogType.Vote, LogImpact.Medium, $"{initiator} initiated a {voteType.ToString()} vote");
             else if (initiator != null && args != null)
@@ -60,7 +66,7 @@ namespace Content.Server.Voting.Managers
                     CreateRestartVote(initiator);
                     break;
                 case StandardVoteType.Preset:
-                    CreatePresetVote(initiator);
+                    CreatePresetVote(initiator, presets!); // SCM
                     break;
                 case StandardVoteType.Map:
                     CreateMapVote(initiator);
@@ -215,10 +221,8 @@ namespace Content.Server.Voting.Managers
                 Loc.GetString("ui-vote-restart-fail-not-enough-ghost-players", ("ghostPlayerRequirement", ghostPercentageRequirement)));
         }
 
-        private void CreatePresetVote(ICommonSession? initiator)
+        private void CreatePresetVote(ICommonSession? initiator, Dictionary<string, (string Name, float Weight)> presets) // SCM
         {
-            var presets = GetGamePresets();
-
             var alone = _playerManager.PlayerCount == 1 && initiator != null;
             var options = new VoteOptions
             {

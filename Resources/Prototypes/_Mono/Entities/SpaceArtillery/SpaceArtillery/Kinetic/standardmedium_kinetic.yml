@@ -16,6 +16,11 @@
   # SCM-end
   - type: StaticPrice
     price: 650
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/artillery.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/artillery.rsi
     layers:
@@ -100,6 +105,11 @@
   # SCM-end
   - type: StaticPrice
     price: 900
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/dravon.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/dravon.rsi
     layers:
@@ -191,6 +201,11 @@
   # SCM-end
   - type: StaticPrice
     price: 3000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/ac35.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/ac35.rsi
     layers:

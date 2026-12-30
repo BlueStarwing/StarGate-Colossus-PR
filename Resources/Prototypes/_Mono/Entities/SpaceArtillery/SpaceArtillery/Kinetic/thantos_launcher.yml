@@ -16,6 +16,11 @@
   # SCM-end
   - type: StaticPrice
     price: 120000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/thanatos.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/thanatos.rsi
     layers:

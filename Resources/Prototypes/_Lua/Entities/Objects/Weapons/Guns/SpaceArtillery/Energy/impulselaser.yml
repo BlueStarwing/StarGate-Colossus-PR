@@ -21,6 +21,11 @@
   # SCM-end
   - type: StaticPrice
     price: 2000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/impulselaser.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Lua/Objects/Weapons/Guns/Turrets/impulselaser.rsi
     layers:

@@ -16,6 +16,11 @@
   # SCM-end
   - type: StaticPrice
     price: 2000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/t35.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/t35.rsi
     layers:
@@ -85,6 +90,11 @@
   # SCM-end
   - type: StaticPrice
     price: 2000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/cerberus.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/cerberus.rsi
     layers:
@@ -154,6 +164,11 @@
   # SCM-end
   - type: StaticPrice
     price: 4000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/t54.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/t54.rsi
     layers:
@@ -228,6 +243,11 @@
   # SCM-end
   - type: StaticPrice
     price: 1500
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/m25.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/m25.rsi
     layers:
@@ -310,6 +330,11 @@
   # SCM-end
   - type: StaticPrice
     price: 3500
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/rubicon.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/rubicon.rsi
     layers:
@@ -376,6 +401,11 @@
   # SCM-end
   - type: StaticPrice
     price: 50000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/scylla.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/scylla.rsi
     layers:
@@ -460,6 +490,11 @@
   # SCM-end
   - type: StaticPrice
     price: 50000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/dymere.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/dymere.rsi
     layers:
@@ -552,6 +587,11 @@
   # SCM-end
   - type: StaticPrice
     price: 3000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/hlgg9.rsi
+  # SCM-end
   - type: Sprite
     sprite:  _Mono/Objects/ShuttleWeapons/hlgg9.rsi
     layers:
@@ -615,6 +655,11 @@
   # SCM-end
   - type: StaticPrice
     price: 17500
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/prometheus.rsi
+  # SCM-end
   - type: Sprite
     sprite:  _Mono/Objects/ShuttleWeapons/prometheus.rsi
     layers:
@@ -689,6 +734,11 @@
   # SCM-end
   - type: StaticPrice
     price: 15000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/apollo.rsi
+  # SCM-end
   - type: Sprite
     sprite:  _Mono/Objects/ShuttleWeapons/apollo.rsi
     layers:
@@ -769,6 +819,11 @@
   # SCM-end
   - type: StaticPrice
     price: 50000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/t241.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/t241.rsi
     layers:
@@ -868,6 +923,11 @@
   # SCM-end
   - type: StaticPrice
     price: 1500000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/reaper.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/reaper.rsi
     layers:
@@ -956,6 +1016,11 @@
   # SCM-end
   - type: StaticPrice
     price: 1250000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/harbringer.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/harbringer.rsi
     layers:
@@ -1046,6 +1111,11 @@
   # SCM-end
   - type: StaticPrice
     price: 175000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/tartarus.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/tartarus.rsi
     layers:
@@ -1128,6 +1198,11 @@
   # SCM-end
   - type: StaticPrice
     price: 30000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/sunder.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/sunder.rsi
     layers:
@@ -1199,6 +1274,11 @@
   # SCM-end
   - type: StaticPrice
     price: 40000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/scythe.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/scythe.rsi
     layers:
@@ -1276,6 +1356,11 @@
   # SCM-end
   - type: StaticPrice
     price: 25000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/flayer.rsi
+  # SCM-end
   - type: Sprite
     sprite:  _Mono/Objects/ShuttleWeapons/flayer.rsi
     layers:

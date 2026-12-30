@@ -16,7 +16,7 @@
   name: 'Флагман TSF-113 «Халкион»' # SCM: 'TSFMC Flagship Halcyon' > 'Флагман TSF-113 «Халкион»'
   minimumDistance: 8000 # SCM: 2500 > 8000
   maximumDistance: 10000 # SCM: 3500 > 10000
-  spawnGamePreset: [ NFAdventure, NFPirate, MonoStandard, MonoRogueTSF, MonoTSFUSSP, MonoADS, MonoChimera, MonoMixed, MonoAllAtOnce, MonoChimeraTsfPdv ] # SCM: MonoChimeraTsf > MonoChimeraTsfPdv
+  spawnGamePreset: [ NFAdventure, NFPirate, MonoStandard, MonoRogueTSF, MonoTSFUSSP, MonoChimera, MonoMixed, MonoAllAtOnce, MonoChimeraTsfPdv ] # SCM: MonoChimeraTsf > MonoChimeraTsfPdv
   spawnGroup: Required
   separationGroup: FactionBases # SCM: never closer than 7.5 km to Helios and Camelot
   separationDistance: 7500 # SCM

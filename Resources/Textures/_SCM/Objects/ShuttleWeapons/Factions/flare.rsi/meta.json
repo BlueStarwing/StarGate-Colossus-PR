@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Based off of the shipgun sprites by Kyres1 Faction recolors for SectorColoss.",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "TSF",
+      "directions": 1
+    },
+    {
+      "name": "PDV",
+      "directions": 1
+    },
+    {
+      "name": "Colossus",
+      "directions": 1
+    },
+    {
+      "name": "Viper Group",
+      "directions": 1
+    },
+    {
+      "name": "USSP",
+      "directions": 1
+    },
+    {
+      "name": "MMC",
+      "directions": 1
+    },
+    {
+      "name": "MD",
+      "directions": 1
+    }
+  ]
+}

@@ -16,6 +16,11 @@
   # SCM-end
   - type: StaticPrice
     price: 250
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/l85.rsi
+  # SCM-end
   - type: Sprite
     offset: -0.03,0
     sprite: _Mono/Objects/ShuttleWeapons/L85.rsi
@@ -115,6 +120,11 @@
   # SCM-end
   - type: StaticPrice
     price: 1000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/rac-30_draupnir.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/rac-30_draupnir.rsi
     layers:
