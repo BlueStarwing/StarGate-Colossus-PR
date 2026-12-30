@@ -2,7 +2,7 @@
   parent: ClothingHelmetHardsuitMercenaryWarlord
   id: ClothingHelmetHardsuitSCMAyaks
   name: WL-02 helmet
-  description: The helmet of the experimental Warlord suit. Flash immunity and mass scanner support are kept, the plating is thicker.
+  description: The helmet of the experimental Warlord suit. Flash immunity is retained and the plating is thicker.
   categories: [ HideSpawnMenu ]
   components:
   - type: Sprite

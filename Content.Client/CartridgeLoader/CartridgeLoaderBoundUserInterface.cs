@@ -119,10 +119,10 @@ public abstract class CartridgeLoaderBoundUserInterface : BoundUserInterface
 
     protected override void Dispose(bool disposing)
     {
-        base.Dispose(disposing);
+        if (disposing && _activeUiFragment is { Disposed: false } fragment)
+            fragment.Orphan();
 
-        if (disposing)
-            _activeUiFragment?.Orphan();
+        base.Dispose(disposing);
     }
 
     protected CartridgeComponent? RetrieveCartridgeComponent(EntityUid? cartridgeUid)

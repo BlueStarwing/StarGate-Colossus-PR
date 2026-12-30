@@ -27,7 +27,10 @@
     trailColor: "#B6D7FF" # SCM
     acceleration: 1.5
     weightlessModifier: 2.4
-    moleUsage: 0.01
+    moleUsage: 0.005
+  - type: GasTank
+    air:
+      volume: 5 # SCM
 
 - type: entity
   id: JumppacktsfFilled
@@ -55,7 +58,14 @@
     trailColor: "#B6D7FF" # SCM
     acceleration: 1.5
     weightlessModifier: 2.4
-    moleUsage: 0.01
+    moleUsage: 0.005
+  - type: GasTank
+    air:
+      volume: 5 # SCM
+      temperature: 293.15
+      moles:
+        Oxygen: 1.025689525 # oxygen # SCM: full 5 L fill
+        Nitrogen: 1.025689525 # nitrogen # SCM: full 5 L fill
 
 - type: entity
   id: Jumppackpdv

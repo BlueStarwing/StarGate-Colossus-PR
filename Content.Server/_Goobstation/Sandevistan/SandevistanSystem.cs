@@ -7,6 +7,7 @@ using Content.Shared.Standing; // SCM
 using Content.Shared.Stunnable; // SCM
 using Robust.Shared.Random; // SCM
 using Content.Shared.Actions;
+using Content.Shared.Actions.Events; // SCM
 using Content.Shared.Mobs;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Popups;
@@ -40,6 +41,7 @@ public sealed partial class SandevistanSystem : EntitySystem
         SubscribeLocalEvent<SandevistanUserComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<SandevistanUserComponent, CyberpsychosisUseImplantsEvent>(OnPsychosisUse); // SCM
         SubscribeLocalEvent<SandevistanUserComponent, ProjectileReflectAttemptEvent>(OnProjectileDodge); // SCM
+        SubscribeLocalEvent<InstantActionComponent, ActionPerformedEvent>(OnActionPerformed); // SCM
     }
 
     // SCM-start: a running Sandevistan dodges some of the projectiles, they fly on through the user
@@ -192,6 +194,20 @@ public sealed partial class SandevistanSystem : EntitySystem
         Activate(ent);
     }
 
+    // SCM-start: synchronize the action cooldown with the implant recharge.
+    private void OnActionPerformed(Entity<InstantActionComponent> action, ref ActionPerformedEvent args)
+    {
+        if (!TryComp<SandevistanUserComponent>(args.Performer, out var sandevistan)
+            || sandevistan.ActionUid != action.Owner
+            || sandevistan.RechargeAt is not { } rechargeAt)
+        {
+            return;
+        }
+
+        _actions.SetCooldown(action.Owner, rechargeAt - sandevistan.RechargeDuration, rechargeAt);
+    }
+    // SCM-end
+
     private void Activate(Entity<SandevistanUserComponent> ent)
     {
         ent.Comp.Active =
@@ -281,6 +297,7 @@ public sealed partial class SandevistanSystem : EntitySystem
         _speed.RefreshMovementSpeedModifiers(uid);
         // Start recharge when the Sandevistan shuts down.
         comp.RechargeAt = _timing.CurTime + comp.RechargeDuration;
+        _actions.SetCooldown(comp.ActionUid, _timing.CurTime, comp.RechargeAt.Value); // SCM
     }
 
     // SCM start
