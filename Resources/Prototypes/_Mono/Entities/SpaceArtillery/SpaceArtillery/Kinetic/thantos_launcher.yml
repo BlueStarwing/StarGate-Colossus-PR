@@ -7,7 +7,7 @@
   - BallisticArtilleryUnanchorable
   - BallisticArtilleryTier5HP
   suffix: Station, T5
-  description: The charon's mean older brother, the Thanatos is a force to be reckoned with. It can be remotely activated or linked up to a GCS. This one feeds from an autoloader somewhere, and doesn't need manual reloads.
+  description: The charon's mean older brother, the Thanatos is a force to be reckoned with. Fired from a console. This one feeds from an autoloader somewhere, and doesn't need manual reloads. # SCM
   components:
   # SCM-start: contextual guidebook route.
   - type: GuideHelp
@@ -29,7 +29,7 @@
   - type: ExaminableBattery
   - type: WirelessNetworkConnection
     range: 500
-  - type: GunSignalControl #I'm not certain why a station only gun has it in the description.
+  # SCM: No signal trigger.
   - type: Gun
     muzzleFlash: SCMMuzzleFlashThanatos # SCM
     fireRate: 0.1

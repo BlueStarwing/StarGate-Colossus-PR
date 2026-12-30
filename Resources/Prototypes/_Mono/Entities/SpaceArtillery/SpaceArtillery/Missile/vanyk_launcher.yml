@@ -5,7 +5,7 @@
   parent:
   - BallisticArtilleryBaseMagazine # SCM: BallisticArtilleryUnanchorableMagazine > BallisticArtilleryBaseMagazine, RequiresGrid moved to WeaponTurretVanyk
   - BallisticArtilleryTier2HP
-  description: An escort missile pod manufactured by Aetherion Dynamics. Launches 150mm guided missiles for basic ship-to-ship combat and area denial. Uses a built-in autoloader instead of a rack, increasing capacity but reducing rate of fire. Can be remotely activated or linked to a GCS.
+  description: An escort missile pod manufactured by Aetherion Dynamics. Launches 150mm guided missiles for basic ship-to-ship combat and area denial. Uses a built-in autoloader instead of a rack, increasing capacity but reducing rate of fire. Fired from a console. # SCM
   components:
   # SCM-start: contextual guidebook route.
   - type: GuideHelp
@@ -23,7 +23,7 @@
   - type: AmmoCounter
   - type: WirelessNetworkConnection
     range: 500
-  - type: GunSignalControl
+  # SCM: No signal trigger.
   - type: Gun
     muzzleFlash: SCMMuzzleFlashVanyk # SCM
     fireRate: 0.8

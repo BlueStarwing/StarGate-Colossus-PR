@@ -1,6 +1,3 @@
-using Content.Shared.DeviceLinking;
-using Robust.Shared.Prototypes;
-
 namespace Content.Server._Mono.SpaceArtillery.Components;
 
 [RegisterComponent]
@@ -27,20 +24,5 @@ public sealed partial class SpaceArtilleryComponent : Component
     /// Used to simulate power-intensive firing beyond base projectile energy requirements.
     /// </summary>
     [DataField("powerUseActive"), ViewVariables(VVAccess.ReadWrite)]
-    public int PowerUseActive = 6000;
-
-
-    ///Sink Ports
-    /// <summary>
-    /// Signal port that makes space artillery fire.
-    /// </summary>
-    [DataField("spaceArtilleryFirePort")]
-    public ProtoId<SinkPortPrototype> SpaceArtilleryFirePort = "SpaceArtilleryFire";
-
-    /// <summary>
-    /// Signal port for receiving ammo from an ammo loader.
-    /// </summary>
-    [DataField("spaceArtilleryLoadPort")]
-    public ProtoId<SinkPortPrototype> SpaceArtilleryLoadPort = "SpaceArtilleryLoad";
-
+    public int PowerUseActive = 6000; // SCM
 }

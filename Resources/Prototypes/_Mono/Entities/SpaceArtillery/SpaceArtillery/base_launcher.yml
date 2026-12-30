@@ -38,10 +38,7 @@
     rotateWhilePulling: false
     rotateWhileAnchored: false
     increment: 90
-  - type: DeviceLinkSink
-    ports:
-    - SpaceArtilleryFire
-    - SpaceArtilleryLoad
+  # SCM: Console fire control only.
   - type: SpaceArtillery
   - type: DeviceNetwork
     deviceNetId: Wireless
@@ -131,10 +128,7 @@
   - type: Climbable
   - type: Transform
     anchored: true
-  - type: DeviceLinkSink
-    ports:
-    - SpaceArtilleryFire
-    - SpaceArtilleryLoad
+  # SCM: Console fire control only.
   - type: SpaceArtillery
   - type: DeviceNetwork
     deviceNetId: Wireless
@@ -234,10 +228,7 @@
   - type: Climbable
   - type: Transform
     anchored: true
-  - type: DeviceLinkSink
-    ports:
-    - SpaceArtilleryFire
-    - SpaceArtilleryLoad
+  # SCM: Console fire control only.
   - type: SpaceArtillery
   - type: DeviceNetwork
     deviceNetId: Wireless

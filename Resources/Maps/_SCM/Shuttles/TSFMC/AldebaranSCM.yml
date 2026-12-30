@@ -2894,14 +2894,6 @@ entities:
     - type: Transform
       pos: -0.5,13.5
       parent: 1
-    - type: DeviceLinkSource
-      linkedPorts:
-        21:
-        - - device-button-1
-          - SpaceArtilleryFire
-        42:
-        - - device-button-2
-          - SpaceArtilleryFire
     - type: ApcPowerReceiver
       powerLoad: 5
     - type: Battery
