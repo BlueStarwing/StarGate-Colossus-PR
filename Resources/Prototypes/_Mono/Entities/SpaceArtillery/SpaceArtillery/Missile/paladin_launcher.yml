@@ -23,7 +23,7 @@
   - type: AmmoCounter
   - type: WirelessNetworkConnection
     range: 500
-  - type: GunSignalControl
+  # SCM: No signal trigger.
   - type: Gun
     muzzleFlash: SCMMuzzleFlashPaladin # SCM
     damageModifier: 1 # SCM: 0.8 > 1, full projectile damage

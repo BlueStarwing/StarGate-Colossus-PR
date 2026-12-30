@@ -1,7 +1,7 @@
 # Most of these have DO NOT MAP, since stations are completely unequipped to deal with ship combat + these are basically placeholder.
 
 - type: entity
-  id: ShuttleGunBase
+  id: SCMStationaryGunBase # SCM
   parent: BaseStructure
   name: shittle gun
   abstract: true
@@ -18,23 +18,19 @@
   - type: Damageable
     damageContainer: StructuralInorganic
     damageModifierSet: Electronic
-  - type: DeviceNetwork
-    deviceNetId: Wireless
-    receiveFrequencyId: BasicDevice
-  - type: WirelessNetworkConnection
-    range: 200
-  - type: DeviceLinkSink
-    ports:
-    - Trigger
-    - Toggle
-    - On
-    - Off
-  - type: AutoShootGun
-  - type: GunSignalControl
   - type: StaticPrice
     price: 1500
   - type: Repairable # Frontier
     doAfterDelay: 3 # Frontier
+
+# SCM-start
+- type: entity
+  id: ShuttleGunBase
+  parent: SCMStationaryGunBase
+  abstract: true
+  components:
+  - type: FireControllable
+# SCM-end
 
 # ---- Laser weapon branch ----
 # naming: LSE (Laser) + conventional power + suffix (c for PowerCage, e for wired energy) + Name
@@ -372,7 +368,6 @@
   - type: ApcPowerReceiver # Frontier
     powerLoad: 1500 # Frontier
     # Mono Start
-  - type: FireControllable
   - type: ShipGunClass
     shipClass: Superlight
   - type: RadarBlip

@@ -7,7 +7,7 @@
   - BallisticArtillery
   - BallisticArtilleryTier2HP
   suffix: Medium, T2
-  description: Launches magnetically contained balls of plasma at targets. Can be remotely activated, or linked up to a GCS.
+  description: Launches magnetically contained balls of plasma at targets. Fired from a console. # SCM
   components:
   # SCM-start: contextual guidebook route.
   - type: GuideHelp
@@ -301,7 +301,7 @@
   - BallisticArtilleryCartridge # SCM: BallisticArtilleryUnanchorableCartridge > BallisticArtilleryCartridge
   - BallisticArtilleryTier2HP
   suffix: Medium, T2
-  description: Launches EMP projectiles at ships, disabling systems with powerful electromagnetic pulses. Ideal for non-lethal engagements and can be remotely activated or linked to a GCS.
+  description: Launches EMP projectiles at ships, disabling systems with powerful electromagnetic pulses. Ideal for non-lethal engagements. Fired from a console. # SCM
   components:
   # SCM-start: contextual guidebook route.
   - type: GuideHelp
@@ -447,7 +447,7 @@
   - BallisticArtilleryUnanchorable # SCM: BallisticArtillery > BallisticArtilleryUnanchorable
   - BallisticArtilleryTier5HP
   suffix: Station, T5
-  description: Aetherion Dynamics' most iconic supercapital battery. Fires enormous ionized gas projectiles that melt through the toughest ship armor. Can be remotely activated or linked to a GCS.
+  description: Aetherion Dynamics' most iconic supercapital battery. Fires enormous ionized gas projectiles that melt through the toughest ship armor. Fired from a console. # SCM
   components:
   # SCM-start: contextual guidebook route.
   - type: GuideHelp

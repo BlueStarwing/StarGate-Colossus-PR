@@ -1,9 +1,24 @@
 - type: entity
   id: ShotgunTrap
-  parent: [ShuttleGunBase]
+  parent: SCMStationaryGunBase # SCM
   name: shotgun trap
   description: A makeshift 4-gauge shotgun hooked up to a remote signaler.
   components:
+  # SCM-start
+  - type: DeviceNetwork
+    deviceNetId: Wireless
+    receiveFrequencyId: BasicDevice
+  - type: WirelessNetworkConnection
+    range: 200
+  - type: DeviceLinkSink
+    ports:
+    - Trigger
+    - Toggle
+    - On
+    - Off
+  - type: AutoShootGun
+  - type: GunSignalControl
+  # SCM-end
   - type: Fixtures
     fixtures:
       fix1:

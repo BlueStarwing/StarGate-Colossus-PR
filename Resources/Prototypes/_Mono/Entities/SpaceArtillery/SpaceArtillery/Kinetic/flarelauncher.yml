@@ -22,7 +22,7 @@
   - type: AmmoCounter
   - type: WirelessNetworkConnection
     range: 700
-  - type: GunSignalControl
+  # SCM: No signal trigger.
   - type: Gun
     muzzleFlash: SCMMuzzleFlashFlare # SCM
     fireRate: 3

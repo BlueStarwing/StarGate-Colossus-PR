@@ -8,7 +8,7 @@
   - BallisticArtilleryCartridge
   - BallisticArtilleryTier4HP
   suffix: Large, T4
-  description: A main battery with dual barrels, delivering rapid, punishing salvos at extreme range. Fires 130x820mm auto shells with slightly reduced brute strength. Can be remotely activated or linked up to a GCS.
+  description: A main battery with dual barrels, delivering rapid, punishing salvos at extreme range. Fires 130x820mm auto shells with slightly reduced brute strength. Fired from a console. # SCM
   components:
   # SCM-start: contextual guidebook route.
   - type: GuideHelp
@@ -27,7 +27,7 @@
   - type: AmmoCounter
   - type: WirelessNetworkConnection
     range: 500
-  - type: GunSignalControl
+  # SCM: No signal trigger.
   - type: Fixtures
     fixtures:
       fix1:
@@ -158,7 +158,7 @@
   - type: AmmoCounter
   - type: WirelessNetworkConnection
     range: 500
-  - type: GunSignalControl
+  # SCM: No signal trigger.
   - type: Fixtures
     fixtures:
       fix1:
@@ -257,7 +257,7 @@
   - BallisticArtilleryCartridge
   - BallisticArtilleryTier4HP
   suffix: Large, T4
-  description: A single-barrel, heavy artillery cannon designed for cruisers, delivering massive impact with each long-range shot. Can be remotely activated or linked up to a GCS.
+  description: A single-barrel, heavy artillery cannon designed for cruisers, delivering massive impact with each long-range shot. Fired from a console. # SCM
   components:
   # SCM-start: contextual guidebook route.
   - type: GuideHelp
@@ -276,7 +276,7 @@
   - type: AmmoCounter
   - type: WirelessNetworkConnection
     range: 500
-  - type: GunSignalControl
+  # SCM: No signal trigger.
   - type: Fixtures
     fixtures:
       fix1:

@@ -3294,19 +3294,9 @@ entities:
   entities:
   - uid: 191
     components:
-    - type: MetaData
-      name: Fire!
     - type: Transform
       pos: 1.7379119,15.897662
       parent: 1
-    - type: DeviceLinkSource
-      linkedPorts:
-        161:
-        - Left: On
-        - Left: Trigger
-        - Right: On
-        - Right: Trigger
-        - Middle: Off
 - proto: VendingMachineCigs
   entities:
   - uid: 517
