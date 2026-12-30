@@ -15,6 +15,7 @@ using Content.Server.AlertLevel; // Mono
 using Content.Server.Station.Systems; // Mono
 using Content.Server._Mono.NuclearWar.Components; // Mono
 using Content.Shared.GameTicking.Components;
+using Content.Shared.Buckle.Components; // SCM
 using Content.Shared.Camera;
 using Content.Shared.CCVar;
 using Content.Shared.Damage;
@@ -79,6 +80,7 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
     [Dependency] private AtmosphereSystem _atmosphere = default!;
 
     private EntityQuery<FlammableComponent> _flammableQuery;
+    private EntityQuery<StrapComponent> _strapQuery; // SCM
     private EntityQuery<PhysicsComponent> _physicsQuery;
     private EntityQuery<ProjectileComponent> _projectileQuery;
     private EntityQuery<StackComponent> _stackQuery; // Mono
@@ -135,6 +137,7 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
         InitVisuals();
 
         _flammableQuery = GetEntityQuery<FlammableComponent>();
+        _strapQuery = GetEntityQuery<StrapComponent>(); // SCM
         _physicsQuery = GetEntityQuery<PhysicsComponent>();
         _projectileQuery = GetEntityQuery<ProjectileComponent>();
         _stackQuery = GetEntityQuery<StackComponent>(); // Mono
@@ -148,6 +151,7 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
 
     private void OnReset(RoundRestartCleanupEvent ev)
     {
+        _microQueue.Clear(); // SCM
         _explosionQueue.Clear();
         _queuedExplosions.Clear();
         if (_activeExplosion != null)

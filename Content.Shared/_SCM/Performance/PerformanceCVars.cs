@@ -92,6 +92,12 @@ public sealed class PerformanceCVars
         CVarDef.Create("wg.explosion_wall_share", 0.1f, CVar.SERVERONLY);
     // SCM-end
 
+    // SCM-start
+    /// <summary>Maximum outward speed from blast knockback in tiles per second. Zero disables mob pushes.</summary>
+    public static readonly CVarDef<float> ExplosionMobMaxSpeed =
+        CVarDef.Create("scm.explosion.mob_max_speed", 10f, CVar.SERVERONLY);
+    // SCM-end
+
     public static readonly CVarDef<bool> MicroExplosions =
         CVarDef.Create("scm.battle_load.micro_explosions", true, CVar.SERVERONLY);
 
