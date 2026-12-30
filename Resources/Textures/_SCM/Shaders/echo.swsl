@@ -1,0 +1,160 @@
+// SCM - This file is licensed under AGPLv3.
+// Copyright (c) 2026 SCM Contributors. See AGPLv3.txt.
+light_mode unshaded;
+
+#include "/Textures/_FarHorizons/Shaders/shader_utils.swsl"
+#include "/Textures/_FarHorizons/Shaders/StarSystem/planet_rings.swsl"
+const highp float g_MinVariance = 0.0;
+#include "/Shaders/Internal/shadow_cast_shared.swsl"
+uniform sampler2D fovDepth;
+uniform bool useFov;
+uniform highp vec2 starWorldPos;
+uniform highp float starRadius;
+uniform highp vec3 starColor;
+uniform highp float starLuminosity;
+uniform highp float rotationAngle;
+uniform highp vec2 viewportMin;
+uniform highp vec2 viewportSize;
+uniform highp vec2 parallaxCenter;
+uniform highp vec2 fovOrigin; // SCM
+uniform highp float parallaxFactor;
+uniform highp float solarRadiusFactor;
+uniform highp float scopePixelWidth; // SCM
+
+// Keep the central cavity undisturbed. The two shock fronts encounter
+// a dense wall on one side and open out into thinner gas on the other.
+highp vec3 echoEjecta(highp vec2 p, highp float r, highp float pixel, highp float age) {
+    highp vec2 flow = p / sqrt(0.009 + r * r);
+    highp vec2 drift = vec2(sin(TIME * 0.057), cos(TIME * 0.041));
+    highp vec2 q = p + vec2(0.045, -0.024);
+    highp float radius = length(q * vec2(0.89, 1.24)) + 0.13 * q.x * q.y;
+    highp float ridge = noise(q * 2.45 + vec2(5.1, 3.2) + 0.055 * drift);
+    highp float depth = fbm(q.yx * 3.4 - 0.15 * flow + vec2(3.2, 1.5) - 0.06 * drift);
+
+    const highp float cavity = 0.39;
+    highp float outer = smoothstep(cavity, 0.66, r);
+    highp float billow = 0.0;
+    if (r > cavity) {
+        billow = noise(q * vec2(1.6, 1.92) + vec2(8.1, 4.7) + 0.032 * drift);
+        radius += outer * (0.31 * billow + 0.19 * ridge - 0.155 * q.x + 0.15 * q.y * q.y);
+    }
+    highp float shock = radius - 0.91 + 0.11 * ridge + 0.13 * depth;
+    if (shock >= 0.34) {
+        return vec3(0.0);
+    }
+
+    highp float cloud = fbm(q * 6.7 + vec2(depth, ridge) * 0.64 + drift * 0.13);
+    highp vec2 folds = q.yx * 18.5 + vec2(shock, -shock) * 8.0 + vec2(cloud, depth) * 0.79;
+    highp float lace = noise(folds + drift * 0.22);
+    highp float thread = 0.0;
+    if (pixel < 0.009) {
+        highp vec2 strands = q * 49.0 + vec2(lace, cloud) * 0.91 + folds * 0.73;
+        thread = noise(strands) * (1.0 - smoothstep(0.002, 0.009, pixel));
+        if (pixel < 0.003) {
+            thread += 0.69 * noise(q.yx * 139.0 + folds + vec2(thread, lace)) * (1.0 - smoothstep(0.0007, 0.003, pixel));
+        }
+        if (pixel < 0.0013) {
+            thread += 0.43 * noise(q * 375.0 + vec2(cloud, thread) * 1.3) * (1.0 - smoothstep(0.00032, 0.0013, pixel));
+        }
+    }
+
+    highp float grit = 0.030 * lace + 0.015 * thread;
+    highp float rim = shock + 0.092 * cloud + grit;
+    highp float inner = radius - 0.66 + 0.18 * depth - 0.115 * ridge + 0.13 * cloud - grit;
+    highp float thick = 0.004 + 1.22 * pixel;
+    highp float knots = exp(2.35 * cloud + 1.23 * lace + 0.88 * thread);
+    highp float breakout = smoothstep(-0.15, 0.50, 0.21 + depth - 0.50 * ridge + 0.17 * p.x);
+    highp float shell = exp(-abs(rim) / thick) * 0.85 + exp(-abs(rim) * 21.0) * 0.36;
+    highp float curtain = exp(-abs(inner) / (thick * 1.4)) + 0.48 * exp(-abs(inner) * 11.0);
+    highp float vapor = exp(-abs(shock + 0.19) * 5.6) * knots;
+    highp float gaps = smoothstep(-0.49, 0.20, ridge + 0.60 * depth + 0.46 * cloud + 0.35 * p.y);
+    highp float fire = shell * (0.035 + breakout) * knots;
+    highp float oxygen = curtain * (1.025 - breakout) * sqrt(knots);
+    if (r > cavity) {
+        highp float exposure = smoothstep(-0.31, 0.37, 0.65 * billow + 0.9 * depth + 0.23 * cloud - q.y);
+        highp float wall = smoothstep(-0.39, 0.36, q.x + 1.3 * q.y + 0.45 * billow + 0.42 * cloud);
+        highp float edge = smoothstep(cavity, 0.55, r);
+        fire *= mix(1.0, (0.11 + 1.93 * exposure) * wall, outer);
+        oxygen *= mix(1.0, (0.5 - 0.45 * exposure) * wall, edge);
+        vapor *= mix(1.0, wall, edge);
+
+        // Project folded sheets across the broken shell. The folds share its fine turbulence.
+        highp float sheet = q.y + 0.36 * q.x + 0.30 * depth + 0.14 * cloud + 0.16 * ridge - 0.18;
+        highp float fold = 0.51 * (q.x - q.y) - 0.11 + 0.285 * billow + 0.34 * depth + 0.19 * cloud;
+        highp float cord = q.y + 0.12 * q.x + 0.15 * ridge + 0.14 * depth + 0.067 * cloud + 0.59;
+        highp float wisp = 0.51 * q.y - 0.39 * q.x + 0.10 * depth + 0.056 * cloud - 0.17 * ridge - 0.34;
+
+        highp float cool = 0.41 * exp(-abs(sheet) * 6.0) + 1.14 * exp(-abs(sheet + grit) / (thick * 1.3));
+        highp float hot = exp(-abs(fold - 0.8 * grit) / thick) + 0.28 * exp(-abs(fold + 0.052 * lace) * 17.0);
+        highp float filament = exp(-abs(cord + 0.45 * grit) / (thick * 0.72)) + 0.35 * exp(-abs(cord + 0.048 * cloud) * 19.0);
+        highp float fray = smoothstep(-0.2, 0.2, depth + 0.56 * cloud);
+        cool += 0.51 * exp(-abs(wisp + 0.43 * grit) / (thick * 0.70)) * (0.18 + 0.82 * fray);
+
+        oxygen += cool * edge * sqrt(knots);
+        fire += (hot * knots + filament * (0.32 + 0.56 * sqrt(knots))) * outer;
+        fire *= mix(1.0, 0.37 + 0.63 * wall, edge);
+    }
+
+    highp vec3 gas = vec3(1.00, 0.185, 0.047) * fire + vec3(0.055, 0.64, 0.83) * oxygen;
+    gas += mix(vec3(0.022, 0.080, 0.17), vec3(0.17, 0.025, 0.025), breakout) * vapor;
+
+    // The tilted ejecta put the blue wisps in front of the copper sheets.
+    // Only the existing gas scatters light, at its own extra path length.
+    highp float z = dot(p, vec2(-0.67, 0.24)) + 0.24 * depth + 0.043 * cloud + 0.27 * outer * billow;
+    highp float delay = sqrt(r * r + z * z) - z;
+    highp float lag = age - 0.037 - 0.349 * delay;
+    highp float echo = smoothstep(-0.027, 0.005, lag) * (1.0 - smoothstep(0.82, 1.0, age));
+    highp float tail = exp(-(11.0 + 2.8 * cloud) * max(0.0, lag));
+    // Compress the brightest knots so detail survives the passing flash.
+    highp float scatter = fire + oxygen + 0.093 * vapor;
+    highp vec3 glint = vec3(0.53, 0.81, 1.0) * (0.52 + 6.0 * tail) * scatter;
+    gas += (echo * tail / (1.0 + 1.64 * scatter)) * (3.4 * gas + glint);
+    return gas * (0.065 + 0.935 * gaps) * (1.0 - smoothstep(0.065, 0.34, shock));
+}
+
+void fragment() {
+    highp vec2 worldPos = viewportMin + UV * viewportSize;
+    if (useFov) {
+        if (doesOcclude(worldPos - fovOrigin, fovDepth, 0.25, 0.0)) {
+            discard;
+        }
+    }
+    highp vec2 center = starWorldPos + (parallaxCenter - starWorldPos) * (1.0 - parallaxFactor);
+    highp float radius = max(starRadius * solarRadiusFactor, 0.001);
+    highp vec2 p = (worldPos - center) / radius;
+    highp float r = length(p);
+    if (r > 1.44) {
+        discard;
+    }
+
+    bool onScope = solarRadiusFactor == 1.0;
+    // SCM-start
+    highp float pixel = onScope && scopePixelWidth > 0.0
+        ? scopePixelWidth : max(0.0001, viewportSize.y * SCREEN_PIXEL_SIZE.y / radius);
+    // SCM-end
+    highp vec2 axis = vec2(cos(rotationAngle), sin(rotationAngle));
+    highp vec2 q = vec2(dot(p, axis), dot(p, vec2(-axis.y, axis.x)));
+    highp float age = fract(TIME / 24.0);
+    highp float pulse = smoothstep(0.0, 0.021, age) * (1.0 - smoothstep(0.021, 0.12, age));
+    highp vec3 light = echoEjecta(q, r, pixel, age);
+    highp float glow = 0.016 * exp(-4.2 * r) + 0.32 * exp(-32.0 * r);
+    light += starColor * starColor * glow;
+    if (pulse > 0.0) {
+        highp float flash = 11.0 * exp(-46.0 * r) + 0.57 * exp(-10.5 * r);
+        light += vec3(0.54, 0.86, 1.0) * flash * pulse;
+    }
+    if (r < 0.07) {
+        highp vec2 crust = q * 240.0 + vec2(TIME * 0.094, 0.0);
+        highp float cracks = fbm(crust) * (1.0 - smoothstep(0.0007, 0.004, pixel));
+        highp float core = 1.0 - smoothstep(0.011, 0.012 + pixel, r);
+        highp float heat = exp(-109.0 * r + cracks * (0.12 + 0.91 * core));
+        light += starColor * starColor * core * (0.72 + 1.4 * heat);
+        light += vec3(0.91, 0.97, 1.0) * (1.25 + 3.0 * pulse) * heat * (1.0 - smoothstep(0.03, 0.07, r));
+    }
+
+    highp vec3 emission = (1.0 - exp(-light)) * (1.0 - smoothstep(1.20, 1.42, r));
+    // Match the 8-bit alpha stored by the target before unpremultiplying.
+    highp float alpha = min(1.0, 1.45 * max(max(emission.r, emission.g), emission.b));
+    alpha = ceil(255.0 * alpha) / 255.0;
+    COLOR = vec4(emission / max(alpha, 0.0001), alpha);
+}

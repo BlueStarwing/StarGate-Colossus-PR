@@ -214,8 +214,13 @@ public sealed partial class ShipRepairSystem : SharedShipRepairSystem
             AddComp(ghost, sprite);
             var ent = (ghost, sprite);
 
-            // Prototype components are not attached to any entity.
+            // SCM-start
+            // AddComp can resolve an RSI that the prototype hasn't preloaded.
+            var loadedRsi = sprite.BaseRSI;
             _sprite.CopySprite((EntityUid.Invalid, specSprite), ent);
+            if (sprite.BaseRSI == null && loadedRsi != null)
+                _sprite.SetBaseRsi(ent, loadedRsi);
+            // SCM-end
 
             if (proto.TryComp<IconSmoothComponent>(out var specSmooth, Factory))
             {

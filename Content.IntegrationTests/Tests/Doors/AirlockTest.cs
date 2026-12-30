@@ -6,6 +6,7 @@ using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
+using Robust.UnitTesting.Pool; // SCM
 
 namespace Content.IntegrationTests.Tests.Doors
 {
@@ -109,6 +110,92 @@ namespace Content.IntegrationTests.Tests.Doors
 
             await pair.CleanReturnAsync();
         }
+
+        // SCM-start
+        [Test]
+        public async Task ReversingAfterPartialTransitionUpdatesCollision()
+        {
+            await using var pair = await PoolManager.GetServerClient();
+            var server = pair.Server;
+            var doors = server.System<DoorSystem>();
+            var map = await pair.CreateTestMap();
+            EntityUid uid = default;
+            DoorComponent door = null;
+            PhysicsComponent body = null;
+
+            await server.WaitPost(() =>
+            {
+                uid = server.EntMan.SpawnAttachedTo("Airlock", new EntityCoordinates(map.Grid.Owner, 0.5f, 0.5f));
+                door = server.EntMan.GetComponent<DoorComponent>(uid);
+                body = server.EntMan.GetComponent<PhysicsComponent>(uid);
+                door.OpenTimeTwo = System.TimeSpan.FromSeconds(0.5);
+                doors.StartOpening(uid);
+            });
+
+            await PoolManager.WaitUntil(server, () => door.State == DoorState.Opening && door.Partial);
+            Assert.That(body.CanCollide, Is.False);
+            Assert.That(door.NextStateChange, Is.EqualTo(server.Timing.CurTime + door.OpenTimeTwo).Within(server.Timing.TickPeriod));
+            await server.WaitPost(() => doors.StartClosing(uid));
+            await PoolManager.WaitUntil(server, () => door.State == DoorState.Closed);
+            Assert.That(body.CanCollide, Is.True);
+
+            await server.WaitPost(() => doors.StartOpening(uid));
+            await PoolManager.WaitUntil(server, () => door.State == DoorState.Open);
+            await server.WaitPost(() => doors.StartClosing(uid));
+            await PoolManager.WaitUntil(server, () => door.State == DoorState.Closing && door.Partial);
+            Assert.That(body.CanCollide, Is.True);
+            await server.WaitPost(() => doors.StartOpening(uid));
+            await PoolManager.WaitUntil(server, () => door.State == DoorState.Open);
+            Assert.That(body.CanCollide, Is.False);
+            await pair.CleanReturnAsync();
+        }
+
+        [Test]
+        public async Task OpenDoorStaysPassableAfterPvsReentry()
+        {
+            await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+            var (server, client) = pair;
+            var map = await pair.CreateTestMap();
+            var transform = server.System<SharedTransformSystem>();
+            var doors = server.System<DoorSystem>();
+            var center = new EntityCoordinates(map.Grid.Owner, 0.5f, 0.5f);
+            EntityUid viewer = default;
+            EntityUid uid = default;
+
+            await server.WaitPost(() =>
+            {
+                server.CfgMan.SetCVar(Robust.Shared.CVars.NetPVS, true);
+                viewer = server.EntMan.SpawnAttachedTo("MobHuman", center.Offset(new Vector2(2, 0)));
+                server.PlayerMan.SetAttachedEntity(pair.Player!, viewer);
+                uid = server.EntMan.SpawnAttachedTo("BlastDoorOpen", center);
+            });
+
+            await pair.RunTicksSync(15);
+            var clientDoor = pair.ToClientUid(uid);
+            var body = client.EntMan.GetComponent<PhysicsComponent>(clientDoor);
+            var door = client.EntMan.GetComponent<DoorComponent>(clientDoor);
+            Assert.That(body.CanCollide, Is.False);
+
+            await server.WaitPost(() => doors.SetNextStateChange(uid, System.TimeSpan.FromSeconds(2)));
+            await pair.RunTicksSync(5);
+            Assert.That(door.NextStateChange, Is.Not.Null);
+            await server.WaitPost(() => doors.SetNextStateChange(uid, null));
+            await pair.RunTicksSync(5);
+            Assert.That(door.NextStateChange, Is.Null);
+
+            await server.WaitPost(() => transform.SetCoordinates(viewer, center.Offset(new Vector2(64, 0))));
+            await pair.RunTicksSync(20);
+            var doorTransform = client.EntMan.GetComponent<TransformComponent>(clientDoor);
+            Assert.That(doorTransform.ParentUid, Is.EqualTo(EntityUid.Invalid));
+
+            await server.WaitPost(() => transform.SetCoordinates(viewer, center.Offset(new Vector2(2, 0))));
+            await pair.RunTicksSync(20);
+            Assert.That(doorTransform.Anchored, Is.True);
+            Assert.That(door.State, Is.EqualTo(DoorState.Open));
+            Assert.That(body.CanCollide, Is.False);
+            await pair.CleanReturnAsync();
+        }
+        // SCM-end
 
         [Test]
         public async Task AirlockBlockTest()

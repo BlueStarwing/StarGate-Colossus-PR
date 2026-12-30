@@ -122,12 +122,21 @@ namespace Content.Server.NPC.Pathfinding
             // SCM-end
             _stopwatch.Restart();
             var amount = Math.Min(PathTickLimit, _pathRequests.Count);
-            var results = ArrayPool<PathResult>.Shared.Rent(amount);
-
             WgHoldForGround(amount); // WOLFGATE(Planets): requests across unbuilt planet ground wait for it
 
-            Parallel.For(0, amount, options, i =>
+            // SCM-start
+            if (amount == 0)
+                return;
+
+            var results = ArrayPool<PathResult>.Shared.Rent(amount);
+            if (amount == 1)
+                ProcessRequest(0);
+            else
+                Parallel.For(0, amount, options, ProcessRequest);
+
+            void ProcessRequest(int i)
             {
+                // SCM-end
                 // SCM-start: cancelled requests must also leave the queue while waiting for terrain.
                 if (_pathRequests[i].Cancellation.IsCancellationRequested)
                 {
@@ -171,7 +180,7 @@ namespace Content.Server.NPC.Pathfinding
                     results[i] = PathResult.NoPath;
                     throw;
                 }
-            });
+            } // SCM
 
             var offset = 0;
 
@@ -198,8 +207,21 @@ namespace Content.Server.NPC.Pathfinding
                         // Don't use RemoveSwap because we still want to try and process them in order.
                         _pathRequests.RemoveAt(resultIndex);
                         offset--;
-                        path.Tcs.SetResult(result);
-                        SendRoute(path);
+                        // SCM-start
+                        try
+                        {
+                            path.Tcs.SetResult(result);
+                            SendRoute(path);
+                        }
+                        finally
+                        {
+                            if (path.Search is { } search)
+                            {
+                                path.Search = null;
+                                _searchPool.Return(search);
+                            }
+                        }
+                        // SCM-end
                         break;
                     default:
                         throw new NotImplementedException();
@@ -290,7 +312,8 @@ namespace Content.Server.NPC.Pathfinding
             return true;
         }
 
-        public async Task<PathResultEvent> GetRandomPath(
+        // SCM-start
+        public Task<PathResultEvent> GetRandomPath(
             EntityUid entity,
             float maxRange,
             CancellationToken cancelToken,
@@ -298,7 +321,7 @@ namespace Content.Server.NPC.Pathfinding
             PathFlags flags = PathFlags.None)
         {
             if (!TryComp(entity, out TransformComponent? start))
-                return new PathResultEvent(PathResult.NoPath, new List<PathPoly>());
+                return Task.FromResult(new PathResultEvent(PathResult.NoPath, new List<PathPoly>()));
 
             var layer = 0;
             var mask = 0;
@@ -309,13 +332,9 @@ namespace Content.Server.NPC.Pathfinding
             }
 
             var request = new BFSPathRequest(maxRange, limit, start.Coordinates, flags, layer, mask, cancelToken);
-            var path = await GetPath(request);
-
-            if (path.Result != PathResult.Path)
-                return new PathResultEvent(PathResult.NoPath, new List<PathPoly>());
-
-            return new PathResultEvent(PathResult.Path, path.Path);
+            return GetPath(request);
         }
+        // SCM-end
 
         /// <summary>
         /// Gets the estimated distance from the entity to the target node.
@@ -351,7 +370,8 @@ namespace Content.Server.NPC.Pathfinding
             return distance;
         }
 
-        public async Task<PathResultEvent> GetPath(
+        // SCM-start
+        public Task<PathResultEvent> GetPath(
             EntityUid entity,
             EntityUid target,
             float range,
@@ -360,13 +380,13 @@ namespace Content.Server.NPC.Pathfinding
         {
             if (!TryComp(entity, out TransformComponent? xform) ||
                 !TryComp(target, out TransformComponent? targetXform))
-                return new PathResultEvent(PathResult.NoPath, new List<PathPoly>());
+                return Task.FromResult(new PathResultEvent(PathResult.NoPath, new List<PathPoly>()));
 
             var request = GetRequest(entity, xform.Coordinates, targetXform.Coordinates, range, cancelToken, flags);
-            return await GetPath(request);
+            return GetPath(request);
         }
 
-        public async Task<PathResultEvent> GetPath(
+        public Task<PathResultEvent> GetPath(
             EntityUid entity,
             EntityCoordinates start,
             EntityCoordinates end,
@@ -375,13 +395,13 @@ namespace Content.Server.NPC.Pathfinding
             PathFlags flags = PathFlags.None)
         {
             var request = GetRequest(entity, start, end, range, cancelToken, flags);
-            return await GetPath(request);
+            return GetPath(request);
         }
 
         /// <summary>
         /// Gets a path in a thread-safe way.
         /// </summary>
-        public async Task<PathResultEvent> GetPathSafe(
+        public Task<PathResultEvent> GetPathSafe(
             EntityUid entity,
             EntityCoordinates start,
             EntityCoordinates end,
@@ -390,13 +410,13 @@ namespace Content.Server.NPC.Pathfinding
             PathFlags flags = PathFlags.None)
         {
             var request = GetRequest(entity, start, end, range, cancelToken, flags);
-            return await GetPath(request, true);
+            return GetPath(request, true);
         }
 
         /// <summary>
         /// Asynchronously gets a path.
         /// </summary>
-        public async Task<PathResultEvent> GetPath(
+        public Task<PathResultEvent> GetPath(
             EntityCoordinates start,
             EntityCoordinates end,
             float range,
@@ -407,8 +427,9 @@ namespace Content.Server.NPC.Pathfinding
         {
             // Don't allow the caller to pass in the request in case they try to do something with its data.
             var request = new AStarPathRequest(start, end, flags, range, layer, mask, cancelToken);
-            return await GetPath(request);
+            return GetPath(request);
         }
+        // SCM-end
 
         /// <summary>
         /// Raises the pathfinding result event on the entity when finished.
@@ -663,10 +684,15 @@ namespace Content.Server.NPC.Pathfinding
                 polys.Add(GetDebugPoly(poly));
             }
 
-            foreach (var (poly, value) in request.CostSoFar)
+            // SCM-start
+            if (request.Search is { } search)
             {
-                costs.Add(GetDebugPoly(poly), value);
+                foreach (var (poly, value) in search.CostSoFar)
+                {
+                    costs.Add(GetDebugPoly(poly), value);
+                }
             }
+            // SCM-end
 
             var msg = new PathRouteMessage(polys, costs);
 

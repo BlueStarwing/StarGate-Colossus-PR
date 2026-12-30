@@ -119,7 +119,7 @@ public sealed partial class RadarBlipSystem : EntitySystem
         _paletteIndex.Clear();
     }
 
-    private void OnBlipShutdown(EntityUid blipUid, RadarBlipComponent component, ComponentShutdown args)
+    private void OnBlipShutdown(EntityUid blipUid, RadarBlipComponent component, ref ComponentShutdown args) // SCM
     {
         // SCM-start: was sent to every player on the server for every deleted shell and missile
         if (_radarViewers.Count == 0)

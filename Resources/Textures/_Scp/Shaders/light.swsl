@@ -2,8 +2,6 @@ uniform sampler2D SCREEN_TEXTURE;
 uniform mediump float base_haze;
 uniform mediump float hueta_divisor;
 
-const mediump vec3 weights = vec3(0.2, 0.0625, 0.0375); // SCM
-
 // Function to adjust alpha
 mediump float adjustAlpha(lowp vec4 background) {
     mediump float avgColor = dot(background.rgb, vec3(0.3333));
@@ -19,8 +17,10 @@ mediump vec4 addHaze(lowp vec4 color, lowp float intensity) {
 }
 
 // Function to perform enhanced blur calculation
-mediump vec4 enhancedBlur(lowp vec2 offset, lowp vec2 uv, lowp vec2 frag, mediump float weight) { // SCM
-    mediump vec4 bsample = texture2D(TEXTURE, uv + offset * TEXTURE_PIXEL_SIZE) * weight; // SCM
+// SCM-start
+mediump vec4 enhancedBlur(lowp vec2 offset, lowp vec2 uv, lowp vec2 frag, mediump float weight) {
+    mediump vec4 bsample = texture2D(TEXTURE, uv + offset * TEXTURE_PIXEL_SIZE) * weight;
+    // SCM-end
     bsample = addHaze(bsample, base_haze);
     bsample.a *= adjustAlpha(zTextureSpec(SCREEN_TEXTURE, (frag + offset) * SCREEN_PIXEL_SIZE));
     return bsample;
@@ -33,8 +33,8 @@ void fragment() {
         discard;
     }
 
-    mediump vec3 offsetBase = vec3(1.0, 0.0, -1.0);
     // SCM-start
+    mediump vec3 offsetBase = vec3(1.0, 0.0, -1.0);
     mediump vec2 offsets[8];
     offsets[0] = offsetBase.xy;
     offsets[1] = -offsetBase.xy;
@@ -45,7 +45,7 @@ void fragment() {
     offsets[6] = offsetBase.zx;
     offsets[7] = offsetBase.zz;
 
-    mediump vec4 sum = enhancedBlur(vec2(0.0), UV.xy, FRAGCOORD.xy, weights.x);
+    mediump vec4 sum = enhancedBlur(vec2(0.0), UV.xy, FRAGCOORD.xy, 0.2);
     // SCM-end
 
     mediump vec4 bsample;
@@ -53,10 +53,13 @@ void fragment() {
 
     for (int i = 0; i < 2; i++) {
         floatstep += 1.0;
+        mediump float weight = i == 0 ? 0.0625 : 0.0375; // SCM
 
         for (int j = 0; j < 8; j++) {
-            mediump vec2 offset = offsets[j] * floatstep; // SCM
-            bsample = enhancedBlur(offset, UV.xy, FRAGCOORD.xy, weights[i + 1]); // SCM
+            // SCM-start
+            mediump vec2 offset = offsets[j] * floatstep;
+            bsample = enhancedBlur(offset, UV.xy, FRAGCOORD.xy, weight);
+            // SCM-end
             sum += bsample;
         }
     }

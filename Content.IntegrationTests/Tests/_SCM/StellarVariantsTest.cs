@@ -30,6 +30,14 @@ public sealed class StellarVariantsTest
         ("StarSupernova", "Супернова"), ("StarGalaxy", "Галактика") // SCM
     };
 
+    // SCM-start
+    // These three stars are selected manually and stay out of the random pool.
+    private static readonly (string Id, string Name)[] AllVariants =
+    [
+        .. Variants, ("StarDyson", "Ковчег"), ("StarEcho", "Эхо"), ("StarWolfRayet", "Феникс")
+    ];
+    // SCM-end
+
     [Test]
     public async Task VariantsKeepNamesAndSupportTheirRenderers()
     {
@@ -43,7 +51,7 @@ public sealed class StellarVariantsTest
             foreach (var removed in new[] { "TypeAStar", "TypeBStar" })
                 Assert.That(prototypes.HasIndex<StarTypePrototype>(removed), Is.False);
             var stars = pair.Server.System<ServerStarSystem>();
-            foreach (var variant in Variants)
+            foreach (var variant in AllVariants) // SCM
             {
                 foreach (var layout in new[] { "SystemKyphrus", "WGSystemKyphrus" })
                 {
@@ -94,7 +102,16 @@ public sealed class StellarVariantsTest
                 ("rotationAngle", "Float"), ("useFov", "Bool"), ("fovDepth", "Sampler2D"),
                 ("protostarGlowStrength", "Float"), ("protostarFlowSpeed", "Float"),
                 ("starRadius", "Float"), ("protostarCoreScale", "Float"));
-            foreach (var variant in Variants)
+            // SCM-start: world instances must reset the uniform left by the last navigation draw.
+            foreach (var id in new[] { "GalaxyStar", "EchoStar", "DysonStar", "WolfRayetStar" })
+            {
+                var prototype = prototypes.Index<ShaderPrototype>(id);
+                AssertUniforms(prototype, ("scopePixelWidth", "Float"));
+                var defaults = (IDictionary?) typeof(ShaderPrototype).GetField("_params", PrivateInstance)!.GetValue(prototype);
+                Assert.That(defaults?["scopePixelWidth"], Is.EqualTo(0f), $"{id} must reset the scanner pixel width");
+            }
+            // SCM-end
+            foreach (var variant in AllVariants) // SCM
             {
                 var star = new Star(prototypes.Index<StarTypePrototype>(variant.Id), prototypes);
                 var lensing = variant.Id.StartsWith("BlackHole", StringComparison.Ordinal);
@@ -108,7 +125,7 @@ public sealed class StellarVariantsTest
                     ("ringsColor3", "Vec3"), ("useFov", "Bool"), ("fovDepth", "Sampler2D"));
                 // SCM-start
                 if (variant.Id == "StarGalaxy")
-                    AssertUniforms(prototype, ("scopePixelWidth", "Float"), ("fovOrigin", "Vec2"),
+                    AssertUniforms(prototype, ("fovOrigin", "Vec2"),
                         ("parallaxFactor", "Float"), ("solarRadiusFactor", "Float"), ("noise_tex", "Sampler2D"));
                 // SCM-end
                 if (lensing)

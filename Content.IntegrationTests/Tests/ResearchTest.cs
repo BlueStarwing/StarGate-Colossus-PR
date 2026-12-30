@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 // SCM-start
 using Content.Server._SCM.Research;
+using Content.Server.Power.Components;
 using Content.Server.Research.Disk;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -32,6 +33,7 @@ public sealed class ResearchTest
             {
                 server.System<SharedMapSystem>().SetTile(map.Grid, map.Grid.Comp, new Vector2i(x, 0), map.Tile.Tile);
                 var uid = em.SpawnEntity("ResearchAndDevelopmentServer", new EntityCoordinates(map.Grid, x + 0.5f, 0.5f));
+                em.GetComponent<ApcPowerReceiverComponent>(uid).Powered = true;
                 var magnet = em.GetComponent<ResearchServerMagnetComponent>(uid);
                 magnet.MagnetEnabled = true;
                 magnet.DisableAt = server.Timing.CurTime + magnet.ActiveDuration;

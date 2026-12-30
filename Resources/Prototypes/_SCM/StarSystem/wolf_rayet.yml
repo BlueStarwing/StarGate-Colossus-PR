@@ -1,0 +1,16 @@
+- type: starType
+  id: StarWolfRayet
+  name: Феникс
+  shader: WolfRayetStar
+  solarMass: 0.62
+  color: '#A9DDFF'
+  rotation: -0.47
+
+- type: shader
+  id: WolfRayetStar
+  kind: source
+  path: "/Textures/_SCM/Shaders/wolf_rayet.swsl"
+  params:
+    parallaxFactor: 0.05
+    solarRadiusFactor: 64.0
+    scopePixelWidth: 0.0 # SCM

@@ -64,8 +64,11 @@ public sealed partial class CableSystem : EntitySystem
         var ev = new CableAnchorStateChangedEvent(uid, args.Transform, args.Detaching); // SCM
         RaiseLocalEvent(uid, ref ev);
 
-        if (args.Anchored)
-            return; // huh? it wasn't anchored?
+        // SCM-start
+        // Splitting or merging grids temporarily unanchors the cable without removing the floor.
+        if (args.Anchored || args.Reanchoring)
+            return;
+        // SCM-end
 
         // anchor state can change as a result of deletion (detach to null).
         // We don't want to spawn an entity when deleted.

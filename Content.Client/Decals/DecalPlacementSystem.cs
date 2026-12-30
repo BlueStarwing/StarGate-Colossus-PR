@@ -116,7 +116,7 @@ public sealed partial class DecalPlacementSystem : EntitySystem
                 _placing = false;
                 return true;
             // SCM-start
-            }, true), typeof(PlacementManager))
+            }, true), typeof(PlacementSystem)) // SCM
             .BindBefore(EngineKeyFunctions.EditorCancelPlace, new PointerStateInputCmdHandler(
             (session, coords, uid) =>
             {
@@ -142,7 +142,7 @@ public sealed partial class DecalPlacementSystem : EntitySystem
                 _erasing = false;
 
                 return true;
-            }, true), typeof(PlacementManager)).Register<DecalPlacementSystem>(); // SCM
+            }, true), typeof(PlacementSystem)).Register<DecalPlacementSystem>(); // SCM
 
         SubscribeLocalEvent<FillActionSlotEvent>(OnFillSlot);
         SubscribeLocalEvent<PlaceDecalActionEvent>(OnPlaceDecalAction);

@@ -73,8 +73,11 @@ public sealed partial class AutomationSystem : EntitySystem
     {
         // force collision events so machines can react to objects getting unanchored
         // should get reset after a tick due to collision wake
-        if (!args.Anchored)
+        // SCM-start
+        // PVS detach and temporary reanchoring must preserve CanCollide (e.g. open doors).
+        if (!args.Anchored && !args.Detaching && !args.Reanchoring)
             _physics.WakeBody(ent);
+        // SCM-end
     }
 
     private void OnPrototypesReloaded(PrototypesReloadedEventArgs args)

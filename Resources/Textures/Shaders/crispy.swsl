@@ -347,10 +347,16 @@ void fragment()
     product = blendLinearBurn(product, edges, 0.6);
     // SCM-start
 #ifdef HAS_VARYING_ATTRIBUTE
-    product = blendOverlay(product, browning3 * snoise(floor(UV * 50.0 + 0.5)), 0.2);
+    // Match ANGLE's round at half-cell boundaries.
+    highp vec2 cell = UV * 50.0;
+    highp vec2 lower = floor(cell);
+    highp vec2 midpoint = lower + 0.5;
+    highp vec2 grainCell = lower + vec2(greaterThan(cell, midpoint))
+        + vec2(equal(cell, midpoint)) * mod(lower, 2.0);
 #else
-    product = blendOverlay(product, browning3 * snoise(round(UV * 50.0)), 0.2);
+    highp vec2 grainCell = round(UV * 50.0);
 #endif
+    product = blendOverlay(product, browning3 * snoise(grainCell), 0.2);
     // SCM-end
 
     COLOR = vec4(product, base.a);

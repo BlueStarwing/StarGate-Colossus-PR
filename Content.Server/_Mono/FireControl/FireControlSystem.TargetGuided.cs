@@ -126,7 +126,7 @@ public sealed partial class FireControlSystem
     /// <summary>
     /// Cleanup guided missiles when they're destroyed
     /// </summary>
-    private void OnGuidedMissileShutdown(EntityUid uid, TargetGuidedComponent component, ComponentShutdown args)
+    private void OnGuidedMissileShutdown(EntityUid uid, TargetGuidedComponent component, ref ComponentShutdown args) // SCM
     {
         _activeMissiles.Remove(uid);
     }

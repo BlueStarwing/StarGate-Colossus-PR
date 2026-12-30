@@ -58,6 +58,11 @@ public sealed partial class NPCSteeringComponent : Component
     [AutoPausedField]
     public TimeSpan LastStuckTime;
 
+    // SCM-start
+    internal TimeSpan NextStuckRepath;
+    internal EntityCoordinates LastStuckRepathPosition;
+    // SCM-end
+
     public const float StuckDistance = 1f;
 
     /// <summary>
@@ -87,6 +92,18 @@ public sealed partial class NPCSteeringComponent : Component
     /// Current path we're following to our coordinates.
     /// </summary>
     [ViewVariables] public Queue<PathPoly> CurrentPath = new();
+
+    // SCM-start
+    public void SetPath(List<PathPoly> nodes)
+    {
+        CurrentPath.Clear();
+        CurrentPath.EnsureCapacity(nodes.Count);
+        foreach (var node in nodes)
+        {
+            CurrentPath.Enqueue(node);
+        }
+    }
+    // SCM-end
 
     /// <summary>
     /// End target that we're trying to move to.

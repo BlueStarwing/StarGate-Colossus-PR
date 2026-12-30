@@ -843,7 +843,7 @@ public abstract partial class SharedStorageSystem : EntitySystem
     }
     // End Frontier: cherry-pick upstream#37075
 
-    private void OnBoundUIAttempt(BoundUserInterfaceMessageAttempt args)
+    private void OnBoundUIAttempt(ref BoundUserInterfaceMessageAttempt args) // SCM
     {
         if (args.UiKey is not StorageComponent.StorageUiKey.Key ||
             _openStorageLimit == -1 ||
@@ -1348,14 +1348,28 @@ public abstract partial class SharedStorageSystem : EntitySystem
             }
         }
 
+        // SCM-start
+        // A storage fill can try hundreds of positions. Shapes are stable during this one search.
+        var occupied = new List<Box2i>(storageEnt.Comp.StoredItems.Count);
+        foreach (var (uid, stored) in storageEnt.Comp.StoredItems)
+        {
+            if (uid != itemEnt.Owner && _itemQuery.TryGetComponent(uid, out var item))
+                occupied.AddRange(ItemSystem.GetAdjustedItemShape((uid, item), stored));
+        }
+
+        var shapes = new List<IReadOnlyList<Box2i>>(4);
         for (var y = storageBounding.Bottom; y <= storageBounding.Top; y++)
         {
             for (var x = storageBounding.Left; x <= storageBounding.Right; x++)
             {
+                var index = 0;
                 for (var angle = startAngle; angle <= Angle.FromDegrees(360 - startAngle); angle += Math.PI / 2f)
                 {
                     var location = new ItemStorageLocation(angle, (x, y));
-                    if (ItemFitsInGridLocation(itemEnt, storageEnt, location))
+                    if (index == shapes.Count)
+                        shapes.Add(ItemSystem.GetAdjustedItemShape(itemEnt, location.Rotation, Vector2i.Zero));
+
+                    if (FitsAt(shapes[index++], location.Position))
                     {
                         storageLocation = location;
                         return true;
@@ -1365,6 +1379,25 @@ public abstract partial class SharedStorageSystem : EntitySystem
         }
 
         return false;
+
+        bool FitsAt(IReadOnlyList<Box2i> shape, Vector2i position)
+        {
+            for (var i = 0; i < shape.Count; i++)
+            {
+                var box = shape[i].Translated(position);
+                for (var y = box.Bottom; y <= box.Top; y++)
+                {
+                    for (var x = box.Left; x <= box.Right; x++)
+                    {
+                        if (!storageEnt.Comp.Grid.Contains(x, y) || occupied.Contains(x, y))
+                            return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+        // SCM-end
     }
 
     /// <summary>

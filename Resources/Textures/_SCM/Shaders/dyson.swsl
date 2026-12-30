@@ -1,0 +1,671 @@
+// SCM - This file is licensed under AGPLv3.
+// Copyright (c) 2026 SCM Contributors. See AGPLv3.txt.
+light_mode unshaded;
+
+#include "/Textures/_FarHorizons/Shaders/shader_utils.swsl"
+#include "/Textures/_FarHorizons/Shaders/StarSystem/planet_rings.swsl"
+const highp float g_MinVariance = 0.0;
+#include "/Shaders/Internal/shadow_cast_shared.swsl"
+uniform sampler2D fovDepth;
+uniform bool useFov;
+uniform highp vec2 starWorldPos;
+uniform highp float starRadius;
+uniform highp vec3 starColor;
+uniform highp float starLuminosity;
+uniform highp float rotationAngle;
+uniform highp vec2 viewportMin;
+uniform highp vec2 viewportSize;
+uniform highp vec2 parallaxCenter;
+uniform highp vec2 fovOrigin; // SCM
+uniform highp float parallaxFactor;
+uniform highp float solarRadiusFactor;
+uniform highp float scopePixelWidth; // SCM
+
+highp vec2 arkRotate(highp vec2 p, highp float turn) {
+    highp float c = cos(turn);
+    highp float s = sin(turn);
+    return vec2(p.x * c - p.y * s, p.x * s + p.y * c);
+}
+
+const highp float arkPhi = 1.618034;
+const highp float arkHalfEdge = 0.2017741;
+
+// Clip the view ray against the 16 pairs of opposite faces of a truncated
+// icosahedron. Only the two hits need shading, even through an open bay.
+void arkClip(highp vec4 pos, highp vec4 dir, highp float limit, inout highp vec2 hit) {
+    highp vec4 inv = 1.0 / max(abs(dir), vec4(0.000001));
+    highp vec4 origin = pos * (step(vec4(0.0), dir) * 2.0 - 1.0);
+    highp vec4 nearSide = (limit - origin) * inv;
+    highp vec4 farSide = (limit + origin) * inv;
+    hit.x = min(hit.x, min(min(nearSide.x, nearSide.y), min(nearSide.z, nearSide.w)));
+    hit.y = min(hit.y, min(min(farSide.x, farSide.y), min(farSide.z, farSide.w)));
+}
+
+highp vec4 arkDiagonals(highp vec3 p) {
+    highp float total = p.x + p.y + p.z;
+    return vec4(total - 2.0 * p, total);
+}
+
+highp vec2 arkSpan(highp vec3 p, highp vec3 dir) {
+    highp vec2 hit = vec2(1.0);
+    highp vec3 u = p.yzx, v = dir.yzx;
+    highp vec3 w = p.zxy, k = dir.zxy;
+    arkClip(vec4(u + arkPhi * w, 0.0), vec4(v + arkPhi * k, 0.0), 1.7865285, hit);
+    arkClip(vec4(u - arkPhi * w, 0.0), vec4(v - arkPhi * k, 0.0), 1.7865285, hit);
+    arkClip(arkDiagonals(p), arkDiagonals(dir), 1.5847544, hit);
+    arkClip(vec4(arkPhi * u + 0.618034 * w, 0.0), vec4(arkPhi * v + 0.618034 * k, 0.0), 1.5847544, hit);
+    arkClip(vec4(arkPhi * u - 0.618034 * w, 0.0), vec4(arkPhi * v - 0.618034 * k, 0.0), 1.5847544, hit);
+    return hit;
+}
+
+// A junction is the point one third along an original icosahedron edge.
+// Recover its two endpoints and an oriented frame directly from the hit.
+highp vec3 arkJunction(highp vec3 p, out highp vec3 along) {
+    highp vec3 octant = step(vec3(0.0), p) * 2.0 - 1.0;
+    highp vec3 a = vec3(0.0, 1.0, arkPhi) * octant;
+    highp vec3 b = vec3(1.0, arkPhi, 0.0) * octant;
+    highp vec3 c = vec3(arkPhi, 0.0, 1.0) * octant;
+    if (dot(p, b) > dot(p, a)) {
+        highp vec3 swapAB = a;
+        a = b;
+        b = swapAB;
+    }
+    if (dot(p, c) > dot(p, a)) {
+        b = a;
+        a = c;
+    } else if (dot(p, c) > dot(p, b)) {
+        b = c;
+    }
+    highp vec3 reflected = a * (step(vec3(1.5), abs(a)) * 2.0 - 1.0);
+    if (dot(p, reflected) > dot(p, b)) {
+        b = reflected;
+    }
+    along = 0.5 * (b - a);
+    return (2.0 * a + b) * arkHalfEdge;
+}
+
+highp float arkSeed(highp vec3 address) {
+    highp vec3 cell = floor(address * 32.0 + 0.5);
+    highp float key = dot(cell, vec3(13.0, 29.0, 47.0));
+    return fract(key * 0.01731 + 0.331);
+}
+
+highp float arkFill(highp float distanceToEdge, highp float aa) {
+    return 1.0 - smoothstep(-aa, aa, distanceToEdge);
+}
+
+highp float arkBox(highp vec2 q, highp vec2 halfSize) {
+    highp vec2 d = abs(q) - halfSize;
+    return max(d.x, d.y);
+}
+
+// Docks grow out from the load-bearing joints. The asymmetric cut-outs
+// separate the enclosed decks from the unfinished cantilevers.
+highp vec4 arkDock(highp vec2 pos, highp float seed, highp float aa, highp vec3 sky,
+    highp vec2 sunward, highp vec3 reflected) {
+    highp float scale = 0.048 + 0.147 * smoothstep(0.30, 0.85, seed);
+    if (dot(pos, pos) > scale * scale * 1.028) {
+        return vec4(0.0);
+    }
+    highp vec2 q = pos / scale;
+    highp float width = aa / scale;
+    highp float profileSeed = fract(seed * 19.71);
+    if (profileSeed > 0.50) {
+        q.y = -q.y;
+        sunward.y = -sunward.y;
+    }
+    highp float design = fract(seed * 13.41);
+    highp float trim = fract(seed * 8.67);
+    highp float y = abs(q.y + 0.06);
+    highp float row = floor(q.y * 12.0 + 0.5);
+    highp float random = fract(seed * 31.0 + row * 0.618);
+    highp float bay = abs(q.y * 12.0 - row);
+    highp float cap = 0.44 + 0.29 * trim - 0.44 * max(0.0, -q.x - 0.21);
+    highp float side = 0.32 + 0.19 * profileSeed - 0.71 * max(0.0, y - 0.24);
+    highp float hull = max(max(-q.x - 0.64, q.x - side), y - cap);
+    highp float wing = arkBox(q - vec2(-0.04, -0.41), vec2(0.73, 0.089));
+    highp float boom = max(q.x - 0.29 - 0.64 * random, max(-q.x, (bay - 0.031 - 0.33 * random * random) / 12.0));
+    boom = max(boom, max(y - 0.45, 0.08 - y));
+    highp float mast = arkBox(q - vec2(-0.073, 0.41), vec2(0.019, 0.35 + 0.18 * profileSeed));
+    highp float bridge = arkBox(q - vec2(-0.24, 0.53), vec2(0.077, 0.20));
+    if (design < 0.32) {
+        // Long, open slipway with a crane above it.
+        hull = max(hull, -arkBox(q - vec2(-0.49, 0.12), vec2(0.33, 0.117)));
+        wing = min(wing, arkBox(q - vec2(-0.48, 0.32), vec2(0.33, 0.043)));
+    } else if (design < 0.67) {
+        // Stepped habitat and side galleries.
+        hull = max(abs(q.x + 0.12) - 0.49 + 0.54 * y, y - 0.63);
+        hull = min(hull, arkBox(q + vec2(0.37, 0.17), vec2(0.19, 0.29)));
+        wing = arkBox(q - vec2(0.06, 0.006), vec2(0.68, 0.055));
+        bridge = arkBox(q - vec2(0.18, 0.285), vec2(0.29, 0.076));
+        boom = max(boom, q.y + 0.13);
+    } else {
+        // A broad shield remnant on the sunward side of the junction.
+        hull = max(abs(q.y - 0.21 * q.x) - (0.32 - 0.61 * q.x), abs(q.x + 0.125) - 0.52);
+        hull = max(hull, -q.y - 0.59);
+        wing = arkBox(q + vec2(0.49, 0.05), vec2(0.06, 0.72));
+        bridge = arkBox(q - vec2(0.26, 0.11), vec2(0.31, 0.069));
+        boom = max(boom, y - 0.22);
+    }
+    highp vec2 rivet = hash(floor(q * vec2(38.0, 76.0)) + floor(103.0 * seed));
+    hull += 0.037 * (random - 0.5) + 0.0065 * rivet.x;
+    // Launch rails taper in two stages and carry narrow, offset outriggers.
+    highp float pier = arkBox(q - vec2(0.40, 0.15), vec2(0.37, 0.068 - 0.059 * q.x));
+    highp float yard = max(arkBox(q + vec2(0.18, 0.23), vec2(0.31, 0.38)), -q.x - 0.55 - 0.51 * q.y);
+    hull = min(hull, yard);
+    highp float frame = min(min(boom, wing), min(min(mast, pier), bridge));
+    highp float outline = min(hull, frame);
+    highp float cover = arkFill(outline, width);
+    if (cover <= 0.0) {
+        return vec4(0.0);
+    }
+
+    // Large hull plates, staggered strips of cladding and much smaller
+    // service blocks have independent albedo and self-shadowing.
+    highp vec2 uv = q + vec2(seed * 13.0, seed * 29.0);
+    highp vec2 tile = uv * vec2(4.0, 7.0);
+    tile.x += floor(tile.y) * 0.417;
+    highp vec2 sampleA = hash(floor(tile));
+    highp vec2 cell = fract(tile);
+    highp float wear = noise(uv * 7.0) + 0.52 * noise(uv * 24.0);
+    highp float deck = arkBox(q - vec2(-0.028, -0.086), vec2(0.27, 0.145));
+    highp float raised = arkFill(deck, width);
+    highp float shadow = arkFill(arkBox(q - vec2(-0.028, -0.086) + 0.086 * sunward, vec2(0.31, 0.145)), width);
+    highp float value = 0.78 + 0.24 * sampleA.x + 0.41 * wear + 0.22 * dot(q, sunward);
+    value *= 1.0 - 0.88 * max(0.0, shadow - raised);
+    value *= mix(0.41, 1.0, arkFill(hull, width));
+    value += 0.46 * raised;
+    highp float resolve = 1.0 - smoothstep(0.016, 0.058, width);
+    highp vec3 lights = vec3(0.0);
+    if (resolve > 0.0) {
+        highp vec2 blocks = uv * vec2(12.0, 33.0);
+        blocks.x += floor(blocks.y) * 0.37;
+        highp vec2 panel = hash(floor(blocks));
+        highp vec2 part = fract(blocks);
+        highp float seam = arkFill(min(cell.x, cell.y * 0.65) - 0.016, width * 3.6);
+        highp float recess = arkFill(min(part.x * 2.0, part.y) - 0.16, width * 22.0);
+        highp float lip = arkFill(0.88 - part.y, width * 23.0);
+        highp vec2 bevel = mix(1.0 - part, part, step(vec2(0.0), sunward));
+        highp vec2 edges = smoothstep(vec2(0.86), vec2(0.98), bevel);
+        lights += reflected * dot(edges, abs(sunward)) * (0.032 + 0.026 * panel.x) * resolve;
+        value *= 1.0 + resolve * (0.27 * panel.x - 0.56 * seam - 0.37 * recess + 0.31 * lip + 0.083 * rivet.y);
+        highp float lamp = arkFill(arkBox(part - vec2(0.55), vec2(0.17, 0.068)), width * 19.0);
+        highp float lit = smoothstep(0.73, 0.98, panel.y + sampleA.y * 0.32);
+        lights += mix(vec3(0.29, 0.52, 0.64), vec3(0.85, 0.81, 0.67), step(0.61, panel.x)) * lit * lamp * resolve * (0.60 + 0.40 * panel.x);
+    }
+    // Raised spine and scattered service lights on the shaded side.
+    highp float spine = arkBox(q + vec2(0.031, 0.122), vec2(0.33, 0.022));
+    value *= 1.0 - 0.54 * arkFill(spine, width);
+    value += 0.39 * arkFill(abs(q.y + 0.097) + max(0.0, abs(q.x) - 0.36) - 0.006, width);
+    highp vec2 corridor = q + vec2(0.074, 0.31);
+    highp float overhang = max(arkBox(corridor, vec2(0.35, 0.10)), dot(corridor, vec2(0.54, -1.0)) - 0.15);
+    value *= 1.0 - 0.43 * arkFill(overhang, width);
+    value += 0.81 * arkFill(abs(overhang) - 0.008, width) * step(0.0, corridor.y);
+    highp float tower = arkBox(q - vec2(0.036, 0.134), vec2(0.043, 0.21));
+    value *= 1.0 - 0.53 * arkFill(tower, width);
+    value += 0.67 * arkFill(abs(tower) - 0.006, width) * step(0.04, q.x);
+    highp float windows = arkFill(arkBox(corridor - vec2(-0.02, 0.039), vec2(0.19, 0.005)), width);
+    windows *= smoothstep(0.18, 0.46, abs(fract(q.x * 37.0) - 0.5)) * (0.53 + 0.43 * rivet.x);
+    lights += vec3(0.34, 0.62, 0.79) * windows * resolve;
+    highp float pin = max(0.0, rivet.y - 0.949) * 3.65;
+    lights += vec3(0.39, 0.68, 0.93) * pin * resolve;
+    // The projected direction to the star changes with the joint's orbit.
+    highp float facing = smoothstep(-0.15, 0.45, dot(q, sunward));
+    highp float bevelLight = arkFill(-outline - 0.016, width) * (0.034 + 1.28 * facing);
+    highp float wrap = 1.0 - smoothstep(0.0, 0.083, -outline);
+    lights += reflected * (bevelLight + wrap * (0.014 + 0.086 * facing)) * (0.76 + 0.24 * sampleA.y);
+    highp float beacon = length(q - vec2(-0.07, 0.74 + 0.18 * profileSeed));
+    highp float blink = smoothstep(0.76, 1.0, cos(TIME * 2.6 + seed * 43.0));
+    lights += vec3(1.0, 0.065, 0.033) * arkFill(beacon - 0.022, width) * (0.22 + 0.78 * blink);
+    lights += vec3(0.42, 0.17, 0.074) * blink * exp(-beacon * 24.0);
+    return vec4(sky * max(0.06, value) + lights, cover);
+}
+
+highp vec4 arkShell(highp vec3 p, highp vec3 dir, highp float pixel, highp float back, highp vec3 reflected) {
+    highp vec3 rail;
+    highp vec3 joint = arkJunction(p, rail);
+    highp vec3 up = cross(joint, rail) / 0.9794321;
+    highp vec3 right = cross(up, joint);
+    highp vec3 delta = p - joint;
+    highp vec2 uv = vec2(dot(delta, right), dot(delta, up));
+    highp vec3 spur = -0.5520677 * right + 0.809017 * (uv.y < 0.0 ? -up : up) - arkHalfEdge * joint;
+    highp vec3 arm = dot(delta, spur) > dot(delta, rail) ? spur : rail;
+    highp float along = dot(delta, arm);
+    highp vec3 offset = delta - arm * along;
+    highp float dist = length(offset);
+    // Each bay is indexed from its midpoint, so plating meets across joints.
+    highp float run = arkHalfEdge - along;
+    highp float facing = abs(dot(joint, dir));
+    highp float aa = min(0.026, pixel * (0.50 + 0.30 / max(facing, 0.18)));
+    highp float seed = arkSeed(joint);
+    highp float block = arkSeed(joint + arm * arkHalfEdge);
+    highp float width = 0.0078 + 0.0058 * block;
+    highp float clipping = block < 0.14 ? along - 0.035 - block * 0.49 : -1.0;
+    highp float brace = 1.0 - smoothstep(0.034, 0.081, along);
+    highp float rim = 1.0 - facing;
+    width *= 1.0 + 1.03 * brace;
+    highp vec3 sunward = dir * (1.0 - 2.0 * back);
+    highp float keyLight = smoothstep(-0.25, 0.96, dot(p, vec3(0.80, 0.60, 0.0)));
+    highp float cold = 0.54 + 0.37 * seed + 0.12 * rim + 0.50 * keyLight;
+    highp vec3 steel = vec3(0.014, 0.022, 0.034) * cold;
+    highp vec3 blue = vec3(0.37, 0.57, 0.73);
+    highp vec4 surface = vec4(0.0);
+    highp float reach = block > 0.50 ? 0.084 : width;
+    if (dist < reach + aa && clipping < aa) {
+        highp float seam = abs(fract(run * 32.0) - 0.5);
+        highp float band = arkFill(seam - 0.050, 18.0 * aa);
+        highp float fraction = dist / width;
+        highp float core = 1.0 - smoothstep(0.15, 0.49, fraction);
+        highp float closeup = 1.0 - smoothstep(0.0014, 0.006, aa);
+        highp float incidence = abs(dot(arm, dir));
+        highp float light = back * (0.10 + 0.37 * block) + rim * rim * 0.054;
+        highp vec2 plate = hash(floor(vec2(run * 101.0, fraction * 3.0)) + 37.0 * block);
+        highp float bevel = smoothstep(0.0, 0.54, dot(offset, sunward) / width);
+        highp float edge = smoothstep(0.58, 0.95, fraction);
+        highp vec3 color = steel * (0.88 - 0.56 * core) + blue * light;
+        color *= 1.0 - 0.51 * band + (0.29 * plate.x + 0.19 * plate.y) * closeup;
+        color += reflected * edge * (0.012 + 0.85 * bevel + 0.056 * incidence) * (1.0 - 0.70 * band);
+        highp float beam = arkFill(max(clipping, dist - width), aa);
+        surface = vec4(color, beam);
+        if (block > 0.50 && abs(run) < 0.159) {
+            // The directed span is continuous through the midpoint of the spar.
+            highp float orientation = sign(dot(arm, vec3(0.31, 0.73, 0.59)));
+            highp float side = dot(offset, cross(arm, joint)) * orientation;
+            highp float u = run * orientation;
+            highp float depth = 0.023 + 0.033 * fract(17.2 * block);
+            highp vec2 panelId = hash(vec2(floor(u * 82.0), floor(block * 173.0)));
+            highp float lengthwise = fract(block * 26.4);
+            highp float span = depth + (0.34 - 0.29 * lengthwise) * (u - 0.052) + 0.0042 * panelId.x;
+            span = min(span, 0.157 - u);
+            highp float cut = max(side - span, max(0.007 - side, -0.084 - u));
+            highp float deck = abs(side - 0.017 - 0.16 * u) - 0.0021;
+            highp float trench = abs(u - side * (0.83 - lengthwise) - 0.074 * lengthwise) - 0.004;
+            highp float mask = min(max(cut, -trench), max(deck, abs(u - 0.025) - 0.10));
+            highp float seamU = abs(fract(u * 82.0) - 0.5);
+            highp float slot = arkFill(0.39 - seamU, 39.0 * aa) * closeup;
+            highp float flange = arkFill(abs(side - 0.019) - 0.0015, aa);
+            highp float exposure = back * (0.088 + 0.036 * panelId.y) + 0.028 * keyLight;
+            highp vec3 panel = (steel * 0.63 + blue * exposure) * (0.93 + 0.34 * panelId.y);
+            highp float jointShade = 0.22 + 0.78 * smoothstep(0.011, 0.029, side);
+            panel *= jointShade * (1.0 - 0.66 * slot + 0.31 * plate.y * closeup);
+            panel += reflected * flange * (0.055 + 0.024 * panelId.x) * (1.0 - slot) * closeup;
+            highp float rimLight = arkFill(-mask - 0.0012, aa);
+            panel += reflected * rimLight * (0.024 + 0.47 * bevel) * (0.71 + 0.29 * panelId.y);
+            surface = compositeOver(surface, vec4(panel, arkFill(mask, aa)));
+        }
+    }
+    if (dot(uv, uv) < 0.039) {
+        highp vec3 sky = steel + blue * (0.008 + 0.14 * back + 0.023 * rim * rim);
+        highp vec2 lightDir = vec2(dot(right, sunward), dot(up, sunward));
+        highp vec4 dock = arkDock(uv, seed, aa, sky, lightDir, reflected);
+        surface = compositeOver(surface, dock);
+    }
+    return surface;
+}
+
+// Section through a torn panel, girder or collector. Keep the same fracture
+// at both ends of the extrusion and on the star-facing bevel.
+highp float arkSection(highp vec2 q, highp float kind, highp vec2 variation) {
+    highp float cut = q.x + q.y * variation.y * 0.69;
+    highp float thickness = 0.12 + 0.24 * abs(variation.x);
+    highp float crack = 0.019 * sin(q.y * 42.0 + 13.0 * variation.x) + 0.009 * sin(99.0 * q.y);
+    highp float plate = max(abs(cut) - 0.56 + crack, abs(q.y) - thickness + 0.12 * q.x);
+    if (kind < -0.46) {
+        // Sheared spar and part of the angled web supporting it.
+        highp vec2 web = vec2(q.x + 0.27, q.y + 0.17);
+        highp float brace = arkBox(vec2(web.x + 1.17 * web.y, web.y), vec2(0.054, 0.17));
+        plate = min(arkBox(q, vec2(0.63 + 0.16 * variation.y, 0.062)), brace);
+        plate = min(plate, arkBox(q + vec2(0.19, 0.019), vec2(0.17, 0.11)));
+        highp float bay = abs(fract(4.0 * q.x) - 0.5);
+        highp float webCut = max(bay - 0.31, abs(q.y) - 0.026);
+        plate = max(plate, min(0.53 - abs(q.x), -webCut));
+    } else if (kind < 0.05) {
+        // Shards cleaved along a diagonal seam.
+        plate = max(plate, q.y + 0.55 * q.x - 0.033 + crack);
+        plate = max(plate, -0.40 - q.x + 0.68 * q.y);
+    } else if (kind < 0.63) {
+        highp float notch = abs(cut - 0.33 * variation.x) + 0.36 * q.y;
+        plate = max(plate, 0.012 - notch + crack);
+        plate = max(plate, abs(q.x - 0.58 * q.y) - 0.63);
+    } else {
+        highp float rail = arkBox(q, vec2(0.77, 0.047));
+        highp float fins = arkBox(q + vec2(0.18, 0.17), vec2(0.34, 0.16));
+        fins = max(fins, -q.y - 0.29 - 0.105 * sin(19.0 * floor(5.5 * q.x) + variation.y));
+        fins = max(fins, abs(fract(5.5 * q.x) - 0.5) * 0.18 - 0.052);
+        plate = min(rail, fins);
+    }
+    return plate;
+}
+
+// Raised plate edges, recessed seams and the exposed cross section are
+// resolved only on nearby metal. Filter sub-pixel fittings into the base tone.
+highp vec3 arkPlating(highp vec2 q, highp vec2 sunward, highp float kind, highp float seed,
+    highp float aa, highp float edge, highp float side) {
+    highp vec2 scale = vec2(5.0, 9.0);
+    highp vec2 uv = q * scale + seed;
+    uv.x += 0.36 * floor(uv.y);
+    highp vec2 panel = hash(floor(uv));
+    highp vec2 local = fract(uv);
+    highp vec2 border = min(local, 1.0 - local) / scale;
+    highp float seam = min(border.x, border.y);
+    highp float groove = arkFill(seam - 0.007, aa);
+    highp float lip = arkFill(abs(seam - 0.014) - 0.005, aa);
+    highp float facing = dot(step(vec2(0.5), local) * 2.0 - 1.0, sunward);
+    highp float wear = noise(q * vec2(13.0, 44.0) + seed);
+    highp float steel = 0.65 + 0.26 * panel.x + 0.16 * wear + 0.22 * panel.y;
+    highp float ridge = abs(q.y + (kind > 0.05 ? 0.055 : 0.0));
+    steel *= 1.0 - 0.69 * groove;
+    steel += 0.42 * lip * max(0.0, facing);
+    steel *= 1.0 - 0.71 * arkFill(abs(ridge - 0.038) - 0.018, aa);
+    steel += 0.94 * arkFill(ridge - 0.016, aa);
+    highp vec3 metal = vec3(0.045, 0.086, 0.134) * max(0.04, steel);
+    if (kind >= 0.63 && q.y < -0.05) {
+        highp float cell = smoothstep(0.01, 0.025 + aa, seam);
+        metal = mix(metal, vec3(0.004, 0.017, 0.049) * (1.0 + panel.y * 0.72), cell);
+    }
+    highp float bolt = arkFill(length(border - vec2(0.027)) - 0.007, aa);
+    metal += vec3(0.14, 0.22, 0.29) * bolt * (1.0 - smoothstep(0.009, 0.029, aa));
+    highp float layers = 0.56 + 0.19 * wear + 0.25 * sin(61.0 * q.x + 38.0 * q.y + seed);
+    highp vec3 cut = vec3(0.006, 0.011, 0.018) + vec3(0.22, 0.43, 0.59) * layers * edge;
+    return mix(metal, cut, side);
+}
+
+// The orbit carries whole fragments. Only the metal turns in the local frame.
+highp vec4 arkShard(highp vec2 xy, highp float turn, highp float pitch, highp float scale,
+    highp float pixel, highp float seed) {
+    highp vec2 plane = vec2(xy.x, xy.y / pitch);
+    highp float orbitRadius = length(plane);
+    highp float span = pixel * scale / sqrt(pitch);
+    if (orbitRadius < 0.97 || orbitRadius > 1.378 || span >= 0.46) {
+        return vec4(0.0);
+    }
+    highp vec2 orbit = arkRotate(plane, -turn);
+    highp vec2 grid = orbit * scale + seed;
+    highp vec2 cell = floor(grid);
+    highp vec2 id = hash(cell);
+    highp float pick = fract(dot(id, vec2(5.37, 9.83)));
+    if (pick > 0.56) {
+        return vec4(0.0);
+    }
+    highp vec2 variation = hash(cell + vec2(17.2, 6.8));
+    highp float size = 0.14 + 0.264 * id.x * id.x;
+    highp vec2 center = vec2(0.5) + variation * (0.464 - size);
+    highp vec2 local = fract(grid) - center;
+    highp float distanceSq = dot(local, local) / (size * size);
+    if (distanceSq >= 1.0) {
+        return vec4(0.0);
+    }
+    // Test the center, not the fragment's pixels, to keep torn edges intact.
+    highp vec2 anchor = (cell + center - seed) / scale;
+    highp float track = length(anchor);
+    highp float density = smoothstep(1.015, 1.073, track) * (1.0 - smoothstep(1.14, 1.338, track));
+    highp float aa = max(0.001, span * 0.57 / size);
+    if (pick >= density * 0.556 || aa >= 0.83) {
+        return vec4(0.0);
+    }
+    highp float knots = smoothstep(-0.49, 0.47, noise(anchor * 2.8));
+    if (pick >= density * (0.065 + 0.49 * knots)) {
+        return vec4(0.0);
+    }
+    highp float spin = 3.14 * variation.x + turn * (1.1 + 4.7 * variation.y);
+    highp vec2 q = arkRotate(local, spin) / size;
+    highp vec2 sunward = arkRotate(-anchor / track, spin);
+    highp float roll = sin(turn * (1.3 + variation.x) + 5.2 * id.x);
+    q.y *= 1.08 + 0.20 * roll;
+    highp float detail = 1.0 - smoothstep(0.045, 0.17, aa);
+    highp vec2 depth = vec2(0.047 * variation.x, 0.069 + 0.025 * roll) * detail;
+    highp float face = arkSection(q, id.y, variation);
+    highp float profile = face;
+    if (detail > 0.0 && face > -aa) {
+        profile = min(face, arkSection(q - depth, id.y, variation));
+    }
+    if (profile >= aa) {
+        return vec4(0.0);
+    }
+    highp float coverage = arkFill(profile, aa) * (1.0 - smoothstep(0.26, 0.83, aa));
+    coverage *= 1.0 - smoothstep(0.69, 1.0, distanceSq);
+    highp float bevel = max(0.025, aa);
+    highp float lit = 0.0;
+    if (face > -1.48 * bevel) {
+        highp float probe = arkSection(q + sunward * bevel, id.y, variation);
+        lit = smoothstep(0.0, bevel, probe - face);
+    }
+    highp float edge = lit * smoothstep(-1.48 * bevel, 0.0, face);
+    highp float flash = smoothstep(0.963, 1.0, abs(sunward.y)) * (0.25 + 0.75 * abs(roll));
+    highp vec3 metal = vec3(0.021, 0.043, 0.069) * (0.71 + 0.42 * id.y);
+    highp float side = smoothstep(-aa, aa, face) * detail;
+    if (detail > 0.0) {
+        highp vec3 plating = arkPlating(q, sunward, id.y, 13.0 * variation.y, aa, lit, side);
+        metal = mix(metal, plating, detail);
+    }
+    highp vec3 glint = mix(vec3(0.47, 0.78, 1.0), vec3(0.94, 0.96, 1.0), abs(variation.x));
+    metal += glint * (edge * 0.88 + flash * 0.17 + 0.025 * abs(id.x)) * (1.0 - 0.89 * side);
+    return vec4(metal, coverage);
+}
+
+// Sample the tilted volume on planes at fixed view depths. The lattice stays
+// isotropic, even where we see the orbits nearly edge-on.
+highp float arkMistNoise(highp vec3 p) {
+    highp vec3 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    highp float cell = dot(floor(p), vec3(1.0, 157.0, 419.0));
+    highp vec4 key = cell + vec4(0.0, 1.0, 157.0, 158.0);
+    highp vec4 a = fract(key * 0.1031);
+    highp vec4 b = fract((key + 419.0) * 0.1031);
+    a *= a + 33.33;
+    b *= b + 33.33;
+    highp vec4 v = mix(fract(2.0 * a * a), fract(2.0 * b * b), f.z);
+    highp vec2 row = mix(v.xy, v.zw, f.y);
+    return mix(row.x, row.y, f.x);
+}
+
+highp vec4 arkDust(highp vec2 xy, highp float turn, highp float pixel) {
+    // Cull rays that cannot reach the dusty band at any sampled depth.
+    highp float r2 = dot(xy, xy);
+    highp vec2 bounds = max(vec2(0.0), abs(xy.y) * 0.8 + vec2(-0.204, 0.204)) / 0.6;
+    if (r2 + bounds.x * bounds.x >= 1.39 * 1.39 || r2 + bounds.y * bounds.y <= 0.81 * 0.81) {
+        return vec4(0.0);
+    }
+    highp float layer = floor(-xy.y * (0.8 / (0.6 * 0.17)));
+    highp vec2 spin = vec2(cos(turn), sin(turn));
+    highp vec2 current = vec2(cos(turn * 0.91), sin(turn * 0.91));
+    highp vec3 drift = vec3(sin(turn * 3.73), -cos(turn * 3.73), sin(turn * 2.41));
+    // Fade each octave from ten to four pixels per cell before it can shimmer.
+    highp float footprint = pixel * (5.7 * 2.72);
+    highp float wisps = 1.0 - smoothstep(0.10, 0.25, footprint * 2.67);
+    highp float fine = 1.0 - smoothstep(0.10, 0.25, footprint * 8.3);
+    highp float moteWeight = 0.32 * (1.0 - smoothstep(0.10, 0.25, footprint * 25.4));
+    highp vec3 light = vec3(0.0);
+    highp float opacity = 0.0;
+    for (highp int i = 0; i < 4; i++) {
+        highp float z = (layer + 2.0 - float(i)) * 0.17;
+        highp vec2 plane = vec2(xy.x, 0.6 * xy.y - 0.8 * z);
+        highp float height = 0.8 * xy.y + 0.6 * z;
+        highp float track = sqrt(r2 + z * z);
+        highp float envelope = (1.0 - smoothstep(0.0, 0.204, abs(height))) *
+            smoothstep(0.81, 1.06, track) * (1.0 - smoothstep(1.11, 1.39, track));
+        if (envelope <= 0.012) {
+            continue;
+        }
+        highp vec2 orbit = vec2(dot(plane, spin), dot(plane, vec2(-spin.y, spin.x)));
+        // A bounded tangential drift keeps opposite sides and depths out of phase.
+        highp float slip = 0.032 * dot(orbit, drift.xy) + 0.125 * height * drift.z;
+        highp vec2 bulk = orbit + vec2(-orbit.y, orbit.x) * slip;
+        highp vec3 point = vec3(bulk, height) * 5.7;
+        highp float body = arkMistNoise(point + 7.3);
+        // Keep the fine lattice rigid in its own frame to preserve its pixel footprint.
+        highp vec2 stream = vec2(dot(plane, current), dot(plane, vec2(-current.y, current.x)));
+        highp vec3 flow = vec3(height, stream) * (5.7 * 2.72) + drift * 0.38;
+        highp float clump = arkMistNoise(flow);
+        // Offset the fine lattice from the coarse axes without stretching the cloud.
+        highp vec3 detail = flow - (2.0 / 3.0) * (flow.x + flow.y + flow.z);
+        highp float cloud = body * 0.52 + clump * 0.32 + 0.08;
+        if (wisps > 0.0) {
+            cloud += (arkMistNoise(detail.yzx * 2.67 - drift * 0.32) - 0.5) * 0.16 * wisps;
+        }
+        highp float mass = envelope * smoothstep(0.39, 0.80, cloud);
+        if (mass <= 0.002) {
+            continue;
+        }
+        // Fade unresolved contributions before skipping their noise samples.
+        mass *= smoothstep(0.012, 0.024, envelope) * smoothstep(0.002, 0.004, mass);
+        highp float grain = 0.0;
+        if (fine > 0.0 && mass > 0.012) {
+            grain = arkMistNoise(detail * 8.3 + drift) - 0.5;
+            if (moteWeight > 0.0 && mass > 0.024) {
+                highp float motes = arkMistNoise(flow.zxy * 25.4 - drift) - 0.5;
+                grain += moteWeight * motes * smoothstep(0.024, 0.048, mass);
+            }
+            grain *= fine * smoothstep(0.012, 0.024, mass);
+        }
+        mass *= 1.0 + grain * 0.30;
+        highp float occluder = arkMistNoise(point * 0.92 + 7.3);
+        highp float sunward = clamp(0.52 + 1.42 * (body - occluder) + 0.135 * grain, 0.0, 1.0);
+        highp float flux = 1.0 - smoothstep(0.90, 1.36, track);
+        highp vec3 dust = mix(vec3(0.047, 0.062, 0.092), vec3(0.24, 0.49, 0.78), flux);
+        highp float density = (1.0 - opacity) * mass * 0.18;
+        light += density * dust * (0.35 + sunward * sunward * 1.54);
+        opacity += density;
+    }
+    return vec4(light, opacity);
+}
+
+// Main sequence convection and prominence motion, with a colder photosphere.
+highp vec4 arkSun(highp vec2 pos, highp float pixel) {
+    highp vec2 p = pos / 0.636;
+    highp float r = length(p);
+    if (r >= 1.45) {
+        return vec4(0.0);
+    }
+    highp float seed = dot(starColor, vec3(7.0, 19.0, 31.0));
+    highp float t = TIME * 0.097;
+    highp vec2 drift = vec2(t + seed, -t * 0.63);
+    highp float depth = sqrt(max(0.0, 1.0 - r * r));
+    highp vec2 sphere = p * (1.38 - 0.38 * depth);
+    // Main sequence convection, with a separate layer of fine photospheric grain.
+    highp float flow = 0.55 * noise(sphere * 2.8 + drift) + 0.26 * noise(sphere * 5.6 + drift * 2.0);
+    highp float cells = fbm(sphere * 10.0 + vec2(-p.y, p.x) * (0.62 * flow) + drift * 0.7);
+    highp vec3 ember = starColor * vec3(0.27, 0.59, 0.95);
+    highp vec3 hot = mix(starColor, vec3(0.98, 0.995, 1.0), 0.91);
+    highp vec2 local = arkRotate(p, -TIME * 0.027 - seed);
+    highp vec3 surface = starColor;
+    if (r < 1.03) {
+        highp float eddies = noise(sphere * 27.0 + vec2(cells, -flow) * 0.46 - drift);
+        highp float plasma = flow * 0.48 + cells * 0.36 + eddies * 0.10;
+        highp float fine = 1.0 - smoothstep(0.0012, 0.005, pixel);
+        if (fine > 0.0) {
+            highp float grain = noise(sphere * 126.0 + vec2(cells, eddies) * 0.32 - drift);
+            plasma += grain * fine * 0.089;
+        }
+        highp float warmth = clamp(0.48 + plasma, 0.0, 1.0);
+        highp float limb = smoothstep(0.55, 1.04, r + plasma * 0.055);
+        surface = mix(starColor, hot, clamp(0.098 + 0.57 * depth + plasma * 0.81, 0.0, 1.0));
+        surface = mix(surface, ember, limb * (0.75 - warmth * 0.48));
+        surface *= 0.865 + 0.265 * warmth + 0.006 * log2(1.0 + max(starLuminosity, 0.0));
+        highp vec2 region = local * (1.23 - 0.23 * depth) * 3.2 + vec2(seed, t * 0.24);
+        highp float field = 0.54 * noise(region) + 0.26 * noise(region * 2.0);
+        highp float contrast = -field + 0.12 * eddies + 0.08 * cells + 0.058;
+        highp float spots = 0.19 * smoothstep(0.40, 0.54, contrast) + 0.45 * smoothstep(0.53, 0.63, contrast);
+        surface *= 1.0 - 0.73 * spots * smoothstep(0.0, 0.35, depth);
+        surface += hot * (0.15 * smoothstep(0.18, 0.57, field + cells * 0.19) + 0.08 * smoothstep(0.58, 0.88, warmth));
+    }
+    highp float h = max(0.0, r - 1.0);
+    highp float rim = exp(-h * 42.0);
+    highp float glow = 0.59 * rim + 0.41 * exp(-h * 13.0) * (1.0 - smoothstep(0.16, 0.32, h));
+    highp float disk = 1.0 - smoothstep(0.955, 1.017, r + cells * 0.005);
+    highp vec3 corona = mix(ember, starColor, 0.32 + 0.48 * glow);
+    highp vec3 rgb = mix(corona, surface, disk) + hot * rim * smoothstep(0.93, 1.0, r) * (0.059 + 0.036 * cells);
+    highp float alpha = mix(glow, 1.0, disk);
+    if (r > 0.91) {
+        highp float loops = 0.0;
+        for (highp int i = 0; i < 3; i++) {
+            highp float index = float(i);
+            highp float phase = TIME / (28.0 + 2.3 * index) + index * 0.618;
+            highp float age = fract(phase);
+            highp vec2 arc = arkRotate(local, index * 2.094 + 0.46 * sin(floor(phase) * 2.2 + index));
+            if (arc.y > 0.89) {
+                highp float height = 0.083 + 0.12 * smoothstep(0.0, 0.79, age);
+                highp float v = (arc.y - 0.97) / height;
+                highp float u = (arc.x + 0.041 * v * sin(phase * 2.7)) / (0.145 + 0.016 * index);
+                highp float d = length(vec2(u, v)) - 1.0 + 0.09 * cells;
+                highp float curl = 0.087 * sin(u * 7.0 + age * 10.0 + flow);
+                highp float strand = exp(-abs(d - curl) * 20.0) + 0.57 * exp(-abs(d + curl) * 26.0);
+                loops += strand * smoothstep(0.0, 0.22, age) * (1.0 - smoothstep(0.59, 1.0, age));
+            }
+        }
+        highp float strength = min(1.0, loops) * (1.0 - disk);
+        rgb = mix(rgb, hot, strength / max(alpha + strength, 0.001));
+        alpha += strength * (1.0 - alpha);
+    }
+    return vec4(zFromSrgb(vec4(clamp(rgb, 0.0, 1.0), 1.0)).rgb, alpha);
+}
+
+void fragment() {
+    highp vec2 worldPos = viewportMin + UV * viewportSize;
+    if (useFov) {
+        if (doesOcclude(worldPos - fovOrigin, fovDepth, 0.25, 0.0)) {
+            discard;
+        }
+    }
+    highp vec2 center = starWorldPos + (parallaxCenter - starWorldPos) * (1.0 - parallaxFactor);
+    highp float radius = max(starRadius * solarRadiusFactor, 0.001);
+    highp vec2 p = (worldPos - center) / radius;
+    highp float r = length(p);
+    if (r > 1.44) {
+        discard;
+    }
+
+    bool onScope = solarRadiusFactor == 1.0;
+    // SCM-start
+    highp float pixel = onScope && scopePixelWidth > 0.0
+        ? scopePixelWidth : max(0.0001, viewportSize.y * SCREEN_PIXEL_SIZE.y / radius);
+    // SCM-end
+    highp vec2 xy = arkRotate(p, -rotationAngle);
+    highp float turn = 0.42 + TIME * 0.0095;
+    highp vec2 axis = vec2(cos(turn), sin(turn));
+    highp vec3 dir = vec3(axis.y * 0.96, 0.28, axis.x * 0.96);
+    highp vec3 base = vec3(axis.x * xy.x - 0.28 * axis.y * xy.y, 0.96 * xy.y, -axis.y * xy.x - 0.28 * axis.x * xy.y);
+    highp vec2 hit = vec2(0.0);
+    if (r <= 1.0001) {
+        hit = arkSpan(base, dir);
+    }
+    highp vec4 scene = vec4(0.0);
+    if (hit.x + hit.y > 0.0 && r > 0.59) {
+        scene = arkShell(base - dir * hit.y, dir, pixel, 1.0, vec3(0.22, 0.49, 0.74));
+    }
+    highp float h = max(0.0, r - 0.635);
+    highp float glow = (0.21 * exp(-6.7 * h) + 0.39 * exp(-17.0 * h)) * (1.0 - smoothstep(0.85, 1.31, r));
+    highp float weight = sqrt(glow);
+    scene = compositeOver(scene, vec4(vec3(0.15, 0.44, 0.80) * weight, weight));
+    highp vec4 sun = arkSun(p, pixel);
+    scene = compositeOver(scene, sun);
+    if (hit.x + hit.y > 0.0) {
+        // Wrap local plasma light around the star-facing edges of foreground steel.
+        highp vec3 reflected = vec3(0.17, 0.43, 0.65) * (0.79 + 0.42 * weight) + sun.rgb * sun.a * 0.38;
+        highp vec4 front = arkShell(base + dir * hit.x, dir, pixel, 0.0, reflected);
+        front.rgb += sun.rgb * sun.a * (0.006 + 0.013 * sun.r);
+        scene = compositeOver(scene, front);
+    }
+    // The remaining layers accumulate premultiplied light.
+    scene.rgb *= scene.a;
+    if (!onScope && r > 0.39 && r < 1.39 && abs(xy.y) < 1.0 && (xy.y < 0.0 || r > 0.59)) {
+        highp vec4 grit = arkShard(xy, turn * 1.83 + 1.3, 0.66, 26.0, pixel, 13.6);
+        highp vec4 plates = arkShard(xy, turn * 1.21, 0.51, 10.1, pixel, 8.7);
+        highp vec4 debris = arkDust(xy, turn * 1.34, pixel) * smoothstep(0.39, 0.52, r);
+        debris = mix(debris, vec4(grit.rgb, 1.0), grit.a);
+        debris = mix(debris, vec4(plates.rgb, 1.0), plates.a);
+        // Fade through the halo at the two tangents, without a seam across the cloud.
+        highp float rear = smoothstep(-0.11, 0.11, xy.y);
+        scene = scene * (1.0 - debris.a * (1.0 - rear)) + debris * (1.0 - scene.a * rear);
+    }
+    // Side lighting picks out the far trusses and spills past the limb.
+    highp vec2 hotspot = arkRotate(vec2(0.584, 0.251), 0.065 * sin(TIME * 0.16));
+    highp vec2 flare = p - hotspot;
+    highp float spot = dot(flare, flare);
+    highp float shine = (0.066 * exp(-9.0 * spot) + 0.48 * exp(-83.0 * spot)) * (1.0 - smoothstep(0.94, 1.37, r));
+    highp vec3 scatter = vec3(0.72, 0.89, 1.0);
+    highp float coverage = scene.a + shine * (1.0 - scene.a);
+    // Preserve faint wisps through 8-bit alpha blending.
+    coverage = min(1.0, ceil(coverage * 255.0) / 255.0);
+    COLOR = vec4((scene.rgb + scatter * shine) / max(coverage, 0.0001), coverage);
+}

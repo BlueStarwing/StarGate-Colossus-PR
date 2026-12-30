@@ -25,7 +25,7 @@ public sealed class AmbientMusicTest
     [Test]
     public async Task MutedTransitionsStayColdAndResumeOnlyTheCurrentBiome()
     {
-        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Fresh = true, Dirty = true }); // SCM
         var client = pair.Client;
         await client.WaitAssertion(() =>
         {

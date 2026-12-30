@@ -6,6 +6,7 @@ using Content.Shared._NF.Shipyard.Prototypes;
 using Content.Shared.GameTicking;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
+using Robust.Client.ResourceManagement; // SCM
 using Robust.Shared.EntitySerialization;
 using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.Graphics;
@@ -52,6 +53,7 @@ public sealed partial class ShipyardPreviewRenderSystem : EntitySystem
     [Dependency] private IDependencyCollection _deps = default!;
     [Dependency] private IClientNetManager _net = default!;
     [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private IResourceCache _resources = default!; // SCM
     [Dependency] private MapLoaderSystem _loader = default!;
     [Dependency] private MetaDataSystem _meta = default!;
     [Dependency] private SharedMapSystem _map = default!;
@@ -418,15 +420,30 @@ public sealed partial class ShipyardPreviewRenderSystem : EntitySystem
         // -- Загрузчик карт добавляет спрайт пустым и копирует данные после: RSI и слои надо подтянуть вручную, иначе стены и шлюзы без текстур
         _sprite.CopySprite((uid, sprite), (uid, sprite));
 
+        // SCM-start
         if (sprite.BaseRSI != null
             || MetaData(uid).EntityPrototype is not { } proto
-            || !proto.TryComp<SpriteComponent>(out var protoSprite, _factory)
-            || protoSprite.BaseRSI is not { } rsi)
+            || !proto.TryComp<SpriteComponent>(out var protoSprite, _factory))
         {
             return;
         }
 
-        _sprite.SetBaseRsi((uid, sprite), rsi);
+        if (protoSprite.BaseRSI is { } rsi)
+        {
+            _sprite.SetBaseRsi((uid, sprite), rsi);
+            return;
+        }
+
+        // Without sprite preloading, walls need their RSI before IconSmooth adds the first layer.
+        if (sprite.LayerData.Count == 0
+            && _proto.GetPrototypeData(proto).TryGetValue("Sprite", out var data)
+            && data.TryGet<ValueDataNode>("sprite", out var path)
+            && !string.IsNullOrWhiteSpace(path.Value)
+            && _resources.TryGetResource<RSIResource>(SpriteSystem.TextureRoot / path.Value, out var resource))
+        {
+            _sprite.SetBaseRsi((uid, sprite), resource.RSI);
+        }
+        // SCM-end
     }
 
     /// <summary>

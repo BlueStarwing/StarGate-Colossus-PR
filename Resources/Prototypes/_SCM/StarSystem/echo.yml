@@ -1,0 +1,16 @@
+- type: starType
+  id: StarEcho
+  name: Эхо
+  shader: EchoStar
+  solarMass: 0.62
+  color: '#8BDFFF'
+  rotation: 0.36
+
+- type: shader
+  id: EchoStar
+  kind: source
+  path: "/Textures/_SCM/Shaders/echo.swsl"
+  params:
+    parallaxFactor: 0.05
+    solarRadiusFactor: 66.0
+    scopePixelWidth: 0.0 # SCM

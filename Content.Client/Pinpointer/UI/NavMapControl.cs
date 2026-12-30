@@ -72,7 +72,6 @@ public partial class NavMapControl : MapGridControl
     private readonly Vector2[] _floorVertices = new Vector2[8];
     // SCM-end
     private float _updateTimer = 1.0f;
-    private Dictionary<Color, Color> _sRGBLookUp = new();
     protected Color BackgroundColor;
     protected float BackgroundOpacity = 0.9f;
     private int _targetFontsize = 8;
@@ -300,13 +299,6 @@ public partial class NavMapControl : MapGridControl
 
         var offsetVec = new Vector2(offset.X, -offset.Y);
 
-        // Wall sRGB
-        if (!_sRGBLookUp.TryGetValue(WallColor, out var wallsRGB))
-        {
-            wallsRGB = Color.ToSrgb(WallColor);
-            _sRGBLookUp[WallColor] = wallsRGB;
-        }
-
         // Draw floor tiles
         if (TilePolygons.Any())
         {
@@ -359,7 +351,7 @@ public partial class NavMapControl : MapGridControl
             }
 
             if (lines.Count > 0)
-                handle.DrawPrimitives(DrawPrimitiveTopology.LineList, lines.Span, wallsRGB);
+                handle.DrawPrimitives(DrawPrimitiveTopology.LineList, lines.Span, WallColor); // SCM
         }
 
         // Draw map rects
@@ -390,7 +382,7 @@ public partial class NavMapControl : MapGridControl
             }
 
             if (rects.Count > 0)
-                handle.DrawPrimitives(DrawPrimitiveTopology.LineList, rects.Span, wallsRGB);
+                handle.DrawPrimitives(DrawPrimitiveTopology.LineList, rects.Span, WallColor); // SCM
         }
 
         // Invoke post wall drawing action
@@ -505,7 +497,7 @@ public partial class NavMapControl : MapGridControl
                 verts[i] = new Vector2(MathF.Round(vert.X), MathF.Round(vert.Y));
             }
 
-            TilePolygons.Add((verts[..poly.VertexCount], TileColor));
+            TilePolygons.Add((verts[..poly.VertexCount], Color.FromSrgb(TileColor))); // SCM - match the backdrop on RT 300.
         }
     }
 

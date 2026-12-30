@@ -34,7 +34,7 @@ public sealed partial class ShuttleMapControl
             _mapDockQuad[1] = position + new Vector2(half, -half);
             _mapDockQuad[2] = position + new Vector2(half, half);
             _mapDockQuad[3] = position + new Vector2(-half, half);
-            _mapDocks.AddFan(Color.ToSrgb(state.HighlightedRadarColor).WithAlpha(0.8f), _mapDockQuad);
+            _mapDocks.AddFan(state.HighlightedRadarColor.WithAlpha(0.8f), _mapDockQuad); // SCM
         }
     }
 }

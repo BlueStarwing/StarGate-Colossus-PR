@@ -42,10 +42,10 @@ public partial class ShuttleNavControl
     // SCM-start
     private static readonly Color[] WgMapBuildingColours =
     {
-        Color.ToSrgb(Color.FromHex("#314854")), Color.ToSrgb(Color.FromHex("#476675")),
-        Color.ToSrgb(Color.FromHex("#628493")), Color.ToSrgb(Color.FromHex("#81A3B2")),
+        Color.FromHex("#314854"), Color.FromHex("#476675"),
+        Color.FromHex("#628493"), Color.FromHex("#81A3B2"),
     };
-    private static readonly Color WgMapBuildingEdge = Color.ToSrgb(Color.FromHex("#9BBCC7"));
+    private static readonly Color WgMapBuildingEdge = Color.FromHex("#9BBCC7");
     private WGPlanetMapBuildingBlock[]? _wgMapBuildings;
     private readonly List<(Box2 Bounds, Color Colour, DrawPrimitiveTopology Topology, Vector2[] Vertices)> _wgMapCityMeshes = new();
     // SCM-end

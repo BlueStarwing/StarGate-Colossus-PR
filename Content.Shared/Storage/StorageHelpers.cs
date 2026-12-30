@@ -54,23 +54,19 @@ public static class StorageHelper
 
     public static bool Contains(this IReadOnlyList<Box2i> boxes, int x, int y)
     {
-        foreach (var box in boxes)
+        // SCM-start
+        for (var i = 0; i < boxes.Count; i++)
         {
-            if (box.Contains(x, y))
+            if (boxes[i].Contains(x, y))
                 return true;
         }
+        // SCM-end
 
         return false;
     }
 
     public static bool Contains(this IReadOnlyList<Box2i> boxes, Vector2i point)
     {
-        foreach (var box in boxes)
-        {
-            if (box.Contains(point))
-                return true;
-        }
-
-        return false;
+        return boxes.Contains(point.X, point.Y); // SCM
     }
 }

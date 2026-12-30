@@ -395,11 +395,6 @@ public class RadialMenuTextureButtonWithSector : RadialMenuTextureButton, IRadia
     private bool _isWholeCircle;
     private Vector2? _parentCenter;
 
-    private Color _backgroundColorSrgb = Color.ToSrgb(new Color(30, 30, 33, 128));
-    private Color _hoverBackgroundColorSrgb = Color.ToSrgb(new Color(107, 107, 112, 128));
-    private Color _borderColorSrgb = Color.ToSrgb(new Color(255,255,255, 70));
-    private Color _hoverBorderColorSrgb = Color.ToSrgb(new Color(107, 107, 112, 128));
-
     /// <summary>
     /// Marker, that control should render border of segment. Is false by default.
     /// </summary>
@@ -423,41 +418,13 @@ public class RadialMenuTextureButtonWithSector : RadialMenuTextureButton, IRadia
 
     public float? HitInnerRadius { get; set; } // SCM
 
-    /// <summary>
-    /// Color of background in non-hovered state. Accepts RGB color, works with sRGB for DrawPrimitive internally.
-    /// </summary>
-    public Color BackgroundColor
-    {
-        get => Color.FromSrgb(_backgroundColorSrgb);
-        set => _backgroundColorSrgb = Color.ToSrgb(value);
-    }
-
-    /// <summary>
-    /// Color of background in hovered state. Accepts RGB color, works with sRGB for DrawPrimitive internally.
-    /// </summary>
-    public Color HoverBackgroundColor
-    {
-        get => Color.FromSrgb(_hoverBackgroundColorSrgb);
-        set => _hoverBackgroundColorSrgb = Color.ToSrgb(value);
-    }
-
-    /// <summary>
-    /// Color of button border. Accepts RGB color, works with sRGB for DrawPrimitive internally.
-    /// </summary>
-    public Color BorderColor
-    {
-        get => Color.FromSrgb(_borderColorSrgb);
-        set => _borderColorSrgb = Color.ToSrgb(value);
-    }
-
-    /// <summary>
-    /// Color of button border when button is hovered. Accepts RGB color, works with sRGB for DrawPrimitive internally.
-    /// </summary>
-    public Color HoverBorderColor
-    {
-        get => Color.FromSrgb(_hoverBorderColorSrgb);
-        set => _hoverBorderColorSrgb = Color.ToSrgb(value);
-    }
+    // SCM-start
+    // DrawPrimitives takes the same sRGB values as the other UI controls in RT 300.
+    public Color BackgroundColor { get; set; } = new(30, 30, 33, 128);
+    public Color HoverBackgroundColor { get; set; } = new(107, 107, 112, 128);
+    public Color BorderColor { get; set; } = new(255, 255, 255, 70);
+    public Color HoverBorderColor { get; set; } = new(107, 107, 112, 128);
+    // SCM-end
 
     /// <summary>
     /// Color of separator lines.
@@ -522,8 +489,8 @@ public class RadialMenuTextureButtonWithSector : RadialMenuTextureButton, IRadia
         if (DrawBackground)
         {
             var segmentColor = DrawMode == DrawModeEnum.Hover
-                ? _hoverBackgroundColorSrgb
-                : _backgroundColorSrgb;
+                ? HoverBackgroundColor
+                : BackgroundColor; // SCM
 
             DrawAnnulusSector(handle, containerCenter, _innerRadius * UIScale, _outerRadius * UIScale, angleFrom, angleTo, segmentColor);
         }
@@ -531,8 +498,8 @@ public class RadialMenuTextureButtonWithSector : RadialMenuTextureButton, IRadia
         if (DrawBorder)
         {
             var borderColor = DrawMode == DrawModeEnum.Hover
-                ? _hoverBorderColorSrgb
-                : _borderColorSrgb;
+                ? HoverBorderColor
+                : BorderColor; // SCM
             DrawAnnulusSector(handle, containerCenter, _innerRadius * UIScale, _outerRadius * UIScale, angleFrom, angleTo, borderColor, false);
         }
 

@@ -86,7 +86,7 @@ public sealed class GuidebookCatalogTests
             TestContext.Out.WriteLine("COLOSS: " + string.Join(", ", catalog.Acquisitions.Where(e => e.Offers.Any(o => o.Faction == "Колосс Централ")).Select(e => e.PrototypeId)));
             Assert.That(catalog.Vessels.Select(v => v.Id), Is.EquivalentTo(
                 prototypes.EnumeratePrototypes<VesselPrototype>().Select(v => v.ID)));
-            Assert.That(catalog.Vessels.Single(v => v.Id == "QJ270").Group, Is.EqualTo("Shipyard"));
+            Assert.That(catalog.Vessels.Single(v => v.Id == "Sellsword").Group, Is.EqualTo("Shipyard")); // SCM
             Assert.That(catalog.Vessels.Single(v => v.Id == "Snakelet").Purchasable, Is.False);
             Assert.That(catalog.Vessels.Single(v => v.Id == "Snakelet").Vouchers, Is.Not.Empty);
             TestContext.Out.WriteLine($"CATALOG: {catalog.Vessels.Count} vessels; {catalog.Equipment.Count} equipment variants; {catalog.MapNames.Count} maps.");

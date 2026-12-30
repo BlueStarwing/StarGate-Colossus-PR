@@ -1,5 +1,13 @@
 using Content.IntegrationTests.Utility;
 using Content.Shared.Explosion;
+// SCM-start
+using System.Numerics;
+using Content.Client.Explosion;
+using Content.Shared.Explosion.Components;
+using Robust.Client.GameObjects;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+// SCM-end
 
 namespace Content.IntegrationTests.Tests.Explosion;
 
@@ -43,4 +51,38 @@ public sealed class ExplosionPrototypeTest
 
         await pair.CleanReturnAsync();
     }
+
+    // SCM-start
+    [Test]
+    public async Task RemovingExplosionFadesAndDeletesItsLight()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var client = pair.Client;
+        await client.WaitAssertion(() =>
+        {
+            var entities = client.EntMan;
+            client.System<SharedMapSystem>().CreateMap(out var mapId);
+            var visual = entities.CreateEntityUninitialized(null, MapCoordinates.Nullspace);
+            var explosion = entities.EnsureComponent<ExplosionVisualsComponent>(visual);
+            explosion.ExplosionType = "Default";
+            explosion.Epicenter = new MapCoordinates(Vector2.Zero, mapId);
+            explosion.Intensity = [1f, 1f, 1f, 1f];
+            entities.EnsureComponent<AppearanceComponent>(visual);
+            entities.InitializeAndStartEntity(visual);
+            var uid = entities.GetComponent<ExplosionVisualsTexturesComponent>(visual).LightEntity;
+            var light = entities.GetComponent<PointLightComponent>(uid);
+            var initial = light.Energy;
+
+            // Exercise the RT 300 removal order even if component registration changes.
+            entities.RemoveComponent<ExplosionVisualsTexturesComponent>(visual);
+            entities.DeleteEntity(visual);
+            var overlay = client.System<ExplosionOverlaySystem>();
+            overlay.FrameUpdate(0.08f);
+            Assert.That(light.Energy, Is.GreaterThan(0f).And.LessThan(initial));
+            overlay.FrameUpdate(0.1f);
+            Assert.That(entities.IsQueuedForDeletion(uid), Is.True);
+        });
+        await pair.CleanReturnAsync();
+    }
+    // SCM-end
 }

@@ -78,7 +78,7 @@ public sealed partial class FireControlSystem : EntitySystem
             Disconnect(uid, component);
     }
 
-    private void OnShutdown(EntityUid uid, FireControlServerComponent component, ComponentShutdown args)
+    private void OnShutdown(EntityUid uid, FireControlServerComponent component, ref ComponentShutdown args) // SCM
     {
         Disconnect(uid, component);
     }
@@ -111,7 +111,7 @@ public sealed partial class FireControlSystem : EntitySystem
             Unregister(uid, component);
     }
 
-    private void OnControllableShutdown(EntityUid uid, FireControllableComponent component, ComponentShutdown args)
+    private void OnControllableShutdown(EntityUid uid, FireControllableComponent component, ref ComponentShutdown args) // SCM
     {
         if (component.ControllingServer != null && TryComp<FireControlServerComponent>(component.ControllingServer, out var server))
         {
