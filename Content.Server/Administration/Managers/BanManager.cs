@@ -45,7 +45,7 @@ public sealed partial class BanManager : IBanManager, IPostInjectInit
     [Dependency] private IServerConsoleHost _console = default!;
     [Dependency] private IAdminManager _admins = default!;
     private readonly HashSet<NetUserId> _pendingRaidBans = new();
-    internal const string RaidBanReason = "-П.0 Набег-Рейд. Обжалование в дискорде https://discord.gg/7xheNEwJT9";
+    internal const string RaidBanReason = "-П.0 Набег-Рейд. Обжалование в дискорде https://discord.gg/UNdGTHuPMU";
     // SCM-end
 
     private ISawmill _sawmill = default!;
