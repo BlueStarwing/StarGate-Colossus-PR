@@ -24,9 +24,9 @@ public sealed partial class FireControlSystem
     private readonly HashSet<EntityUid> _pendingShuttleConsoles = new();
 
     /// <summary>
-    /// Weapon -> shuttle console that fired it last, so its guided missiles follow that console's cursor.
+    /// Weapon -> firing console that fired it last, so its guided missiles follow that console's cursor.
     /// </summary>
-    private readonly Dictionary<EntityUid, EntityUid> _shuttleConsoleWeapons = new();
+    private readonly Dictionary<EntityUid, EntityUid> _weaponConsoles = new(); // SCM
 
     /// <summary>
     /// Gets the fire control server a shuttle console can use.
@@ -85,50 +85,41 @@ public sealed partial class FireControlSystem
 
         _consoleMousePositions[console] = cursor;
         SCMWarnGroundFire(grid, actor); // SCM
-        RememberShuttleConsoleWeapons(console, selected, server);
+        RememberWeaponConsole(console, selected, server); // SCM
         FireWeapons(serverUid.Value, selected, coordinates, server);
         LogShuttleConsoleFire(console, actor, grid, xform.MapID, coordinates);
         QueueShuttleConsoleUpdate(console);
     }
 
+    // SCM-start
     /// <summary>
-    /// Gets the shuttle console that should guide missiles shot by this weapon.
+    /// Gets the console that should guide missiles shot by this weapon.
     /// </summary>
-    private bool TryGetShuttleConsoleGuidance(EntityUid weapon, EntityCoordinates target, out EntityUid console)
+    private bool TryGetWeaponGuidance(EntityUid weapon, EntityCoordinates target, out EntityUid console)
     {
-        if (!_shuttleConsoleWeapons.TryGetValue(weapon, out console) || TerminatingOrDeleted(console))
+        if (!_weaponConsoles.TryGetValue(weapon, out console) || TerminatingOrDeleted(console))
             return false;
 
         _consoleMousePositions.TryAdd(console, target);
         return true;
     }
 
-    /// <summary>
-    /// Weapons fired from a gunnery console stop following the shuttle console.
-    /// </summary>
-    private void ForgetShuttleConsoleWeapons(List<NetEntity> weapons)
+    private void RememberWeaponConsole(EntityUid console, List<NetEntity> weapons, FireControlServerComponent server)
     {
-        foreach (var weapon in weapons)
-        {
-            if (TryGetEntity(weapon, out var uid))
-                _shuttleConsoleWeapons.Remove(uid.Value);
-        }
-    }
-
-    private void RememberShuttleConsoleWeapons(EntityUid console, List<NetEntity> weapons, FireControlServerComponent server)
-    {
-        foreach (var (weapon, owner) in _shuttleConsoleWeapons)
+        foreach (var (weapon, owner) in _weaponConsoles)
         {
             if (TerminatingOrDeleted(weapon) || TerminatingOrDeleted(owner))
-                _shuttleConsoleWeapons.Remove(weapon);
+                _weaponConsoles.Remove(weapon);
         }
 
         foreach (var weapon in weapons)
         {
             if (TryGetEntity(weapon, out var uid) && server.Controlled.Contains(uid.Value))
-                _shuttleConsoleWeapons[uid.Value] = console;
+                _weaponConsoles[uid.Value] = console;
         }
     }
+
+    // SCM-end
 
     public void RefreshShuttleConsoleWeapons(EntityUid console)
     {

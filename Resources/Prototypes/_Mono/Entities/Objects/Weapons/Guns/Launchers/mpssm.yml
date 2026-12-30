@@ -3,7 +3,7 @@
   parent: [ BaseWeaponLauncher, BaseGunWieldable, BaseFactionGearOtherFactionT3 ]
   id: WeaponLauncherMPSSM
   suffix: HEAT
-  description: A multipurpose man-portable launcher, capable of firing both guided anti-ship and unguided HEAT warheads. While no longer in its prime, it nonetheless remains devastating, even against modern technology.
+  description: A portable launcher for anti-ship and HEAT rockets. Both can follow the operator's active ship console lock. # SCM
   components:
   - type: Sprite
     sprite: _Mono/Objects/Weapons/Guns/Launchers/mpssm.rsi

@@ -378,9 +378,17 @@ public sealed partial class GuidebookCatalogSystem
         }
         foreach (var guidance in new[] { "TargetSeeking", "TargetGuided" })
         {
-            if (!components.ContainsKey(guidance))
+            // SCM-start
+            if (!components.TryGetValue(guidance, out var settings))
                 continue;
-            add(prefix + "наведение", guidance == "TargetSeeking" ? "самонаведение; пусковая скорость прибавляется к скорости орудия" : "курсор; скорость задаётся системой наведения");
+            var mode = guidance == "TargetGuided" ? "курсор" :
+                Numeric(settings, "scanArc", 90) <= 0 || Numeric(settings, "detectionRange", 300) <= 0
+                    ? "без самонаведения"
+                    : "самонаведение при захвате цели";
+            add(prefix + "наведение", mode + (guidance == "TargetGuided"
+                ? ". Скорость задаётся системой наведения"
+                : ". Пусковая скорость прибавляется к скорости орудия"));
+            // SCM-end
             Field(guidance, "launchSpeed", "пусковая скорость наведения", " м/с");
             Field(guidance, "maxSpeed", "максимальная скорость", " м/с");
             Field(guidance, "acceleration", "ускорение", " м/с²");

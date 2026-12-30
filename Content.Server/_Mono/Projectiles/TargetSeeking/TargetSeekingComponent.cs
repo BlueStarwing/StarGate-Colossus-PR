@@ -83,10 +83,7 @@ public sealed partial class TargetSeekingComponent : Component
     /// </summary>
     public bool SeekingDisabled;
 
-    /// <summary>
-    /// SCM: when a missile without a target may search for one again.
-    /// </summary>
-    public TimeSpan NextAcquire;
+    public EntityUid? ControllingConsole; // SCM
 
     /// <summary>
     /// Do we want to draw arc/velocity lines on radar?

@@ -4,7 +4,7 @@
   parent:
   - BallisticArtilleryMagazine
   - BallisticArtilleryTier4HP
-  description: A short-ranged missile pod firing 150mm unguided rockets with devastating fire rate.
+  description: A short-ranged missile pod firing 150mm rockets with a high rate of fire and optional target lock. # SCM
   suffix: Large, T4
   components:
   # SCM-start: contextual guidebook route.
