@@ -13,7 +13,6 @@ using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
-using Content.Shared.Silicons.Borgs.Components; // SCM
 
 namespace Content.Server.Corvax.TTS;
 
@@ -147,8 +146,7 @@ public sealed partial class TTSSystem : EntitySystem
             return;
 
         // SCM-start
-        var effect = HasComp<BorgChassisComponent>(args.Source) ? "robotic" : _cfg.GetCVar(CCVars.TTSRadioEffect);
-        HandleRadio(args.Receivers, args.Message, args.ObfuscatedMessage, args.Language, protoVoice.Speaker, args.Channel, effect);
+        HandleRadio(args.Receivers, args.Message, args.ObfuscatedMessage, args.Language, protoVoice.Speaker, args.Channel);
         // SCM-end
     }
 
@@ -179,9 +177,8 @@ public sealed partial class TTSSystem : EntitySystem
     private async void HandleSay(EntityUid uid, string message, LanguagePrototype language, string speaker, bool isWhisper)
     {
         var voiceRange = isWhisper ? ChatSystem.WhisperMuffledRange : ChatSystem.VoiceRange;
-        var effect = HasComp<BorgChassisComponent>(uid) ? "robotic" : null; // SCM
         var recipients = GetExpandedVoiceRecipients(uid, voiceRange);
-        var soundData = await GenerateTTS(message, speaker, effect);
+        var soundData = await GenerateTTS(message, speaker, isWhisper);
 
         if (soundData is null)
             return;
@@ -203,7 +200,7 @@ public sealed partial class TTSSystem : EntitySystem
             }
 
             // SCM-start
-            var sound = await (obfuscated ??= GenerateTTS(_language.ObfuscateSpeech(message, language), speaker, effect));
+            var sound = await (obfuscated ??= GenerateTTS(_language.ObfuscateSpeech(message, language), speaker, isWhisper));
             if (sound is not null && session.Channel is { IsConnected: true } &&
                 session.AttachedEntity == listener && !TerminatingOrDeleted(uid))
                 RaiseNetworkEvent(new PlayTTSEvent(sound, GetNetEntity(uid), isWhisper: isWhisper), session);
@@ -254,7 +251,7 @@ public sealed partial class TTSSystem : EntitySystem
         string message,
         string obfuscatedMessage,
         LanguagePrototype language,
-        string speaker, string channel, string effect) // SCM
+        string speaker, string channel) // SCM
     {
         // SCM-start
         // Capture the session as well as the receiver. An actor can change while synthesis is pending.
@@ -277,8 +274,8 @@ public sealed partial class TTSSystem : EntitySystem
 
             // Request each language variant at most once, and only if it has listeners.
             var line = _language.CanUnderstand(receiver, language.ID)
-                ? (clear ??= GenerateTTS(message, speaker, effect))
-                : (obfuscated ??= GenerateTTS(obfuscatedMessage, speaker, effect));
+                ? (clear ??= GenerateTTS(message, speaker))
+                : (obfuscated ??= GenerateTTS(obfuscatedMessage, speaker));
             var sound = await line;
             if (sound != null && GetRadioListener(receiver) == session)
                 RaiseNetworkEvent(new PlayTTSEvent(sound, GetNetEntity(receiver), TTSPlaybackKind.Radio, channel), session);
@@ -305,11 +302,10 @@ public sealed partial class TTSSystem : EntitySystem
     {
         // SCM-start
         var readyAt = _timing.RealTime + TimeSpan.FromSeconds(6);
-        var effect = _cfg.GetCVar(CCVars.TTSAnnouncementEffect);
         PlayTTSEvent Announcement(byte[] data) =>
             new(data, kind: TTSPlaybackKind.Announcement, delay: readyAt - _timing.RealTime);
 
-        var soundData = await GenerateTTS(message, speaker, effect);
+        var soundData = await GenerateTTS(message, speaker);
         // SCM-end
         if (soundData is null)
             return;
@@ -334,7 +330,7 @@ public sealed partial class TTSSystem : EntitySystem
                 continue;
             }
 
-            var sound = await (obfuscated ??= GenerateTTS(_language.ObfuscateSpeech(message, language), speaker, effect));
+            var sound = await (obfuscated ??= GenerateTTS(_language.ObfuscateSpeech(message, language), speaker));
             if (sound is not null && session.Channel is { IsConnected: true } && session.AttachedEntity == listener)
                 RaiseNetworkEvent(Announcement(sound), session);
         }
@@ -366,13 +362,16 @@ public sealed partial class TTSSystem : EntitySystem
     // SCM-end
 
     // ReSharper disable once InconsistentNaming
-    private async Task<byte[]?> GenerateTTS(string text, string speaker, string? effect = null)
+    private async Task<byte[]?> GenerateTTS(string text, string speaker, bool isWhisper = false)
     {
         var textSanitized = Sanitize(text);
         if (textSanitized == "") return null;
         if (char.IsLetter(textSanitized[^1]))
             textSanitized += ".";
 
-        return await _ttsManager.ConvertTextToSpeech(speaker, textSanitized, effect);
+        // SCM-start
+        var traits = isWhisper ? SoundTraits.PitchVerylow : SoundTraits.RateFast;
+        return await _ttsManager.ConvertTextToSpeech(speaker, ToSsmlText(textSanitized, traits));
+        // SCM-end
     }
 }

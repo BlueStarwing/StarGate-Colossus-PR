@@ -47,12 +47,12 @@ public abstract partial class SharedHumanoidAppearanceSystem : EntitySystem
     public static readonly ProtoId<SpeciesPrototype> DefaultSpecies = "Human";
 
 // Corvax-TTS-start:
-    public static readonly ProtoId<TTSVoicePrototype> DefaultVoice = "Myron";
+    public static readonly ProtoId<TTSVoicePrototype> DefaultVoice = "Noble";
 
     public static readonly Dictionary<Sex, string> DefaultSexVoice = new()
     {
-        { Sex.Male, "Arthas" },
-        { Sex.Female, "Jaina" },
+        { Sex.Male, "Garithos" },
+        { Sex.Female, "Maiev" },
         { Sex.Unsexed, "Myron" },
     };
 

@@ -1,2 +1,3 @@
-﻿NTTS integration, playback queue and voice catalog adapted from TetrisZz/frontier-Radiant (AGPL-3.0).
+﻿Silero.AI for providing API of their TTS (Text-To-Speech)
+Playback queue and request handling adapted from TetrisZz/frontier-Radiant (AGPL-3.0).
 https://github.com/TetrisZz/frontier-Radiant/tree/9fe0eb4b7442a23c33315c90b5593a16b1c64c20

@@ -3,7 +3,7 @@ using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Web;
+using System.Net.Http.Json; // SCM
 using Content.Shared.CCVar;
 using Prometheus;
 using Robust.Shared.Configuration;
@@ -43,6 +43,12 @@ public sealed class TTSManager
     private int _maxCachedCount = 200;
     private string _apiUrl = string.Empty;
 
+    // SCM-start
+    private string _apiToken = string.Empty;
+    private sealed record GenerateVoiceResponse(VoiceResult[]? Results);
+    private sealed record VoiceResult(byte[]? Audio);
+    // SCM-end
+
     public void Initialize()
     {
         _sawmill = Logger.GetSawmill("tts");
@@ -56,27 +62,25 @@ public sealed class TTSManager
             _apiUrl = v;
             ResetCache();
         }, true);
-        _cfg.OnValueChanged(CCVars.TTSApiToken,
-            v =>
-            {
-                ResetCache();
-                _httpClient.DefaultRequestHeaders.Authorization = string.IsNullOrWhiteSpace(v)
-                    ? null
-                    : new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", v);
-            }, true);
+        // SCM-start
+        _cfg.OnValueChanged(CCVars.TTSApiToken, v =>
+        {
+            _apiToken = v;
+            ResetCache();
+        }, true);
+        // SCM-end
     }
 
     /// <summary>
     /// Generates audio with passed text by API
     /// </summary>
     /// <param name="speaker">Identifier of speaker</param>
-    /// <param name="text">Plain text</param>
+    /// <param name="text">SSML</param>
     /// <returns>OGG audio bytes or null if failed</returns>
-    public async Task<byte[]?> ConvertTextToSpeech(string speaker, string text, string? effect = null)
+    public async Task<byte[]?> ConvertTextToSpeech(string speaker, string text)
     {
         WantedCount.Inc();
-        effect = string.IsNullOrWhiteSpace(effect) ? null : effect.Trim();
-        var cacheKey = GenerateCacheKey(speaker, text, effect);
+        var cacheKey = GenerateCacheKey(speaker, text);
         if (_cache.TryGetValue(cacheKey, out var data))
         {
             ReusedCount.Inc();
@@ -87,7 +91,7 @@ public sealed class TTSManager
         if (_pending.TryGetValue(cacheKey, out var pending))
             return await pending;
 
-        var request = RequestSpeech(speaker, text, effect, cacheKey, _cacheGeneration, _requestsCts.Token);
+        var request = RequestSpeech(speaker, text, cacheKey, _cacheGeneration, _requestsCts.Token);
         _pending[cacheKey] = request;
         try
         {
@@ -100,7 +104,7 @@ public sealed class TTSManager
         }
     }
 
-    private async Task<byte[]?> RequestSpeech(string speaker, string text, string? effect, string cacheKey,
+    private async Task<byte[]?> RequestSpeech(string speaker, string text, string cacheKey,
         int generation, CancellationToken cancellation)
     {
         var retries = Math.Clamp(_cfg.GetCVar(CCVars.TTSRetryCount), 0, 100);
@@ -126,28 +130,33 @@ public sealed class TTSManager
             string failure;
             try
             {
-                var uri = new UriBuilder(_apiUrl);
-                var query = HttpUtility.ParseQueryString(uri.Query);
-                query["speaker"] = speaker;
-                query["text"] = text;
-                query["ext"] = "ogg";
-                if (effect == null)
-                    query.Remove("effect");
-                else
-                    query["effect"] = effect;
-                uri.Query = query.ToString();
+                // SCM-start
+                var body = new
+                {
+                    api_token = _apiToken,
+                    text,
+                    speaker,
+                    ssml = true,
+                    word_ts = false,
+                    put_accent = true,
+                    put_yo = false,
+                    sample_rate = 24000,
+                    format = "ogg",
+                };
+                // SCM-end
                 var timeout = Math.Max(1, _cfg.GetCVar(CCVars.TTSApiTimeout));
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
                 cts.CancelAfter(TimeSpan.FromSeconds(timeout));
-                using var response = await _httpClient.GetAsync(uri.Uri, cts.Token);
+                using var response = await _httpClient.PostAsJsonAsync(_apiUrl, body, cts.Token); // SCM
                 if (!response.IsSuccessStatusCode)
                     failure = $"HTTP {(int) response.StatusCode}";
                 else
                 {
-                    var soundData = await response.Content.ReadAsByteArrayAsync(cts.Token);
-                    // Some generators return a JSON error with HTTP 200 instead of audio.
-                    if (soundData.Length < 4 || soundData[0] != 'O' || soundData[1] != 'g' ||
-                        soundData[2] != 'g' || soundData[3] != 'S')
+                    // SCM-start
+                    var result = await response.Content.ReadFromJsonAsync<GenerateVoiceResponse>(cts.Token);
+                    if (result?.Results is not [{ Audio: { Length: >= 4 } soundData }, ..] ||
+                        !soundData.AsSpan(0, 4).SequenceEqual("OggS"u8))
+                    // SCM-end
                         failure = "response does not contain OGG audio";
                     else
                     {
@@ -199,9 +208,9 @@ public sealed class TTSManager
         _cacheKeysSeq.Clear();
     }
 
-    private string GenerateCacheKey(string speaker, string text, string? effect)
+    private string GenerateCacheKey(string speaker, string text)
     {
-        var key = System.Text.Json.JsonSerializer.Serialize(new[] { speaker, text, effect });
+        var key = System.Text.Json.JsonSerializer.Serialize(new[] { speaker, text });
         var keyData = Encoding.UTF8.GetBytes(key);
         using var sha256 = System.Security.Cryptography.SHA256.Create();
         var bytes = sha256.ComputeHash(keyData);
