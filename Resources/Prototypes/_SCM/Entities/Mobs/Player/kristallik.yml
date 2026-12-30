@@ -35,7 +35,7 @@
     proto: lizard
   - type: LizardAccent
   - type: TTS
-    voice: Mita
+    voice: Nalo
   - type: LanguageSpeaker
     currentLanguage: TauCetiBasic
   - type: LanguageKnowledge
@@ -65,7 +65,7 @@
   id: SCMKristallikProfile
   profile:
     species: SCMDragon
-    voice: Mita
+    voice: Nalo
     appearance:
       skinColor: "#ffffff"
       eyeColor: "#ffffff"

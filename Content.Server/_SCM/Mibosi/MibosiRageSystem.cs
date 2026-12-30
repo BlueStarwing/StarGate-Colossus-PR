@@ -44,7 +44,7 @@ public sealed partial class MibosiRageSystem : EntitySystem
     private const SlotFlags SetSlots = SlotFlags.OUTERCLOTHING | SlotFlags.HEAD | SlotFlags.MASK | SlotFlags.FEET;
     private static readonly EntProtoId RageAction = "ActionMibosiRage";
     private static readonly EntProtoId Sparks = "EffectMibosiSparks";
-    private static readonly ProtoId<TTSVoicePrototype> MaskVoice = "Illidan";
+    private static readonly ProtoId<TTSVoicePrototype> MaskVoice = "Demon";
     private static readonly SoundPathSpecifier Shout = new("/Audio/_SCM/Mibosi/kiai-mask.ogg");
     private static readonly SoundPathSpecifier Breath = new("/Audio/_SCM/Mibosi/breath.ogg");
     private static readonly SoundPathSpecifier LastBreath = new("/Audio/_SCM/Mibosi/last-breath.ogg");

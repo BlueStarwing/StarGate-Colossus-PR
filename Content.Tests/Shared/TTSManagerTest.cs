@@ -5,7 +5,8 @@ using System.Net.Http;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Web;
+using System.Net.Http.Json; // SCM
+using System.Text.Json; // SCM
 using System.Diagnostics;
 using Content.Server.Corvax.TTS;
 using Content.Shared.CCVar;
@@ -19,10 +20,10 @@ namespace Content.Tests.Shared;
 [TestFixture]
 public sealed class TTSManagerTest
 {
-    [TestCase("intercom")]
-    [TestCase("robotic")]
-    [TestCase("radio_headset")]
-    public async Task SynthesisPreservesLongTextSelectedCharacterVoiceAndAutomaticEffect(string effect)
+    // SCM-start
+    [TestCase(false, "rate=\"fast\"")]
+    [TestCase(true, "pitch=\"x-low\"")]
+    public async Task SynthesisPreservesLongTextSelectedCharacterVoiceAndProsody(bool whisper, string prosody)
     {
         using var handler = new ControlledHandler();
         using var client = new HttpClient(handler);
@@ -31,14 +32,15 @@ public sealed class TTSManagerTest
         typeof(TTSSystem).GetField("_ttsManager", flags)!.SetValue(system, CreateManager(client));
         var text = new string('а', 450);
         var request = (Task<byte[]>) typeof(TTSSystem).GetMethod("GenerateTTS", flags)!
-            .Invoke(system, [text, "chosen character voice", effect])!;
-        var query = HttpUtility.ParseQueryString(handler.RequestUris[0].Query);
-        Assert.That(query["speaker"], Is.EqualTo("chosen character voice"));
-        Assert.That(query["effect"], Is.EqualTo(effect));
-        Assert.That(query["text"], Is.EqualTo(text + "."), "Console announcements must not use the 200-character ordinary speech limit");
+            .Invoke(system, [text, "chosen character voice", whisper])!;
+        var body = await handler.Messages[0].Content!.ReadFromJsonAsync<JsonElement>();
+        Assert.That(body.GetProperty("speaker").GetString(), Is.EqualTo("chosen character voice"));
+        Assert.That(body.GetProperty("text").GetString(), Is.EqualTo($"<speak><prosody {prosody}>{text}.</prosody></speak>"));
         handler.Complete(0, 1);
         Assert.That(await request, Is.EqualTo(Audio(1)));
     }
+
+    // SCM-end
 
     [Test]
     public async Task LocalAndHolopadRequestsShareOneSynthesisAndThenUseCache()
@@ -103,27 +105,25 @@ public sealed class TTSManagerTest
         Assert.That(await retry, Is.EqualTo(Audio(1)));
     }
 
+    // SCM-start
     [Test]
-    public async Task EffectsHaveSeparateCachesAndPendingRequests()
+    public async Task DifferentProsodyHasSeparateCacheAndPendingRequests()
     {
         using var handler = new ControlledHandler();
         using var client = new HttpClient(handler);
         var manager = CreateManager(client);
-        var local = manager.ConvertTextToSpeech("voice", "hello");
-        var radio = manager.ConvertTextToSpeech("voice", "hello", "radio_headset");
-        var console = manager.ConvertTextToSpeech("voice", "hello", "announce");
-        Assert.That(handler.Requests.Count, Is.EqualTo(3));
-        Assert.That(HttpUtility.ParseQueryString(handler.RequestUris[0].Query)["effect"], Is.Null);
-        Assert.That(HttpUtility.ParseQueryString(handler.RequestUris[1].Query)["effect"], Is.EqualTo("radio_headset"));
-        Assert.That(HttpUtility.ParseQueryString(handler.RequestUris[2].Query)["effect"], Is.EqualTo("announce"));
+        const string speech = "<speak>hello</speak>";
+        const string whisper = "<speak><prosody pitch=\"x-low\">hello</prosody></speak>";
+        var first = manager.ConvertTextToSpeech("voice", speech);
+        var second = manager.ConvertTextToSpeech("voice", whisper);
+        Assert.That(handler.Requests.Count, Is.EqualTo(2));
         handler.Complete(0, 1);
         handler.Complete(1, 2);
-        handler.Complete(2, 3);
-        await Task.WhenAll(local, radio, console);
-        Assert.That(await manager.ConvertTextToSpeech("voice", "hello", "radio_headset"), Is.SameAs(await radio));
-        Assert.That(await manager.ConvertTextToSpeech("voice", "hello", "announce"), Is.SameAs(await console));
-        Assert.That(handler.Requests.Count, Is.EqualTo(3));
+        Assert.That(await first, Is.Not.EqualTo(await second));
+        Assert.That(await manager.ConvertTextToSpeech("voice", whisper), Is.SameAs(await second));
+        Assert.That(handler.Requests.Count, Is.EqualTo(2));
     }
+    // SCM-end
 
     [TestCase(0)]
     [TestCase(2)]
@@ -149,7 +149,7 @@ public sealed class TTSManagerTest
     {
         using var handler = new ScriptedHandler(attempt =>
         {
-            if (attempt == 2) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Audio(7)) };
+            if (attempt == 2) return new HttpResponseMessage(HttpStatusCode.OK) { Content = VoiceResponse(7) };
             return failure switch
             {
                 "status" => new HttpResponseMessage(HttpStatusCode.TooManyRequests),
@@ -170,7 +170,7 @@ public sealed class TTSManagerTest
     {
         using var handler = new ScriptedHandler(attempt => attempt == 1
             ? new HttpResponseMessage(HttpStatusCode.TooManyRequests)
-            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Audio(4)) });
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = VoiceResponse(4) });
         using var client = new HttpClient(handler);
         var manager = CreateManager(client, 2, 0.15f);
         var timer = Stopwatch.StartNew();
@@ -194,22 +194,33 @@ public sealed class TTSManagerTest
         Assert.That(handler.Count, Is.EqualTo(1));
     }
 
+    // SCM-start
     [Test]
-    public async Task ApiQueryParametersArePreservedAndTextCannotInjectAnEffect()
+    public async Task SynthesisPostsCredentialsAndOptionsInJson()
     {
         using var handler = new ControlledHandler();
         using var client = new HttpClient(handler);
         var manager = CreateManager(client);
-        typeof(TTSManager).GetField("_apiUrl", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(manager, "https://tts.invalid/synthesize?existing=value&effect=old");
-        var request = manager.ConvertTextToSpeech("voice", "hello&effect=robotic", "radio");
-        var query = HttpUtility.ParseQueryString(handler.RequestUris[0].Query);
-        Assert.That(query["existing"], Is.EqualTo("value"));
-        Assert.That(query["text"], Is.EqualTo("hello&effect=robotic"));
-        Assert.That(query["effect"], Is.EqualTo("radio"));
+        typeof(TTSManager).GetField("_apiToken", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(manager, "test-token");
+        var request = manager.ConvertTextToSpeech("voice", "hello&effect=robotic");
+        var message = handler.Messages[0];
+        Assert.That(message.Method, Is.EqualTo(HttpMethod.Post));
+        Assert.That(message.RequestUri!.AbsoluteUri, Is.EqualTo("https://tts.invalid/synthesize"));
+        Assert.That(message.Headers.Authorization, Is.Null);
+        var body = await message.Content!.ReadFromJsonAsync<JsonElement>();
+        Assert.That(body.GetProperty("api_token").GetString(), Is.EqualTo("test-token"));
+        Assert.That(body.GetProperty("text").GetString(), Is.EqualTo("hello&effect=robotic"));
+        Assert.That(body.GetProperty("ssml").GetBoolean(), Is.True);
+        Assert.That(body.GetProperty("sample_rate").GetInt32(), Is.EqualTo(24000));
+        Assert.That(body.GetProperty("format").GetString(), Is.EqualTo("ogg"));
         handler.Complete(0, 3);
-        await request;
+        Assert.That(await request, Is.EqualTo(Audio(3)));
     }
+
+    private static HttpContent VoiceResponse(byte marker) =>
+        JsonContent.Create(new { results = new[] { new { audio = Audio(marker) } } });
+    // SCM-end
 
     private static byte[] Audio(byte marker) => [(byte) 'O', (byte) 'g', (byte) 'g', (byte) 'S', marker];
 
@@ -232,18 +243,18 @@ public sealed class TTSManagerTest
     private sealed class ControlledHandler : HttpMessageHandler
     {
         public readonly List<TaskCompletionSource<HttpResponseMessage>> Requests = new();
-        public readonly List<Uri> RequestUris = new();
+        public readonly List<HttpRequestMessage> Messages = new(); // SCM
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var response = new TaskCompletionSource<HttpResponseMessage>();
             Requests.Add(response);
-            RequestUris.Add(request.RequestUri!);
+            Messages.Add(request); // SCM
             return response.Task;
         }
 
         public void Complete(int index, byte data, HttpStatusCode status = HttpStatusCode.OK) =>
-            Requests[index].SetResult(new HttpResponseMessage(status) { Content = new ByteArrayContent(Audio(data)) });
+            Requests[index].SetResult(new HttpResponseMessage(status) { Content = VoiceResponse(data) });
     }
 
     private sealed class ScriptedHandler(Func<int, HttpResponseMessage> respond) : HttpMessageHandler
