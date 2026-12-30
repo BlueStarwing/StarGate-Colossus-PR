@@ -28,8 +28,7 @@ public sealed partial class ExplosionSystem
     private const int MicroMaxPerTick = 40;
     private static readonly TimeSpan MicroMaxTime = TimeSpan.FromMilliseconds(3);
 
-    private readonly List<MicroExplosion> _microQueue = new();
-    private readonly List<MicroExplosion> _microBatch = new();
+    private readonly Queue<MicroExplosion> _microQueue = new(); // SCM
     private readonly HashSet<EntityUid> _microProcessed = new();
     private readonly List<(Vector2i GridIndices, Tile Tile)> _microTiles = new();
     private readonly List<(MapCoordinates Position, TimeSpan Until)> _smallExplosionSounds = new();
@@ -77,7 +76,7 @@ public sealed partial class ExplosionSystem
             || !_prototypeManager.TryIndex<ExplosionPrototype>(typeId, out var type))
             return false;
 
-        _microQueue.Add(new MicroExplosion(epicenter, type, totalIntensity, maxTileIntensity, tileBreakScale,
+        _microQueue.Enqueue(new MicroExplosion(epicenter, type, totalIntensity, maxTileIntensity, tileBreakScale, // SCM
             maxTileBreak, canCreateVacuum, cause));
         return true;
     }
@@ -87,25 +86,16 @@ public sealed partial class ExplosionSystem
         if (_microQueue.Count == 0)
             return;
 
-        _microBatch.AddRange(_microQueue);
-        _microQueue.Clear();
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        var done = 0;
-        try
+        // SCM-start
+        // Leave chain reactions queued for the next tick, behind the rest of this salvo.
+        var limit = Math.Min(_microQueue.Count, MicroMaxPerTick);
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        for (var i = 0; i < limit && System.Diagnostics.Stopwatch.GetElapsedTime(start) < MicroMaxTime; i++)
         {
-            while (done < _microBatch.Count && done < MicroMaxPerTick && watch.Elapsed < MicroMaxTime)
-            {
-                ApplyMicroExplosion(_microBatch[done]);
-                done++;
-            }
+            ApplyMicroExplosion(_microQueue.Peek());
+            _microQueue.Dequeue();
         }
-        finally
-        {
-            if (done < _microBatch.Count)
-                _microQueue.InsertRange(0, _microBatch.GetRange(done, _microBatch.Count - done));
-
-            _microBatch.Clear();
-        }
+        // SCM-end
     }
 
     private void ApplyMicroExplosion(MicroExplosion micro)

@@ -12,6 +12,7 @@ public sealed partial class ParticleOverlay : Overlay
     [Dependency] private IEyeManager _eye = default!;
     [Dependency] private IPrototypeManager _proto = default!;
 
+    private readonly WorldTextureRect[] _batch = new WorldTextureRect[256]; // SCM
     private readonly ParticleSystem _system;
     private readonly Dictionary<string, ShaderInstance> _shaderCache = new();
 
@@ -29,6 +30,17 @@ public sealed partial class ParticleOverlay : Overlay
         IoCManager.InjectDependencies(this);
         _system = system;
     }
+
+    // SCM-start
+    private void Flush(DrawingHandleWorld handle, Texture texture, int count)
+    {
+        var rects = _batch.AsSpan(0, count);
+        if (handle.Modulate == Color.White)
+            handle.DrawTextureRectsUnmodulated(texture, rects);
+        else
+            handle.DrawTextureRects(texture, rects);
+    }
+    // SCM-end
 
     protected override void Draw(in OverlayDrawArgs args)
     {
@@ -101,6 +113,14 @@ public sealed partial class ParticleOverlay : Overlay
             }
 
             var screenOrigin = emitter.MapCoords.Position;
+            // SCM-start
+            var stretchFactor = ovr?.StretchFactor ?? proto.StretchFactor;
+            var batch = stretchFactor <= 0f;
+            var count = 0;
+            var tintColor = ovr?.ColorOverride ?? emitter.ColorOverride;
+            if (batch)
+                handle.SetTransform(Matrix3x2.Identity);
+            // SCM-end
 
             foreach (var particle in emitter.Particles)
             {
@@ -120,7 +140,6 @@ public sealed partial class ParticleOverlay : Overlay
                 }
 
                 // ColorOverride tint
-                var tintColor = ovr?.ColorOverride ?? emitter.ColorOverride;
                 if (tintColor is { } tint)
                     color = new Color(color.R * tint.R, color.G * tint.G, color.B * tint.B, color.A * tint.A);
 
@@ -144,8 +163,24 @@ public sealed partial class ParticleOverlay : Overlay
                 var origin = proto.WorldSpace ? particle.SpawnOrigin : screenOrigin;
                 var worldPos = origin + worldOffset;
 
+                // SCM-start
+                if (batch)
+                {
+                    var extent = new Vector2(halfSize);
+                    var box = new Box2(worldPos - extent, worldPos + extent);
+                    var rotation = particle.Rotation - eyeAngle;
+                    var quad = rotation == 0f ? new Box2Rotated(box) : new Box2Rotated(box, rotation, worldPos);
+                    _batch[count++] = new WorldTextureRect(quad, color);
+                    if (count == _batch.Length)
+                    {
+                        Flush(handle, tex, count);
+                        count = 0;
+                    }
+                    continue;
+                }
+                // SCM-end
+
                 // StretchFactor: elongate along velocity direction proportional to speed
-                var stretchFactor = ovr?.StretchFactor ?? proto.StretchFactor;
                 if (stretchFactor > 0f)
                 {
                     var velLen = particle.Velocity.Length();
@@ -172,6 +207,9 @@ public sealed partial class ParticleOverlay : Overlay
                 handle.SetTransform(new Matrix3x2(cos, sin, -sin, cos, worldPos.X, worldPos.Y));
                 handle.DrawTextureRect(tex, new Box2(-halfSize, -halfSize, halfSize, halfSize), color);
             }
+
+            if (count > 0) // SCM
+                Flush(handle, tex, count); // SCM
         }
 
         handle.SetTransform(Matrix3x2.Identity);

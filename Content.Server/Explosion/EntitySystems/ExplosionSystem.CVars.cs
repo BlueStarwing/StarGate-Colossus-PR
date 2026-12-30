@@ -1,3 +1,4 @@
+using Content.Shared._SCM.Performance; // SCM
 using Content.Shared.CCVar;
 
 namespace Content.Server.Explosion.EntitySystems;
@@ -14,8 +15,14 @@ public sealed partial class ExplosionSystem
     public int SingleTickAreaLimit { get; private set; }
     public bool CanCreateVacuum { get; private set; }
 
+    private float _mobMaxSpeed; // SCM
+
     private void SubscribeCvars()
     {
+        // SCM-start
+        Subs.CVar(_cfg, PerformanceCVars.ExplosionMobMaxSpeed,
+            value => _mobMaxSpeed = float.IsFinite(value) ? Math.Max(0f, value) : 0f, true);
+        // SCM-end
         Subs.CVar(_cfg, CCVars.ExplosionTilesPerTick, value => TilesPerTick = value, true);
         Subs.CVar(_cfg, CCVars.ExplosionThrowLimit, value => ThrowLimit = value, true);
         Subs.CVar(_cfg, CCVars.ExplosionSleepNodeSys, value => SleepNodeSys = value, true);
