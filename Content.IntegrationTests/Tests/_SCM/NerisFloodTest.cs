@@ -59,8 +59,8 @@ public sealed class NerisFloodTest
             water.SetColumn(grid, Vector2i.Zero, new WGLiquidColumn(0.75f, 0.75f, Color.Blue, false));
             water.SetColumn(grid, Vector2i.Up, new WGLiquidColumn(0f, 0f, Color.Blue, false, Compartment: true));
             var dry = server.System<SharedMapSystem>().GridTileToLocal(grid, grid.Comp, Vector2i.Up);
-            chair = em.SpawnEntity("ChairOfficeLight", dry);
-            rider = em.SpawnEntity("MobHuman", dry);
+            chair = em.SpawnAttachedTo("ChairOfficeLight", dry);
+            rider = em.SpawnAttachedTo("MobHuman", dry);
             Assert.That(server.System<SharedBuckleSystem>().TryBuckle(rider, rider, chair), Is.True);
         });
         await server.WaitRunTicks(2);
@@ -124,9 +124,9 @@ public sealed class NerisFloodTest
             flood.Wake(grid);
             flood.Step();
 
-            var drain = em.SpawnEntity("FloorDrain", maps.GridTileToLocal(grid, grid.Comp, Vector2i.Zero));
+            var drain = em.SpawnAttachedTo("FloorDrain", maps.GridTileToLocal(grid, grid.Comp, Vector2i.Zero)); // SCM
             Assert.That(flood.DrawUnder(drain, 1000)?.Volume.Float(), Is.EqualTo(1000f));
-            var wall = em.SpawnEntity("WallReinforced", maps.GridTileToLocal(grid, grid.Comp, Vector2i.Right));
+            var wall = em.SpawnAttachedTo("WallReinforced", maps.GridTileToLocal(grid, grid.Comp, Vector2i.Right)); // SCM
             Assert.That(flood.DrawUnder(drain, 3000), Is.Null);
             flood.Step();
             Assert.That(flood.DrawUnder(drain, 3000), Is.Null);
@@ -188,11 +188,13 @@ public sealed class NerisFloodTest
                 for (var y = 0; y < 5; y++)
                 {
                     if ((x is 0 or 4 || y is 0 or 4) && (x != 0 || y != 2))
-                        em.SpawnEntity("WallReinforced", OnDeck(x, y));
+                        em.SpawnAttachedTo("WallReinforced", OnDeck(x, y)); // SCM
                 }
-                var patch = em.SpawnEntity("WallReinforced", OnDeck(0, 2));
-                var rider = em.SpawnEntity("MobHuman", OnDeck(2, 2));
-                var cargo = em.SpawnEntity("Crowbar", OnDeck(2, 3));
+                // SCM-start
+                var patch = em.SpawnAttachedTo("WallReinforced", OnDeck(0, 2));
+                var rider = em.SpawnAttachedTo("MobHuman", OnDeck(2, 2));
+                var cargo = em.SpawnAttachedTo("Crowbar", OnDeck(2, 3));
+                // SCM-end
                 var cabin = new Vector2i(2, 2);
 
                 void Advance(int steps)
@@ -214,14 +216,14 @@ public sealed class NerisFloodTest
 
                 em.DeleteEntity(patch);
                 Advance(6);
-                patch = em.SpawnEntity("WallReinforced", OnDeck(0, 2));
+                patch = em.SpawnAttachedTo("WallReinforced", OnDeck(0, 2)); // SCM
                 Advance(1);
                 Assert.That(flood.Pump(hull.Owner, cabin, 10000)?.Volume.Float(), Is.Positive);
                 Advance(16);
                 Assert.That(Xform(hull.Owner).MapUid, Is.EqualTo(ground));
                 Assert.That(flood.Pump(hull.Owner, cabin, 10000), Is.Null);
 
-                var diver = em.SpawnEntity("MobHuman", maps.GridTileToLocal(below, bed, origin + cabin));
+                var diver = em.SpawnAttachedTo("MobHuman", maps.GridTileToLocal(below, bed, origin + cabin)); // SCM
                 em.DeleteEntity(patch);
                 Advance(20);
                 Assert.That(Xform(hull.Owner).MapUid, Is.EqualTo(ground), "A diver blocks the descent.");
@@ -235,9 +237,9 @@ public sealed class NerisFloodTest
                 Assert.That(server.System<CEZLevelsSystem>().WgIsFlyableGrid(hull.Owner), Is.False);
 
                 // A sealed wreck can be drained but stays on the seabed.
-                em.SpawnEntity("WallReinforced", OnDeck(0, 2));
+                em.SpawnAttachedTo("WallReinforced", OnDeck(0, 2)); // SCM
                 Advance(8);
-                var pump = em.SpawnEntity("WGBilgePump", OnDeck(2, 2));
+                var pump = em.SpawnAttachedTo("WGBilgePump", OnDeck(2, 2)); // SCM
                 var pumps = server.System<WGBilgePumpSystem>();
                 var power = em.GetComponent<ApcPowerReceiverComponent>(pump);
                 var water = em.GetComponent<WGLiquidSurfaceComponent>(hull.Owner).Columns;

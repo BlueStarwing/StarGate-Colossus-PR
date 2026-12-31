@@ -74,7 +74,7 @@ public sealed partial class CargoSystem
         if (!TryGetBountyFromId(station, args.BountyId, out var bounty))
             return;
 
-        var label = Spawn(component.BountyLabelId, Transform(uid).Coordinates);
+        var label = SpawnAttachedTo(component.BountyLabelId, Transform(uid).Coordinates); // SCM
         component.NextPrintTime = _timing.CurTime + component.PrintDelay;
         SetupBountyLabel(label, station, bounty.Value, localePrefix: CompOrNull<BountyConsoleLocaleComponent>(uid)?.Prefix); // SCM: localePrefix
         _audio.PlayPvs(component.PrintSound, uid);

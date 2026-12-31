@@ -44,7 +44,7 @@ public sealed class LongstreetTests
         await server.WaitPost(() =>
         {
             var guns = server.System<SharedGunSystem>();
-            var cannon = entities.SpawnEntity("SCMTankCannon", new EntityCoordinates(map.Grid, 0.5f, -6f));
+            var cannon = entities.SpawnAttachedTo("SCMTankCannon", new EntityCoordinates(map.Grid, 0.5f, -6f)); // SCM
             var speed = entities.GetComponent<GunComponent>(cannon).ProjectileSpeed;
             // Разные расстояния до стекла, чтобы край попадал и между шагами физики.
             for (var i = 0; i < shells.Length; i++)
@@ -53,8 +53,10 @@ public sealed class LongstreetTests
                 for (var y = -6; y <= 2; y++)
                     server.System<SharedMapSystem>().SetTile(map.Grid, map.Grid.Comp, new Vector2i((int) x, y), map.Tile.Tile);
 
-                entities.SpawnEntity("WindowReinforcedDirectional", new EntityCoordinates(map.Grid, x, 0.5f));
-                shells[i] = entities.SpawnEntity(prototype, new EntityCoordinates(map.Grid, x, -3f - i * 0.2f));
+                // SCM-start
+                entities.SpawnAttachedTo("WindowReinforcedDirectional", new EntityCoordinates(map.Grid, x, 0.5f));
+                shells[i] = entities.SpawnAttachedTo(prototype, new EntityCoordinates(map.Grid, x, -3f - i * 0.2f));
+                // SCM-end
                 guns.ShootProjectile(shells[i], Vector2.UnitY, Vector2.Zero, cannon, speed: speed);
             }
         });
@@ -95,9 +97,9 @@ public sealed class LongstreetTests
             for (var y = -2; y <= 2; y++)
                 maps.SetTile(map.Grid, map.Grid.Comp, new Vector2i(x, y), map.Tile.Tile);
 
-            tank = em.SpawnEntity("SCMVehicleTankLongstreetOneMan", origin);
-            user = em.SpawnEntity("MobHuman", side);
-            armor = em.SpawnEntity("SCMTankArmorBallistic", side);
+            tank = em.SpawnAttachedTo("SCMVehicleTankLongstreetOneMan", origin);
+            user = em.SpawnAttachedTo("MobHuman", side);
+            armor = em.SpawnAttachedTo("SCMTankArmorBallistic", side);
             Assert.That(hands.TryPickupAnyHand(user, armor));
             Assert.That(server.System<SharedInteractionSystem>().InteractUsing(user, armor, tank, origin));
         });
@@ -108,7 +110,7 @@ public sealed class LongstreetTests
             Hit(250); // 250 × 0.8 (корпус) × 0.9 (броня).
             Assert.That(em.GetComponent<DamageableComponent>(tank).TotalDamage.Float(), Is.EqualTo(180f));
             Hit(-180);
-            Assert.That(hands.TryPickupAnyHand(user, em.SpawnEntity("Crowbar", side)));
+            Assert.That(hands.TryPickupAnyHand(user, em.SpawnAttachedTo("Crowbar", side)));
             var label = server.ResolveDependency<ILocalizationManager>().GetString("scm-hardpoint-verb-remove", ("item", armor));
             server.System<SharedVerbSystem>().GetLocalVerbs(tank, user, typeof(AlternativeVerb))
                 .Single(v => v.Text == label).Act();
@@ -147,11 +149,11 @@ public sealed class LongstreetTests
 
         await server.WaitAssertion(() =>
         {
-            tank = entities.SpawnEntity("SCMVehicleTankLongstreet", map.GridCoords);
+            tank = entities.SpawnAttachedTo("SCMVehicleTankLongstreet", map.GridCoords); // SCM
             var slots = entities.GetComponent<StrapSlotsComponent>(tank);
             EntityUid Seat(int index)
             {
-                var rider = entities.SpawnEntity("MobHuman", map.GridCoords);
+                var rider = entities.SpawnAttachedTo("MobHuman", map.GridCoords); // SCM
                 slots.Requested[rider] = index;
                 Assert.That(buckle.TryBuckle(rider, rider, tank));
                 slots.Requested.Remove(rider);

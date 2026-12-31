@@ -48,7 +48,7 @@ public sealed class TtsRadioOptOutTest
         EntityUid receiver = default;
         await pair.Server.WaitAssertion(() =>
         {
-            receiver = pair.Server.EntMan.SpawnEntity(null, map.GridCoords);
+            receiver = pair.Server.EntMan.SpawnAttachedTo(null, map.GridCoords); // SCM
             pair.Server.PlayerMan.SetAttachedEntity(session, receiver);
             Assert.That(config.GetClientCVar(session.Channel, CCVars.RadioTTSSoundsEnabled), Is.True);
             Assert.That(tts.GetRadioListener(receiver), Is.SameAs(session));

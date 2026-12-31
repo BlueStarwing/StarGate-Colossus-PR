@@ -68,7 +68,7 @@ public sealed partial class NoFlyZoneSystem : EntitySystem
                 return;
         }
 
-        var uid = Spawn("SCMNoFlyZone", new EntityCoordinates(map, center.Position));
+        var uid = SpawnAttachedTo("SCMNoFlyZone", new EntityCoordinates(map, center.Position)); // SCM
         var zone = Comp<NoFlyZoneComponent>(uid);
         zone.Faction = ent.Comp.Faction;
         zone.EndsAt = now + TimeSpan.FromMinutes(args.Minutes);

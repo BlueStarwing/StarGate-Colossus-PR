@@ -20,7 +20,7 @@ public sealed class SCMForceReAdminCommand : SCMForceAdminCommand
     protected override bool Activate => true;
 }
 
-public abstract class SCMForceAdminCommand : LocalizedCommands
+public abstract partial class SCMForceAdminCommand : LocalizedCommands // SCM
 {
     [Dependency] private IAdminManager _admins = default!;
     [Dependency] private IPlayerManager _players = default!;

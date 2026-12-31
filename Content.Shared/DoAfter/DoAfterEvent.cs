@@ -7,8 +7,12 @@ namespace Content.Shared.DoAfter;
 /// </summary>
 [Serializable, NetSerializable]
 [ImplicitDataDefinitionForInheritors]
-public abstract partial class DoAfterEvent : HandledEntityEventArgs
+// SCM-start
+public abstract partial class DoAfterEvent : EntityEventArgs, IHandleableEvent
 {
+    public bool Handled { get; set; }
+    // SCM-end
+
     /// <summary>
     ///     The do after that triggered this event. This will be set by the do after system before the event is raised.
     /// </summary>
@@ -73,8 +77,14 @@ public sealed partial class AwaitedDoAfterEvent : SimpleDoAfterEvent
 ///     This event will optionally get raised every tick while a do-after is in progress to check whether the do-after
 ///     should be canceled.
 /// </summary>
-public sealed partial class DoAfterAttemptEvent<TEvent> : CancellableEntityEventArgs where TEvent : DoAfterEvent
+// SCM-start
+public sealed partial class DoAfterAttemptEvent<TEvent> : EntityEventArgs, ICancellableEvent where TEvent : DoAfterEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     /// <summary>
     ///     The do after that triggered this event.
     /// </summary>

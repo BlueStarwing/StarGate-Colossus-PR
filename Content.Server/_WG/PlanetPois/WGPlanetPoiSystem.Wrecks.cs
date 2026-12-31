@@ -494,7 +494,7 @@ public sealed partial class WGPlanetPoiSystem
             {
                 if (occupied.Contains(tile) || !_random.Prob(theme.OvergrowthChance))
                     continue;
-                Spawn(_random.Pick(theme.Overgrowth), new EntityCoordinates(ship.Owner, (Vector2) tile + new Vector2(0.5f)));
+                SpawnAttachedTo(_random.Pick(theme.Overgrowth), new EntityCoordinates(ship.Owner, (Vector2) tile + new Vector2(0.5f))); // SCM
             }
         }
 
@@ -574,7 +574,7 @@ public sealed partial class WGPlanetPoiSystem
                     await _preload.Breathe();
                     if (TerminatingOrDeleted(ship))
                         return;
-                    Spawn(id, new EntityCoordinates(ship.Owner, (Vector2) _random.Pick(open) + new Vector2(0.5f)));
+                    SpawnAttachedTo(id, new EntityCoordinates(ship.Owner, (Vector2) _random.Pick(open) + new Vector2(0.5f)));
                 }
             }
         }
@@ -583,7 +583,7 @@ public sealed partial class WGPlanetPoiSystem
         if (theme.Loot is { } loot && _random.Prob(theme.LootChance))
         {
             foreach (var id in _entityTables.GetSpawns(loot)) // SCM: IRobustRandom overload
-                Spawn(id, new EntityCoordinates(ship.Owner, (Vector2) _random.Pick(open) + new Vector2(0.5f)));
+                SpawnAttachedTo(id, new EntityCoordinates(ship.Owner, (Vector2) _random.Pick(open) + new Vector2(0.5f))); // SCM
         }
 
         if (theme.Crew is not { } crew)
@@ -596,7 +596,7 @@ public sealed partial class WGPlanetPoiSystem
                 await _preload.Breathe();
                 if (TerminatingOrDeleted(ship))
                     return;
-                Spawn(id, new EntityCoordinates(ship.Owner, (Vector2) _random.Pick(open) + new Vector2(0.5f)));
+                SpawnAttachedTo(id, new EntityCoordinates(ship.Owner, (Vector2) _random.Pick(open) + new Vector2(0.5f))); // SCM
             }
         }
     }

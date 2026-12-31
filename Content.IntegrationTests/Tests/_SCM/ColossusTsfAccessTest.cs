@@ -69,7 +69,7 @@ public sealed class ColossusTsfAccessTest
             var reader = entities.System<AccessReaderSystem>();
             var companies = entities.System<CompanyAccessReaderSystem>();
             var spawning = entities.System<StationSpawningSystem>();
-            EntityUid Spawn(string id) => entities.SpawnEntity(id, map.GridCoords);
+            EntityUid Spawn(string id) => entities.SpawnAttachedTo(id, map.GridCoords);
 
             var frontier = Spawn("StationAdminBankATMFrontier");
             var medical = Spawn("ComputerTabletopStationAdminBankATMMedical");
@@ -119,11 +119,11 @@ public sealed class ColossusTsfAccessTest
 
             var doors = new Dictionary<string, EntityUid>();
             foreach (var id in ColossusDoors)
-                doors[id] = entities.SpawnEntity(id, map.GridCoords);
+                doors[id] = entities.SpawnAttachedTo(id, map.GridCoords); // SCM
             foreach (var id in TsfDoors)
-                doors[id] = entities.SpawnEntity(id, map.GridCoords);
+                doors[id] = entities.SpawnAttachedTo(id, map.GridCoords); // SCM
             foreach (var id in MedicalDoors)
-                doors[id] = entities.SpawnEntity(id, map.GridCoords);
+                doors[id] = entities.SpawnAttachedTo(id, map.GridCoords); // SCM
 
             EntityUid User(string job)
             {
@@ -134,7 +134,7 @@ public sealed class ColossusTsfAccessTest
                     tags.UnionWith(protos.Index(group).Tags);
                 }
 
-                var user = entities.SpawnEntity(null, MapCoordinates.Nullspace);
+                var user = entities.Spawn(null, MapCoordinates.Nullspace); // SCM
                 entities.EnsureComponent<AccessComponent>(user);
                 access.TrySetTags(user, tags);
                 return user;

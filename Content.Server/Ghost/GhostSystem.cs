@@ -763,8 +763,10 @@ namespace Content.Server.Ghost
         // End Frontier
     }
 
-    public sealed class GhostAttemptHandleEvent(MindComponent mind, bool canReturnGlobal) : HandledEntityEventArgs
+    public sealed class GhostAttemptHandleEvent(MindComponent mind, bool canReturnGlobal) : EntityEventArgs, IHandleableEvent // SCM
     {
+        public bool Handled { get; set; } // SCM
+
         public MindComponent Mind { get; } = mind;
         public bool CanReturnGlobal { get; } = canReturnGlobal;
         public bool Result { get; set; }

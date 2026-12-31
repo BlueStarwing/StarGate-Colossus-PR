@@ -67,11 +67,11 @@ public sealed class PlanetDaylightTest
                 if (roof != null)
                     roofs.SetRoof((uid, grid, roof), tile, true);
                 if ((x is -3 or 5 || y is -3 or 3) && !(x == -3 && y == 0))
-                    entities.SpawnEntity("WallConcrete", new EntityCoordinates(uid, x + 0.5f, y + 0.5f));
+                    entities.SpawnAttachedTo("WallConcrete", new EntityCoordinates(uid, x + 0.5f, y + 0.5f));
             }
 
             float Light(int x) => daylight.Exposure((uid, grid, roof), new Vector2i(x, 0));
-            var window = entities.SpawnEntity("Window", opening);
+            var window = entities.SpawnAttachedTo("Window", opening);
             Assert.That(Light(-2), Is.GreaterThan(Light(0)));
             Assert.That(Light(0), Is.GreaterThan(Light(3)));
             Assert.That(Light(3), Is.Positive);
@@ -82,7 +82,7 @@ public sealed class PlanetDaylightTest
             Assert.That(Shade(Color.White).R, Is.Positive);
 
             entities.DeleteEntity(window);
-            var door = entities.SpawnEntity("N14DoorShutterRoller", opening);
+            var door = entities.SpawnAttachedTo("N14DoorShutterRoller", opening);
             daylight.FrameUpdate(0.2f);
             Assert.That(Light(0), Is.Zero);
 

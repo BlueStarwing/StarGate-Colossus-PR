@@ -3,8 +3,12 @@ namespace Content.Shared.IdentityManagement;
 /// <summary>
 /// Event of attempt to collect actor full title - full name + job from id card for employee or entity name for borgs.
 /// </summary>
-public sealed class TryGetIdentityShortInfoEvent(EntityUid? whileInteractingWith, EntityUid forActor, bool forLogging = false) : HandledEntityEventArgs
+// SCM-start
+public sealed class TryGetIdentityShortInfoEvent(EntityUid? whileInteractingWith, EntityUid forActor, bool forLogging = false) : EntityEventArgs, IHandleableEvent
 {
+    public bool Handled { get; set; }
+    // SCM-end
+
     /// <summary>
     /// Full name of <see cref="ForActor"/>, with JobTitle.
     /// Can be null if no system could find actor name / job.

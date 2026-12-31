@@ -23,7 +23,7 @@ public sealed class AnnouncementPortraitCaptureTest
             var entities = pair.Server.EntMan;
             var capture = pair.Server.System<AnnouncementPortraitCaptureSystem>();
             Assert.That(capture.Capture(null), Is.Null, "Off-screen/system authors use the presentation emblem.");
-            var author = entities.SpawnEntity("MobMouse", Robust.Shared.Map.MapCoordinates.Nullspace);
+            var author = entities.Spawn("MobMouse", Robust.Shared.Map.MapCoordinates.Nullspace); // SCM
             Assert.That(capture.Capture(author), Is.Null, "Do not invent a humanoid appearance for non-humanoids.");
             entities.DeleteEntity(author);
             Assert.That(capture.Capture(author), Is.Null);
@@ -44,9 +44,11 @@ public sealed class AnnouncementPortraitCaptureTest
             var em = server.EntMan;
             var inventory = server.System<InventorySystem>();
             var capture = server.System<AnnouncementPortraitCaptureSystem>();
-            var author = em.SpawnEntity("MobHuman", map.GridCoords);
-            var suit = em.SpawnEntity("ClothingOuterHardsuitBasic", map.GridCoords);
-            EntityUid? beret = withBeret ? em.SpawnEntity("ClothingHeadHatBeret", map.GridCoords) : null;
+            // SCM-start
+            var author = em.SpawnAttachedTo("MobHuman", map.GridCoords);
+            var suit = em.SpawnAttachedTo("ClothingOuterHardsuitBasic", map.GridCoords);
+            EntityUid? beret = withBeret ? em.SpawnAttachedTo("ClothingHeadHatBeret", map.GridCoords) : null;
+            // SCM-end
             Assert.That(inventory.TryEquip(author, suit, "outerClothing", force: true), Is.True);
             if (beret != null)
                 Assert.That(inventory.TryEquip(author, beret.Value, "head", force: true), Is.True);
@@ -86,8 +88,10 @@ public sealed class AnnouncementPortraitCaptureTest
         {
             var em = server.EntMan;
             var inventory = server.System<InventorySystem>();
-            var author = em.SpawnEntity("MobHuman", map.GridCoords);
-            EntityUid? headwear = headPrototype == null ? null : em.SpawnEntity(headPrototype, map.GridCoords);
+            // SCM-start
+            var author = em.SpawnAttachedTo("MobHuman", map.GridCoords);
+            EntityUid? headwear = headPrototype == null ? null : em.SpawnAttachedTo(headPrototype, map.GridCoords);
+            // SCM-end
             if (headwear != null)
                 Assert.That(inventory.TryEquip(author, headwear.Value, "head", force: true), Is.True);
 

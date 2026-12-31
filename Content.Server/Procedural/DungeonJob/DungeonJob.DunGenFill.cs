@@ -36,7 +36,7 @@ public sealed partial class DungeonJob
                 continue;
 
             var gridPos = _maps.GridTileToLocal(_gridUid, _grid, tile);
-            _entManager.SpawnEntity(fillEnt, gridPos);
+            _entManager.SpawnAttachedTo(fillEnt, gridPos); // SCM
 
             roomTiles.Add(tile);
 

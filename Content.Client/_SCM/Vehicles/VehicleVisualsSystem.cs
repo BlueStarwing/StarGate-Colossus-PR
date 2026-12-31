@@ -221,7 +221,7 @@ public sealed partial class VehicleVisualsSystem : EntitySystem
 
     private EntityUid SpawnVisual(EntProtoId prototype, EntityCoordinates coordinates)
     {
-        var part = Spawn(prototype, coordinates);
+        var part = SpawnAttachedTo(prototype, coordinates);
         EnsureComp<TileShaderTargetComponent>(part);
         return part;
     }

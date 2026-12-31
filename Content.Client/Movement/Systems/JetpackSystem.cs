@@ -114,6 +114,6 @@ public sealed partial class JetpackSystem : SharedJetpackSystem
             return;
         }
 
-        Spawn("JetpackEffect", coordinates);
+        SpawnAttachedTo("JetpackEffect", coordinates); // SCM
     }
 }

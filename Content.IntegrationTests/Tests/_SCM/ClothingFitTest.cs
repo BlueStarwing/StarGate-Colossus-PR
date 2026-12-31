@@ -54,12 +54,12 @@ public sealed class ClothingFitTest
                 if (!species.RoundStart)
                     continue;
 
-                var doll = em.SpawnEntity(species.DollPrototype, MapCoordinates.Nullspace);
+                var doll = em.Spawn(species.DollPrototype, MapCoordinates.Nullspace); // SCM
                 var profile = HumanoidCharacterProfile.DefaultWithSpecies(species.ID).WithSex(species.Sexes[0]);
                 client.System<HumanoidAppearanceSystem>().LoadProfile(doll, profile);
                 foreach (var (id, slot, state) in items)
                 {
-                    var item = em.SpawnEntity(id, MapCoordinates.Nullspace);
+                    var item = em.Spawn(id, MapCoordinates.Nullspace); // SCM
                     var rsi = em.GetComponent<SpriteComponent>(item).BaseRSI!;
                     var variant = $"{state}-{species.ID.ToLowerInvariant()}";
                     var expected = rsi.TryGetState(variant, out _) ? variant : state;
@@ -114,9 +114,9 @@ public sealed class ClothingFitTest
         EntityUid suit = default;
         await server.WaitAssertion(() =>
         {
-            mob = server.EntMan.SpawnEntity("MobAriral", map.GridCoords);
+            mob = server.EntMan.SpawnAttachedTo("MobAriral", map.GridCoords);
             server.PlayerMan.SetAttachedEntity(pair.Player!, mob);
-            suit = server.EntMan.SpawnEntity("ClothingOuterHardsuitM103", map.GridCoords);
+            suit = server.EntMan.SpawnAttachedTo("ClothingOuterHardsuitM103", map.GridCoords);
             Assert.That(server.System<InventorySystem>().TryEquip(mob, suit, "outerClothing", force: true));
             server.EntMan.EventBus.RaiseLocalEvent(suit, new ToggleClothingEvent { Performer = mob });
         });
@@ -197,8 +197,8 @@ public sealed class ClothingFitTest
 
             void Check(string id, bool insulated)
             {
-                var wearer = server.EntMan.SpawnEntity("MobHuman", map.GridCoords);
-                var gloves = server.EntMan.SpawnEntity(id, map.GridCoords);
+                var wearer = server.EntMan.SpawnAttachedTo("MobHuman", map.GridCoords);
+                var gloves = server.EntMan.SpawnAttachedTo(id, map.GridCoords);
                 Assert.That(inventory.TryEquip(wearer, gloves, "gloves", silent: true), Is.True, id);
                 Assert.That(Shock(wearer), Is.EqualTo(!insulated), id);
                 if (!insulated)

@@ -13,18 +13,27 @@ public sealed partial class TTSSystem
         args.Message = args.Message.Replace("+", "");
     }
 
+    // SCM-start
+    private static readonly Regex WhitespaceRegex = new(@"\s+");
+    private static readonly Regex UnsupportedCharactersRegex = new(@"[^a-zA-Zа-яА-ЯёЁ0-9,\-+?!. ]");
+    private static readonly Regex WordRegex = new(@"\b[a-zA-Zа-яёА-ЯЁ0-9]+\b", RegexOptions.IgnoreCase);
+    private static readonly Regex LatinLetterRegex = new(@"[a-zA-Z]", RegexOptions.IgnoreCase);
+    private static readonly Regex DecimalSeparatorRegex = new(@"(?<=[1-90])(\.|,)(?=[1-90])");
+    private static readonly Regex NumberRegex = new(@"\d+");
+
     private string Sanitize(string text)
     {
         text = text.Trim();
-        text = Regex.Replace(text, @"\s+", " ");
-        text = Regex.Replace(text, @"[^a-zA-Zа-яА-ЯёЁ0-9,\-+?!. ]", "");
-        text = Regex.Replace(text, @"\b[a-zA-Zа-яёА-ЯЁ0-9]+\b", ReplaceMatchedWord, RegexOptions.IgnoreCase);
-        text = Regex.Replace(text, @"[a-zA-Z]", ReplaceLat2Cyr, RegexOptions.IgnoreCase);
-        text = Regex.Replace(text, @"(?<=[1-90])(\.|,)(?=[1-90])", " целых ");
-        text = Regex.Replace(text, @"\d+", ReplaceWord2Num);
+        text = WhitespaceRegex.Replace(text, " ");
+        text = UnsupportedCharactersRegex.Replace(text, "");
+        text = WordRegex.Replace(text, ReplaceMatchedWord);
+        text = LatinLetterRegex.Replace(text, ReplaceLat2Cyr);
+        text = DecimalSeparatorRegex.Replace(text, " целых ");
+        text = NumberRegex.Replace(text, ReplaceWord2Num);
         text = text.Trim();
         return text;
     }
+    // SCM-end
 
     private string ReplaceLat2Cyr(Match oneChar)
     {

@@ -84,8 +84,14 @@ public sealed class EnsnareEvent : EntityEventArgs
 /// <summary>
 /// Used whenever you want to do something when someone is freed by the <see cref="EnsnaringComponent"/>
 /// </summary>
-public sealed class EnsnareRemoveEvent : CancellableEntityEventArgs
+// SCM-start
+public sealed class EnsnareRemoveEvent : EntityEventArgs, ICancellableEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     public readonly float WalkSpeed;
     public readonly float SprintSpeed;
 

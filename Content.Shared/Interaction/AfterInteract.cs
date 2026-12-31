@@ -6,8 +6,12 @@ using Robust.Shared.Map;
 namespace Content.Shared.Interaction
 {
     [PublicAPI]
-    public abstract class InteractEvent : HandledEntityEventArgs
+    // SCM-start
+    public abstract class InteractEvent : EntityEventArgs, IHandleableEvent
     {
+        public bool Handled { get; set; }
+        // SCM-end
+
         /// <summary>
         ///     Entity that triggered the interaction.
         /// </summary>

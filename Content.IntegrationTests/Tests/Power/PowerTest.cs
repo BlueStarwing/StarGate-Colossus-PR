@@ -16,6 +16,54 @@ namespace Content.IntegrationTests.Tests.Power
     [TestFixture]
     public sealed class PowerTest
     {
+        // SCM-start
+        [Test]
+        public async Task InternalBatteryWaitsForMapResume()
+        {
+            await using var pair = await PoolManager.GetServerClient();
+            var map = await pair.CreateTestMap();
+            var server = pair.Server;
+            var em = server.EntMan;
+            var maps = server.System<SharedMapSystem>();
+
+            BatteryComponent Device(bool needsPower)
+            {
+                var uid = em.SpawnAttachedTo(null, map.GridCoords);
+                em.EnsureComponent<AppearanceComponent>(uid);
+                var receiver = em.EnsureComponent<ApcPowerReceiverComponent>(uid);
+                server.System<PowerReceiverSystem>().SetNeedsPower(uid, needsPower, receiver);
+                var battery = em.EnsureComponent<BatteryComponent>(uid);
+                em.EnsureComponent<ApcPowerReceiverBatteryComponent>(uid);
+                var batteries = server.System<BatterySystem>();
+                batteries.SetMaxCharge(uid, 10000, battery);
+                batteries.SetCharge(uid, 5000, battery);
+                return battery;
+            }
+
+            BatteryComponent draining = default!, charging = default!;
+            await server.WaitPost(() =>
+            {
+                draining = Device(true);
+                charging = Device(false);
+                maps.SetPaused(map.MapId, true);
+            });
+            await pair.RunTicksSync(30);
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(draining.CurrentCharge, Is.EqualTo(5000f));
+                Assert.That(charging.CurrentCharge, Is.EqualTo(5000f));
+                maps.SetPaused(map.MapId, false);
+            });
+            await pair.RunTicksSync(30);
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(draining.CurrentCharge, Is.LessThan(5000f));
+                Assert.That(charging.CurrentCharge, Is.GreaterThan(5000f));
+            });
+            await pair.CleanReturnAsync();
+        }
+        // SCM-end
+
         [TestPrototypes]
         private const string Prototypes = @"
 - type: entity
@@ -181,12 +229,14 @@ namespace Content.IntegrationTests.Tests.Power
                 for (var i = 0; i < 3; i++)
                 {
                     mapSys.SetTile(grid, new Vector2i(0, i), new Tile(1));
-                    entityManager.SpawnEntity("CableHV", grid.Owner.ToCoordinates(0, i));
+                    entityManager.SpawnAttachedTo("CableHV", grid.Owner.ToCoordinates(0, i)); // SCM
                 }
 
-                var generatorEnt = entityManager.SpawnEntity("GeneratorDummy", grid.Owner.ToCoordinates());
-                var consumerEnt1 = entityManager.SpawnEntity("ConsumerDummy", grid.Owner.ToCoordinates(0, 1));
-                var consumerEnt2 = entityManager.SpawnEntity("ConsumerDummy", grid.Owner.ToCoordinates(0, 2));
+                // SCM-start
+                var generatorEnt = entityManager.SpawnAttachedTo("GeneratorDummy", grid.Owner.ToCoordinates());
+                var consumerEnt1 = entityManager.SpawnAttachedTo("ConsumerDummy", grid.Owner.ToCoordinates(0, 1));
+                var consumerEnt2 = entityManager.SpawnAttachedTo("ConsumerDummy", grid.Owner.ToCoordinates(0, 2));
+                // SCM-end
 
                 supplier = entityManager.GetComponent<PowerSupplierComponent>(generatorEnt);
                 consumer1 = entityManager.GetComponent<PowerConsumerComponent>(consumerEnt1);
@@ -244,12 +294,14 @@ namespace Content.IntegrationTests.Tests.Power
                 for (var i = 0; i < 3; i++)
                 {
                     mapSys.SetTile(grid, new Vector2i(0, i), new Tile(1));
-                    entityManager.SpawnEntity("CableHV", grid.Owner.ToCoordinates(0, i));
+                    entityManager.SpawnAttachedTo("CableHV", grid.Owner.ToCoordinates(0, i)); // SCM
                 }
 
-                var generatorEnt = entityManager.SpawnEntity("GeneratorDummy", grid.Owner.ToCoordinates());
-                var consumerEnt1 = entityManager.SpawnEntity("ConsumerDummy", grid.Owner.ToCoordinates(0, 1));
-                var consumerEnt2 = entityManager.SpawnEntity("ConsumerDummy", grid.Owner.ToCoordinates(0, 2));
+                // SCM-start
+                var generatorEnt = entityManager.SpawnAttachedTo("GeneratorDummy", grid.Owner.ToCoordinates());
+                var consumerEnt1 = entityManager.SpawnAttachedTo("ConsumerDummy", grid.Owner.ToCoordinates(0, 1));
+                var consumerEnt2 = entityManager.SpawnAttachedTo("ConsumerDummy", grid.Owner.ToCoordinates(0, 2));
+                // SCM-end
 
                 supplier = entityManager.GetComponent<PowerSupplierComponent>(generatorEnt);
                 consumer1 = entityManager.GetComponent<PowerConsumerComponent>(consumerEnt1);
@@ -303,11 +355,13 @@ namespace Content.IntegrationTests.Tests.Power
                 for (var i = 0; i < 3; i++)
                 {
                     mapSys.SetTile(grid, new Vector2i(0, i), new Tile(1));
-                    entityManager.SpawnEntity("CableHV", grid.Owner.ToCoordinates(0, i));
+                    entityManager.SpawnAttachedTo("CableHV", grid.Owner.ToCoordinates(0, i)); // SCM
                 }
 
-                var generatorEnt = entityManager.SpawnEntity("GeneratorDummy", grid.Owner.ToCoordinates());
-                var consumerEnt = entityManager.SpawnEntity("ConsumerDummy", grid.Owner.ToCoordinates(0, 2));
+                // SCM-start
+                var generatorEnt = entityManager.SpawnAttachedTo("GeneratorDummy", grid.Owner.ToCoordinates());
+                var consumerEnt = entityManager.SpawnAttachedTo("ConsumerDummy", grid.Owner.ToCoordinates(0, 2));
+                // SCM-end
 
                 supplier = entityManager.GetComponent<PowerSupplierComponent>(generatorEnt);
                 consumer = entityManager.GetComponent<PowerConsumerComponent>(consumerEnt);
@@ -394,11 +448,13 @@ namespace Content.IntegrationTests.Tests.Power
                 for (var i = 0; i < 3; i++)
                 {
                     mapSys.SetTile(grid, new Vector2i(0, i), new Tile(1));
-                    entityManager.SpawnEntity("CableHV", grid.Owner.ToCoordinates(0, i));
+                    entityManager.SpawnAttachedTo("CableHV", grid.Owner.ToCoordinates(0, i)); // SCM
                 }
 
-                var generatorEnt = entityManager.SpawnEntity("DischargingBatteryDummy", grid.Owner.ToCoordinates());
-                var consumerEnt = entityManager.SpawnEntity("ConsumerDummy", grid.Owner.ToCoordinates(0, 2));
+                // SCM-start
+                var generatorEnt = entityManager.SpawnAttachedTo("DischargingBatteryDummy", grid.Owner.ToCoordinates());
+                var consumerEnt = entityManager.SpawnAttachedTo("ConsumerDummy", grid.Owner.ToCoordinates(0, 2));
+                // SCM-end
 
                 netBattery = entityManager.GetComponent<PowerNetworkBatteryComponent>(generatorEnt);
                 battery = entityManager.GetComponent<BatteryComponent>(generatorEnt);
@@ -498,12 +554,14 @@ namespace Content.IntegrationTests.Tests.Power
                 for (var i = 0; i < 3; i++)
                 {
                     mapSys.SetTile(grid, new Vector2i(0, i), new Tile(1));
-                    entityManager.SpawnEntity("CableHV", grid.Owner.ToCoordinates(0, i));
+                    entityManager.SpawnAttachedTo("CableHV", grid.Owner.ToCoordinates(0, i)); // SCM
                 }
 
-                var generatorEnt = entityManager.SpawnEntity("GeneratorDummy", grid.Owner.ToCoordinates());
-                var consumerEnt = entityManager.SpawnEntity("ConsumerDummy", grid.Owner.ToCoordinates(0, 1));
-                var batteryEnt = entityManager.SpawnEntity("DischargingBatteryDummy", grid.Owner.ToCoordinates(0, 2));
+                // SCM-start
+                var generatorEnt = entityManager.SpawnAttachedTo("GeneratorDummy", grid.Owner.ToCoordinates());
+                var consumerEnt = entityManager.SpawnAttachedTo("ConsumerDummy", grid.Owner.ToCoordinates(0, 1));
+                var batteryEnt = entityManager.SpawnAttachedTo("DischargingBatteryDummy", grid.Owner.ToCoordinates(0, 2));
+                // SCM-end
                 netBattery = entityManager.GetComponent<PowerNetworkBatteryComponent>(batteryEnt);
                 battery = entityManager.GetComponent<BatteryComponent>(batteryEnt);
                 supplier = entityManager.GetComponent<PowerSupplierComponent>(generatorEnt);
@@ -590,11 +648,13 @@ namespace Content.IntegrationTests.Tests.Power
                 for (var i = 0; i < 3; i++)
                 {
                     mapSys.SetTile(grid, new Vector2i(0, i), new Tile(1));
-                    entityManager.SpawnEntity("CableHV", grid.Owner.ToCoordinates(0, i));
+                    entityManager.SpawnAttachedTo("CableHV", grid.Owner.ToCoordinates(0, i)); // SCM
                 }
 
-                var generatorEnt = entityManager.SpawnEntity("GeneratorDummy", grid.Owner.ToCoordinates());
-                var batteryEnt = entityManager.SpawnEntity("ChargingBatteryDummy", grid.Owner.ToCoordinates(0, 2));
+                // SCM-start
+                var generatorEnt = entityManager.SpawnAttachedTo("GeneratorDummy", grid.Owner.ToCoordinates());
+                var batteryEnt = entityManager.SpawnAttachedTo("ChargingBatteryDummy", grid.Owner.ToCoordinates(0, 2));
+                // SCM-end
 
                 supplier = entityManager.GetComponent<PowerSupplierComponent>(generatorEnt);
                 var netBattery = entityManager.GetComponent<PowerNetworkBatteryComponent>(batteryEnt);
@@ -649,15 +709,17 @@ namespace Content.IntegrationTests.Tests.Power
                 for (var i = 0; i < 4; i++)
                 {
                     mapSys.SetTile(grid, new Vector2i(0, i), new Tile(1));
-                    entityManager.SpawnEntity("CableHV", grid.Owner.ToCoordinates(0, i));
+                    entityManager.SpawnAttachedTo("CableHV", grid.Owner.ToCoordinates(0, i)); // SCM
                 }
 
-                var terminal = entityManager.SpawnEntity("CableTerminal", grid.Owner.ToCoordinates(0, 1));
+                var terminal = entityManager.SpawnAttachedTo("CableTerminal", grid.Owner.ToCoordinates(0, 1)); // SCM
                 entityManager.System<SharedTransformSystem>().SetLocalRotation(terminal, Angle.FromDegrees(180));
 
-                var batteryEnt = entityManager.SpawnEntity("FullBatteryDummy", grid.Owner.ToCoordinates(0, 2));
-                var supplyEnt = entityManager.SpawnEntity("GeneratorDummy", grid.Owner.ToCoordinates(0, 0));
-                var consumerEnt = entityManager.SpawnEntity("ConsumerDummy", grid.Owner.ToCoordinates(0, 3));
+                // SCM-start
+                var batteryEnt = entityManager.SpawnAttachedTo("FullBatteryDummy", grid.Owner.ToCoordinates(0, 2));
+                var supplyEnt = entityManager.SpawnAttachedTo("GeneratorDummy", grid.Owner.ToCoordinates(0, 0));
+                var consumerEnt = entityManager.SpawnAttachedTo("ConsumerDummy", grid.Owner.ToCoordinates(0, 3));
+                // SCM-end
 
                 consumer = entityManager.GetComponent<PowerConsumerComponent>(consumerEnt);
                 supplier = entityManager.GetComponent<PowerSupplierComponent>(supplyEnt);
@@ -727,15 +789,17 @@ namespace Content.IntegrationTests.Tests.Power
                 for (var i = 0; i < 4; i++)
                 {
                     mapSys.SetTile(grid, new Vector2i(0, i), new Tile(1));
-                    entityManager.SpawnEntity("CableHV", grid.Owner.ToCoordinates(0, i));
+                    entityManager.SpawnAttachedTo("CableHV", grid.Owner.ToCoordinates(0, i)); // SCM
                 }
 
-                var terminal = entityManager.SpawnEntity("CableTerminal", grid.Owner.ToCoordinates(0, 1));
+                var terminal = entityManager.SpawnAttachedTo("CableTerminal", grid.Owner.ToCoordinates(0, 1)); // SCM
                 entityManager.System<SharedTransformSystem>().SetLocalRotation(terminal, Angle.FromDegrees(180));
 
-                var batteryEnt = entityManager.SpawnEntity("FullBatteryDummy", grid.Owner.ToCoordinates(0, 2));
-                var supplyEnt = entityManager.SpawnEntity("GeneratorDummy", grid.Owner.ToCoordinates(0, 0));
-                var consumerEnt = entityManager.SpawnEntity("ConsumerDummy", grid.Owner.ToCoordinates(0, 3));
+                // SCM-start
+                var batteryEnt = entityManager.SpawnAttachedTo("FullBatteryDummy", grid.Owner.ToCoordinates(0, 2));
+                var supplyEnt = entityManager.SpawnAttachedTo("GeneratorDummy", grid.Owner.ToCoordinates(0, 0));
+                var consumerEnt = entityManager.SpawnAttachedTo("ConsumerDummy", grid.Owner.ToCoordinates(0, 3));
+                // SCM-end
 
                 consumer = entityManager.GetComponent<PowerConsumerComponent>(consumerEnt);
                 supplier = entityManager.GetComponent<PowerSupplierComponent>(supplyEnt);
@@ -811,18 +875,22 @@ namespace Content.IntegrationTests.Tests.Power
                 for (var i = 0; i < 5; i++)
                 {
                     mapSys.SetTile(grid, new Vector2i(0, i), new Tile(1));
-                    entityManager.SpawnEntity("CableHV", grid.Owner.ToCoordinates(0, i));
+                    entityManager.SpawnAttachedTo("CableHV", grid.Owner.ToCoordinates(0, i)); // SCM
                 }
 
-                entityManager.SpawnEntity("CableTerminal", grid.Owner.ToCoordinates(0, 2));
-                var terminal = entityManager.SpawnEntity("CableTerminal", grid.Owner.ToCoordinates(0, 2));
+                // SCM-start
+                entityManager.SpawnAttachedTo("CableTerminal", grid.Owner.ToCoordinates(0, 2));
+                var terminal = entityManager.SpawnAttachedTo("CableTerminal", grid.Owner.ToCoordinates(0, 2));
+                // SCM-end
                 entityManager.System<SharedTransformSystem>().SetLocalRotation(terminal, Angle.FromDegrees(180));
 
-                var batteryEnt1 = entityManager.SpawnEntity("FullBatteryDummy", grid.Owner.ToCoordinates(0, 1));
-                var batteryEnt2 = entityManager.SpawnEntity("FullBatteryDummy", grid.Owner.ToCoordinates(0, 3));
-                var supplyEnt = entityManager.SpawnEntity("GeneratorDummy", grid.Owner.ToCoordinates(0, 2));
-                var consumerEnt1 = entityManager.SpawnEntity("ConsumerDummy", grid.Owner.ToCoordinates(0, 0));
-                var consumerEnt2 = entityManager.SpawnEntity("ConsumerDummy", grid.Owner.ToCoordinates(0, 4));
+                // SCM-start
+                var batteryEnt1 = entityManager.SpawnAttachedTo("FullBatteryDummy", grid.Owner.ToCoordinates(0, 1));
+                var batteryEnt2 = entityManager.SpawnAttachedTo("FullBatteryDummy", grid.Owner.ToCoordinates(0, 3));
+                var supplyEnt = entityManager.SpawnAttachedTo("GeneratorDummy", grid.Owner.ToCoordinates(0, 2));
+                var consumerEnt1 = entityManager.SpawnAttachedTo("ConsumerDummy", grid.Owner.ToCoordinates(0, 0));
+                var consumerEnt2 = entityManager.SpawnAttachedTo("ConsumerDummy", grid.Owner.ToCoordinates(0, 4));
+                // SCM-end
 
                 consumer1 = entityManager.GetComponent<PowerConsumerComponent>(consumerEnt1);
                 consumer2 = entityManager.GetComponent<PowerConsumerComponent>(consumerEnt2);
@@ -912,16 +980,20 @@ namespace Content.IntegrationTests.Tests.Power
                 for (var i = -2; i <= 2; i++)
                 {
                     mapSys.SetTile(grid, new Vector2i(0, i), new Tile(1));
-                    entityManager.SpawnEntity("CableHV", grid.Owner.ToCoordinates(0, i));
+                    entityManager.SpawnAttachedTo("CableHV", grid.Owner.ToCoordinates(0, i)); // SCM
                 }
 
-                var batteryEnt1 = entityManager.SpawnEntity("FullBatteryDummy", grid.Owner.ToCoordinates(0, 2));
-                var batteryEnt2 = entityManager.SpawnEntity("FullBatteryDummy", grid.Owner.ToCoordinates(0, -2));
+                // SCM-start
+                var batteryEnt1 = entityManager.SpawnAttachedTo("FullBatteryDummy", grid.Owner.ToCoordinates(0, 2));
+                var batteryEnt2 = entityManager.SpawnAttachedTo("FullBatteryDummy", grid.Owner.ToCoordinates(0, -2));
+                // SCM-end
 
-                var supplyEnt1 = entityManager.SpawnEntity("GeneratorDummy", grid.Owner.ToCoordinates(0, 1));
-                var supplyEnt2 = entityManager.SpawnEntity("GeneratorDummy", grid.Owner.ToCoordinates(0, -1));
+                // SCM-start
+                var supplyEnt1 = entityManager.SpawnAttachedTo("GeneratorDummy", grid.Owner.ToCoordinates(0, 1));
+                var supplyEnt2 = entityManager.SpawnAttachedTo("GeneratorDummy", grid.Owner.ToCoordinates(0, -1));
+                // SCM-end
 
-                var consumerEnt = entityManager.SpawnEntity("ConsumerDummy", grid.Owner.ToCoordinates(0, 0));
+                var consumerEnt = entityManager.SpawnAttachedTo("ConsumerDummy", grid.Owner.ToCoordinates(0, 0)); // SCM
 
                 consumer = entityManager.GetComponent<PowerConsumerComponent>(consumerEnt);
                 supplier1 = entityManager.GetComponent<PowerSupplierComponent>(supplyEnt1);
@@ -1007,18 +1079,22 @@ namespace Content.IntegrationTests.Tests.Power
                 for (var i = 0; i < 5; i++)
                 {
                     mapSys.SetTile(grid, new Vector2i(0, i), new Tile(1));
-                    entityManager.SpawnEntity("CableHV", grid.Owner.ToCoordinates(0, i));
+                    entityManager.SpawnAttachedTo("CableHV", grid.Owner.ToCoordinates(0, i)); // SCM
                 }
 
-                entityManager.SpawnEntity("CableTerminal", grid.Owner.ToCoordinates(0, 2));
-                var terminal = entityManager.SpawnEntity("CableTerminal", grid.Owner.ToCoordinates(0, 2));
+                // SCM-start
+                entityManager.SpawnAttachedTo("CableTerminal", grid.Owner.ToCoordinates(0, 2));
+                var terminal = entityManager.SpawnAttachedTo("CableTerminal", grid.Owner.ToCoordinates(0, 2));
+                // SCM-end
                 entityManager.System<SharedTransformSystem>().SetLocalRotation(terminal, Angle.FromDegrees(180));
 
-                var batteryEnt1 = entityManager.SpawnEntity("FullBatteryDummy", grid.Owner.ToCoordinates(0, 1));
-                var batteryEnt2 = entityManager.SpawnEntity("FullBatteryDummy", grid.Owner.ToCoordinates(0, 3));
-                var supplyEnt = entityManager.SpawnEntity("GeneratorDummy", grid.Owner.ToCoordinates(0, 2));
-                var consumerEnt1 = entityManager.SpawnEntity("ConsumerDummy", grid.Owner.ToCoordinates(0, 0));
-                var consumerEnt2 = entityManager.SpawnEntity("ConsumerDummy", grid.Owner.ToCoordinates(0, 4));
+                // SCM-start
+                var batteryEnt1 = entityManager.SpawnAttachedTo("FullBatteryDummy", grid.Owner.ToCoordinates(0, 1));
+                var batteryEnt2 = entityManager.SpawnAttachedTo("FullBatteryDummy", grid.Owner.ToCoordinates(0, 3));
+                var supplyEnt = entityManager.SpawnAttachedTo("GeneratorDummy", grid.Owner.ToCoordinates(0, 2));
+                var consumerEnt1 = entityManager.SpawnAttachedTo("ConsumerDummy", grid.Owner.ToCoordinates(0, 0));
+                var consumerEnt2 = entityManager.SpawnAttachedTo("ConsumerDummy", grid.Owner.ToCoordinates(0, 4));
+                // SCM-end
 
                 consumer1 = entityManager.GetComponent<PowerConsumerComponent>(consumerEnt1);
                 consumer2 = entityManager.GetComponent<PowerConsumerComponent>(consumerEnt2);
@@ -1087,15 +1163,17 @@ namespace Content.IntegrationTests.Tests.Power
                 for (var i = 0; i < 4; i++)
                 {
                     mapSys.SetTile(grid, new Vector2i(0, i), new Tile(1));
-                    entityManager.SpawnEntity("CableHV", grid.Owner.ToCoordinates(0, i));
+                    entityManager.SpawnAttachedTo("CableHV", grid.Owner.ToCoordinates(0, i)); // SCM
                 }
 
-                var terminal = entityManager.SpawnEntity("CableTerminal", grid.Owner.ToCoordinates(0, 1));
+                var terminal = entityManager.SpawnAttachedTo("CableTerminal", grid.Owner.ToCoordinates(0, 1)); // SCM
                 entityManager.System<SharedTransformSystem>().SetLocalRotation(terminal, Angle.FromDegrees(180));
 
-                var batteryEnt = entityManager.SpawnEntity("FullBatteryDummy", grid.Owner.ToCoordinates(0, 2));
-                var supplyEnt = entityManager.SpawnEntity("GeneratorDummy", grid.Owner.ToCoordinates(0, 0));
-                var consumerEnt = entityManager.SpawnEntity("ConsumerDummy", grid.Owner.ToCoordinates(0, 3));
+                // SCM-start
+                var batteryEnt = entityManager.SpawnAttachedTo("FullBatteryDummy", grid.Owner.ToCoordinates(0, 2));
+                var supplyEnt = entityManager.SpawnAttachedTo("GeneratorDummy", grid.Owner.ToCoordinates(0, 0));
+                var consumerEnt = entityManager.SpawnAttachedTo("ConsumerDummy", grid.Owner.ToCoordinates(0, 3));
+                // SCM-end
 
                 consumer = entityManager.GetComponent<PowerConsumerComponent>(consumerEnt);
                 supplier = entityManager.GetComponent<PowerSupplierComponent>(supplyEnt);
@@ -1175,15 +1253,17 @@ namespace Content.IntegrationTests.Tests.Power
                     mapSys.SetTile(grid, new Vector2i(0, i), new Tile(1));
                 }
 
-                var leftEnt = entityManager.SpawnEntity("CableHV", grid.Owner.ToCoordinates(0, 0));
-                entityManager.SpawnEntity("CableHV", grid.Owner.ToCoordinates(0, 1));
-                entityManager.SpawnEntity("CableHV", grid.Owner.ToCoordinates(0, 2));
-                var rightEnt = entityManager.SpawnEntity("CableHV", grid.Owner.ToCoordinates(0, 3));
+                // SCM-start
+                var leftEnt = entityManager.SpawnAttachedTo("CableHV", grid.Owner.ToCoordinates(0, 0));
+                entityManager.SpawnAttachedTo("CableHV", grid.Owner.ToCoordinates(0, 1));
+                entityManager.SpawnAttachedTo("CableHV", grid.Owner.ToCoordinates(0, 2));
+                var rightEnt = entityManager.SpawnAttachedTo("CableHV", grid.Owner.ToCoordinates(0, 3));
+                // SCM-end
 
-                var terminal = entityManager.SpawnEntity("CableTerminal", grid.Owner.ToCoordinates(0, 1));
+                var terminal = entityManager.SpawnAttachedTo("CableTerminal", grid.Owner.ToCoordinates(0, 1)); // SCM
                 entityManager.System<SharedTransformSystem>().SetLocalRotation(terminal, Angle.FromDegrees(180));
 
-                var battery = entityManager.SpawnEntity("FullBatteryDummy", grid.Owner.ToCoordinates(0, 2));
+                var battery = entityManager.SpawnAttachedTo("FullBatteryDummy", grid.Owner.ToCoordinates(0, 2)); // SCM
                 var batteryNodeContainer = entityManager.GetComponent<NodeContainerComponent>(battery);
 
                 if (nodeContainer.TryGetNode<CableNode>(entityManager.GetComponent<NodeContainerComponent>(leftEnt),
@@ -1239,14 +1319,18 @@ namespace Content.IntegrationTests.Tests.Power
                     mapSys.SetTile(grid, new Vector2i(0, i), new Tile(1));
                 }
 
-                entityManager.SpawnEntity("CableHV", grid.Owner.ToCoordinates(0, 0));
-                entityManager.SpawnEntity("CableHV", grid.Owner.ToCoordinates(0, 1));
-                entityManager.SpawnEntity("CableMV", grid.Owner.ToCoordinates(0, 1));
-                entityManager.SpawnEntity("CableMV", grid.Owner.ToCoordinates(0, 2));
+                // SCM-start
+                entityManager.SpawnAttachedTo("CableHV", grid.Owner.ToCoordinates(0, 0));
+                entityManager.SpawnAttachedTo("CableHV", grid.Owner.ToCoordinates(0, 1));
+                entityManager.SpawnAttachedTo("CableMV", grid.Owner.ToCoordinates(0, 1));
+                entityManager.SpawnAttachedTo("CableMV", grid.Owner.ToCoordinates(0, 2));
+                // SCM-end
 
-                var generatorEnt = entityManager.SpawnEntity("GeneratorDummy", grid.Owner.ToCoordinates(0, 0));
-                var substationEnt = entityManager.SpawnEntity("SubstationDummy", grid.Owner.ToCoordinates(0, 1));
-                var apcEnt = entityManager.SpawnEntity("ApcDummy", grid.Owner.ToCoordinates(0, 2));
+                // SCM-start
+                var generatorEnt = entityManager.SpawnAttachedTo("GeneratorDummy", grid.Owner.ToCoordinates(0, 0));
+                var substationEnt = entityManager.SpawnAttachedTo("SubstationDummy", grid.Owner.ToCoordinates(0, 1));
+                var apcEnt = entityManager.SpawnAttachedTo("ApcDummy", grid.Owner.ToCoordinates(0, 2));
+                // SCM-end
 
                 var generatorSupplier = entityManager.GetComponent<PowerSupplierComponent>(generatorEnt);
                 substationNetBattery = entityManager.GetComponent<PowerNetworkBatteryComponent>(substationEnt);
@@ -1299,15 +1383,17 @@ namespace Content.IntegrationTests.Tests.Power
                     mapSys.SetTile(grid, new Vector2i(0, i), new Tile(1));
                 }
 
-                var apcEnt = entityManager.SpawnEntity("ApcDummy", grid.Owner.ToCoordinates(0, 0));
-                var apcExtensionEnt = entityManager.SpawnEntity("CableApcExtension", grid.Owner.ToCoordinates(0, 0));
+                // SCM-start
+                var apcEnt = entityManager.SpawnAttachedTo("ApcDummy", grid.Owner.ToCoordinates(0, 0));
+                var apcExtensionEnt = entityManager.SpawnAttachedTo("CableApcExtension", grid.Owner.ToCoordinates(0, 0));
+                // SCM-end
 
                 // Create a powered receiver in range (range is 0 indexed)
-                var powerReceiverEnt = entityManager.SpawnEntity("ApcPowerReceiverDummy", grid.Owner.ToCoordinates(0, range - 1));
+                var powerReceiverEnt = entityManager.SpawnAttachedTo("ApcPowerReceiverDummy", grid.Owner.ToCoordinates(0, range - 1)); // SCM
                 receiver = entityManager.GetComponent<ApcPowerReceiverComponent>(powerReceiverEnt);
 
                 // Create an unpowered receiver outside range
-                var unpoweredReceiverEnt = entityManager.SpawnEntity("ApcPowerReceiverDummy", grid.Owner.ToCoordinates(0, range));
+                var unpoweredReceiverEnt = entityManager.SpawnAttachedTo("ApcPowerReceiverDummy", grid.Owner.ToCoordinates(0, range)); // SCM
                 unpoweredReceiver = entityManager.GetComponent<ApcPowerReceiverComponent>(unpoweredReceiverEnt);
 
                 var battery = entityManager.GetComponent<BatteryComponent>(apcEnt);

@@ -69,7 +69,7 @@ public sealed partial class GuideReactorUI : BoxContainer, IDocumentTag
         CloseExample();
         try
         {
-            var entity = _entities.SpawnEntity(_reactor ? "NuclearReactorSmall" : "TurbineSmall", MapCoordinates.Nullspace);
+            var entity = _entities.Spawn(_reactor ? "NuclearReactorSmall" : "TurbineSmall", MapCoordinates.Nullspace); // SCM
             _dummy = entity;
             // A missing lock is treated as unlocked by the native windows. Removing this
             // component only on our local entity avoids lock audio, prediction and access checks.

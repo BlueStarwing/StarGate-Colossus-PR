@@ -55,7 +55,7 @@ public abstract partial class BaseEntityReplaceVariationPassSystem<TEntComp, TGa
         while (_queuedSpawns.TryDequeue(out var tup))
         {
             var (spawn, coords, rot) = tup;
-            var newEnt = Spawn(spawn, coords);
+            var newEnt = SpawnAttachedTo(spawn, coords); // SCM
             _transform.SetLocalRotation(newEnt, rot);
         }
 

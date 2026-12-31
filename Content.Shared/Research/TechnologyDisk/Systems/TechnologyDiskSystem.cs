@@ -74,7 +74,7 @@ public sealed partial class TechnologyDiskSystem : EntitySystem
             }
         }
         _popup.PopupClient(Loc.GetString("tech-disk-inserted"), target, args.User);
-        PredictedQueueDel(ent.Owner);
+        QueueDel(ent.Owner); // SCM
         args.Handled = true;
     }
 

@@ -62,9 +62,8 @@ namespace Content.Server.Atmos.EntitySystems
         // SCM-start
         private Dictionary<Entity<FlammableComponent>, float> _fireEvents = new();
         private Dictionary<Entity<FlammableComponent>, float> _processingFireEvents = new();
-        private readonly List<Entity<FlammableComponent>> _dueFlammables = new();
-        private static readonly TimeSpan SweepInterval = TimeSpan.FromSeconds(0.1);
-        private TimeSpan _nextSweep;
+        private readonly List<Entity<FlammableComponent, MetaDataComponent>> _dueFlammables = new();
+        private EntityQuery<AlertsComponent> _alertsQuery;
         // SCM-end
 
         public override void Initialize()
@@ -73,6 +72,7 @@ namespace Content.Server.Atmos.EntitySystems
 
             _inventoryQuery = GetEntityQuery<InventoryComponent>();
             _physicsQuery = GetEntityQuery<PhysicsComponent>();
+            _alertsQuery = GetEntityQuery<AlertsComponent>(); // SCM
 
             SubscribeLocalEvent<FlammableComponent, MapInitEvent>(OnMapInit);
             SubscribeLocalEvent<FlammableComponent, InteractUsingEvent>(OnInteractUsing);
@@ -423,6 +423,18 @@ namespace Content.Server.Atmos.EntitySystems
             _stunSystem.TryKnockdown(uid, flammable.ResistTime, true);
         }
 
+        // SCM-start
+        private static DamageSpecifier ScaleFireDamage(DamageSpecifier source, float stacks, float multiplier)
+        {
+            // Keep both FixedPoint2 rounding steps without allocating an intermediate dictionary.
+            var damage = new DamageSpecifier();
+            foreach (var (type, value) in source.DamageDict)
+                damage.DamageDict.Add(type, value * stacks * multiplier);
+
+            return damage;
+        }
+        // SCM-end
+
         public override void Update(float frameTime)
         {
             // process all fire events
@@ -451,31 +463,32 @@ namespace Content.Server.Atmos.EntitySystems
             var curTime = _timing.CurTime;
 
             // SCM-start
-            if (curTime < _nextSweep)
-                return;
-
-            _nextSweep = curTime + SweepInterval;
-            // SCM-end
-
-            // TODO: This needs cleanup to take off the crust from TemperatureComponent and shit.
-            // SCM-start
+            // Check the deadline before looking up pause state. Damage can add or remove
+            // components, so snapshot the due entities before invoking any handlers.
             _dueFlammables.Clear();
-            var query = EntityQueryEnumerator<FlammableComponent, TransformComponent>();
-            while (query.MoveNext(out var dueUid, out var dueFlammable, out _))
+            var query = AllEntityQuery<FlammableComponent>();
+            var metas = GetEntityQuery<MetaDataComponent>();
+            while (query.MoveNext(out var dueUid, out var dueFlammable))
             {
-                if (curTime >= dueFlammable.NextUpdate)
-                    _dueFlammables.Add((dueUid, dueFlammable));
+                if (curTime < dueFlammable.NextUpdate ||
+                    !metas.TryComp(dueUid, out var meta) || meta.EntityPaused)
+                    continue;
+
+                _dueFlammables.Add((dueUid, dueFlammable, meta));
             }
 
-            foreach (var (uid, flammable) in _dueFlammables)
+            foreach (var (uid, flammable, metadata) in _dueFlammables)
             {
-                if (flammable.Deleted || TerminatingOrDeleted(uid))
-                    continue;
-            // SCM-end
-                if (curTime < flammable.NextUpdate)
+                if (flammable.Deleted || TerminatingOrDeleted(uid, metadata) || curTime < flammable.NextUpdate)
                     continue;
 
+                // Keep the original phase even when idle. Earlier damage handlers in this
+                // sweep may have ignited this entity since we collected it.
                 flammable.NextUpdate += UpdateTime;
+                if (!flammable.OnFire && flammable.FireStacks >= 0 && !flammable.Resisting &&
+                    !_alertsQuery.HasComp(uid))
+                    continue;
+            // SCM-end
 
                 // Check if we finished resisting.
                 if (curTime > flammable.ResistCompleteTime)
@@ -519,7 +532,10 @@ namespace Content.Server.Atmos.EntitySystems
                     if (_inventoryQuery.TryComp(uid, out var inv))
                         _inventory.RelayEvent((uid, inv), ref ev);
 
-                    _damageableSystem.TryChangeDamage(uid, flammable.Damage * flammable.FireStacks * ev.Multiplier, interruptsDoAfters: false);
+                    // SCM-start
+                    var damage = ScaleFireDamage(flammable.Damage, flammable.FireStacks, ev.Multiplier);
+                    _damageableSystem.TryChangeDamage(uid, damage, interruptsDoAfters: false);
+                    // SCM-end
 
                     AdjustFireStacks(uid, flammable.FirestackFade * (flammable.Resisting ? 15f : 1f), flammable, flammable.OnFire);
                 }

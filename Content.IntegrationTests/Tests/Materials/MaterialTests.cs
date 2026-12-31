@@ -30,8 +30,8 @@ namespace Content.IntegrationTests.Tests.Materials
 
             await server.WaitAssertion(() =>
             {
-                var silo = entities.SpawnEntity(null, map.GridCoords);
-                var blocked = entities.SpawnEntity(null, map.GridCoords);
+                var silo = entities.SpawnAttachedTo(null, map.GridCoords);
+                var blocked = entities.SpawnAttachedTo(null, map.GridCoords);
                 entities.AddComponent<MaterialStorageComponent>(silo);
                 var local = entities.AddComponent<MaterialStorageComponent>(blocked);
                 entities.AddComponent<OreSiloComponent>(silo);
@@ -44,7 +44,7 @@ namespace Content.IntegrationTests.Tests.Materials
                 Assert.That(storage.GetMaterialAmount(silo, "Steel"), Is.Zero);
                 Assert.That(storage.GetMaterialAmount(blocked, "Steel", localOnly: true), Is.EqualTo(100));
 
-                var machine = entities.SpawnEntity(null, map.GridCoords);
+                var machine = entities.SpawnAttachedTo(null, map.GridCoords);
                 entities.AddComponent<MaterialStorageComponent>(machine);
                 entities.AddComponent<OreSiloClientComponent>(machine);
                 Assert.That(storage.TryChangeMaterialAmount(machine, "Steel", 100));
@@ -97,7 +97,7 @@ namespace Content.IntegrationTests.Tests.Materials
                         if (proto.StackEntity == null)
                             continue;
 
-                        var spawned = entityManager.SpawnEntity(proto.StackEntity, coords);
+                        var spawned = entityManager.SpawnAttachedTo(proto.StackEntity, coords); // SCM
 
                         Assert.That(entityManager.TryGetComponent<StackComponent>(spawned, out var stack),
                             $"{proto.ID} 'stack entity' {proto.StackEntity} does not have the stack component");

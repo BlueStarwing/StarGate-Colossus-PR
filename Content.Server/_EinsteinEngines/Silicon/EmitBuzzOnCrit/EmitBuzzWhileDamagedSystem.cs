@@ -51,7 +51,7 @@ public sealed partial class EmitBuzzWhileDamagedSystem : EntitySystem
             // Start buzzing
             emitBuzzOnCritComponent.LastBuzzPopupTime = _gameTiming.CurTime;
             _popupSystem.PopupEntity(Loc.GetString("silicon-behavior-buzz"), uid);
-            Spawn("EffectSparks", Transform(uid).Coordinates);
+            SpawnAttachedTo("EffectSparks", Transform(uid).Coordinates); // SCM
             _audio.PlayPvs(emitBuzzOnCritComponent.Sound, uid, AudioParams.Default.WithVariation(0.05f));
         }
     }

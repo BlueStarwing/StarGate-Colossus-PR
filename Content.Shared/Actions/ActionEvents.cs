@@ -177,8 +177,12 @@ public abstract partial class EntityWorldTargetActionEvent : BaseActionEvent
 ///     system.
 /// </summary>
 [ImplicitDataDefinitionForInheritors]
-public abstract partial class BaseActionEvent : HandledEntityEventArgs
+// SCM-start
+public abstract partial class BaseActionEvent : EntityEventArgs, IHandleableEvent
 {
+    public bool Handled { get; set; }
+    // SCM-end
+
     /// <summary>
     ///     The user performing the action.
     /// </summary>

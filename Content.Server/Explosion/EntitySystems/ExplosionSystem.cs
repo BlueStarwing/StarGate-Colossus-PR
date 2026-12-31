@@ -150,6 +150,7 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
     {
         _explosionQueue.Clear();
         _queuedExplosions.Clear();
+        _microQueue = new(); // SCM
         if (_activeExplosion != null)
             QueueDel(_activeExplosion.VisualEnt);
         _activeExplosion = null;

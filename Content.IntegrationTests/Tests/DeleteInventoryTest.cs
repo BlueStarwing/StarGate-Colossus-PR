@@ -25,20 +25,20 @@ namespace Content.IntegrationTests.Tests
             var entities = pair.Server.EntMan;
             await pair.Server.WaitAssertion(() =>
             {
-                var wearer = entities.SpawnEntity(null, map.GridCoords);
-                var core = entities.SpawnEntity(null, map.GridCoords);
+                var wearer = entities.SpawnAttachedTo(null, map.GridCoords);
+                var core = entities.SpawnAttachedTo(null, map.GridCoords);
                 var clothing = entities.AddComponent<ClothingComponent>(core);
                 var suit = entities.AddComponent<ModsuitControllerComponent>(core);
                 suit.ActiveWearer = wearer;
                 suit.Speed = 1.25f;
                 suit.ShieldSpeed = 0.8f;
-                suit.Gloves = entities.SpawnEntity(null, map.GridCoords);
-                suit.Weapon = entities.SpawnEntity(null, map.GridCoords);
+                suit.Gloves = entities.SpawnAttachedTo(null, map.GridCoords);
+                suit.Weapon = entities.SpawnAttachedTo(null, map.GridCoords);
                 entities.DeleteEntity(suit.Gloves.Value);
                 entities.DeleteEntity(suit.Weapon.Value);
 
                 entities.AddComponent<JetpackComponent>(core).JetpackUser = wearer;
-                var selected = switchedPack ? entities.SpawnEntity(null, map.GridCoords) : core;
+                var selected = switchedPack ? entities.SpawnAttachedTo(null, map.GridCoords) : core;
                 if (switchedPack)
                     entities.AddComponent<JetpackComponent>(selected).JetpackUser = wearer;
                 entities.AddComponent<ArmedJetpackComponent>(wearer).Jetpack = selected;
@@ -79,11 +79,11 @@ namespace Content.IntegrationTests.Tests
                 // Spawn everything.
                 var invSystem = sysManager.GetEntitySystem<InventorySystem>();
 
-                var container = entMgr.SpawnEntity(null, coordinates);
+                var container = entMgr.SpawnAttachedTo(null, coordinates); // SCM
                 entMgr.EnsureComponent<InventoryComponent>(container);
                 entMgr.EnsureComponent<ContainerManagerComponent>(container);
 
-                var child = entMgr.SpawnEntity(null, coordinates);
+                var child = entMgr.SpawnAttachedTo(null, coordinates); // SCM
                 var item = entMgr.EnsureComponent<ClothingComponent>(child);
 
                 sysManager.GetEntitySystem<ClothingSystem>().SetSlots(child, SlotFlags.HEAD, item);

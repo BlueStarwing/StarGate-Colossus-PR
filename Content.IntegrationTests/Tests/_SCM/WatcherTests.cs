@@ -43,8 +43,10 @@ public sealed class WatcherTests
         await server.WaitAssertion(() =>
         {
             var coordinates = new MapCoordinates(Vector2.Zero, map.MapId);
-            var watcher = entities.SpawnEntity("SCMWatcher", map.GridCoords);
-            var projectile = entities.SpawnEntity(null, coordinates);
+            // SCM-start
+            var watcher = entities.SpawnAttachedTo("SCMWatcher", map.GridCoords);
+            var projectile = entities.Spawn(null, coordinates);
+            // SCM-end
             entities.AddComponent<ProjectileComponent>(projectile);
             var state = entities.GetComponent<WatcherComponent>(watcher);
             var damageable = entities.GetComponent<DamageableComponent>(watcher);
@@ -55,7 +57,7 @@ public sealed class WatcherTests
             Assert.That(damageable.TotalDamage.Float(), Is.Zero);
             Assert.That(state.Repelled, Is.False);
 
-            var target = entities.SpawnEntity("MobHuman", map.GridCoords);
+            var target = entities.SpawnAttachedTo("MobHuman", map.GridCoords); // SCM
             server.PlayerMan.SetAttachedEntity(pair.Player!, target);
             hunt.Update(0);
             Assert.That(state.Target, Is.EqualTo(target));
@@ -112,7 +114,7 @@ public sealed class WatcherTests
                 {
                     mapSystem.SetTile(grid.Owner, grid.Comp, new Vector2i(x, y), map.Tile.Tile);
                     if (x is -1 or 12 || y is -4 or 4 || x == 6 && y != 0)
-                        entities.SpawnEntity("WallSolid", Tile(map, x, y));
+                        entities.SpawnAttachedTo("WallSolid", Tile(map, x, y)); // SCM
                 }
             }
 
@@ -120,10 +122,12 @@ public sealed class WatcherTests
             gravity.Enabled = true;
             entities.Dirty(grid, gravity);
 
-            door = entities.SpawnEntity(doorPrototype, Tile(map, 6, 0));
-            var target = entities.SpawnEntity("MobHuman", Tile(map, 10, 0));
+            // SCM-start
+            door = entities.SpawnAttachedTo(doorPrototype, Tile(map, 6, 0));
+            var target = entities.SpawnAttachedTo("MobHuman", Tile(map, 10, 0));
+            // SCM-end
             server.PlayerMan.SetAttachedEntity(pair.Player!, target);
-            watcher = entities.SpawnEntity("SCMWatcher", Tile(map, 2, 0));
+            watcher = entities.SpawnAttachedTo("SCMWatcher", Tile(map, 2, 0)); // SCM
             Assert.That(entities.GetComponent<DoorComponent>(door).State, Is.EqualTo(DoorState.Closed));
             if (closeOnTheWay)
                 server.System<SharedDoorSystem>().StartOpening(door);

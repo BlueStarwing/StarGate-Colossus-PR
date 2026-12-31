@@ -24,14 +24,7 @@ namespace Content.Server.Atmos.EntitySystems
                 Archive(tile, fireCount);
 
             tile.CurrentCycle = fireCount;
-            var adjacentTileLength = 0;
-
-            for (var i = 0; i < Atmospherics.Directions; i++)
-            {
-                var direction = (AtmosDirection) (1 << i);
-                if(tile.AdjacentBits.IsFlagSet(direction))
-                    adjacentTileLength++;
-            }
+            var adjacentTileLength = System.Numerics.BitOperations.PopCount((uint) (tile.AdjacentBits & AtmosDirection.All)); // SCM
 
             for(var i = 0; i < Atmospherics.Directions; i++)
             {

@@ -188,7 +188,7 @@ public sealed partial class AmbientSpaceFieldPlacerSystem : EntitySystem
                 nearPlaced++;
             // SCM-end
 
-            var ent = Spawn(placer.FieldPrototype, new EntityCoordinates(mapUid, pos));
+            var ent = SpawnAttachedTo(placer.FieldPrototype, new EntityCoordinates(mapUid, pos)); // SCM
             if (!TryComp<AmbientSpaceFieldComponent>(ent, out var field))
             {
                 QueueDel(ent);

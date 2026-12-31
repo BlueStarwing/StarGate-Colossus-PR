@@ -1,7 +1,13 @@
 namespace Content.Shared.Inventory.Events;
 
-public abstract class UnequipAttemptEventBase : CancellableEntityEventArgs
+// SCM-start
+public abstract class UnequipAttemptEventBase : EntityEventArgs, ICancellableEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     /// <summary>
     /// The entity performing the action. NOT necessarily the same as the entity whose equipment is being removed..
     /// </summary>

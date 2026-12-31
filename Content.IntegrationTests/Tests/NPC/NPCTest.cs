@@ -4,6 +4,8 @@ using Content.Server.NPC.HTN;
 // SCM-start
 using System.Numerics;
 using System.Linq;
+using Content.IntegrationTests.Tests._WG.Planets;
+using Content.Server.Physics.Controllers;
 using Content.Server._Mono.NPC.HTN;
 using Content.Server._Mono.NPC.HTN.Operators;
 using Content.Server.NPC;
@@ -26,6 +28,7 @@ using Content.Shared.Weapons.Melee;
 using Robust.Shared.GameObjects;
 // SCM-start
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Systems;
@@ -40,6 +43,69 @@ public sealed class NPCTest
 {
     // SCM-start
     [Test]
+    public async Task PilotAvoidsTheRotatedHullInsteadOfItsGridOrigin()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Dirty = true });
+        var server = pair.Server;
+        var em = server.EntMan;
+        var maps = server.System<SharedMapSystem>();
+        var transforms = server.System<SharedTransformSystem>();
+        var physics = server.System<SharedPhysicsSystem>();
+        var steering = server.System<ShipSteeringSystem>();
+        var arena = await pair.CreateTestMap();
+        await server.WaitPost(() => em.DeleteEntity(arena.Grid.Owner));
+        var ship = await PlanetFixture.BuildHull(pair, arena.MapId);
+        EntityUid obstacle = default, pilot = default;
+        await server.WaitPost(() =>
+        {
+            var grid = maps.CreateGridEntity(arena.MapId);
+            obstacle = grid.Owner;
+            var tiles = new List<(Vector2i, Tile)>();
+            for (var x = 40; x < 80; x++)
+            for (var y = 0; y < 10; y++)
+                tiles.Add((new Vector2i(x, y), arena.Tile.Tile));
+            maps.SetTiles(obstacle, grid.Comp, tiles);
+            pilot = em.SpawnAttachedTo(null, new EntityCoordinates(ship, 3.5f, 3.5f));
+        });
+
+        foreach (var (degrees, factor) in new[] { (-100, 0.7f), (100, 1.3f) })
+        {
+            await server.WaitPost(() =>
+            {
+                var bounds = em.GetComponent<MapGridComponent>(obstacle).LocalAABB;
+                var reach = (bounds.Size.Length() + em.GetComponent<MapGridComponent>(ship).LocalAABB.Size.Length()) / 2f
+                    + new ShipSteererComponent().EvasionBuffer;
+                var angle = Angle.FromDegrees(degrees);
+                var center = new Vector2(100, factor * reach);
+                transforms.SetWorldPositionRotation(obstacle, center - angle.RotateVec(bounds.Center), angle);
+            });
+            await server.WaitRunTicks(3);
+            await server.WaitAssertion(() =>
+            {
+                transforms.SetWorldPositionRotation(ship, Vector2.Zero, Angle.Zero);
+                physics.SetAngularVelocity(ship, 0f);
+                physics.SetLinearVelocity(ship, new Vector2(20, 0));
+                var config = steering.Steer(pilot, new EntityCoordinates(arena.MapUid, 2000, 0));
+                Vector2 Thrust(bool avoid)
+                {
+                    config!.AvoidCollisions = avoid;
+                    var ev = new GetShuttleInputsEvent(1f / 30f, ship);
+                    em.EventBus.RaiseLocalEvent(pilot, ref ev);
+                    return ev.Input!.Value.Strafe;
+                }
+
+                var change = Vector2.Distance(Thrust(false), Thrust(true));
+                steering.Stop(pilot);
+                if (factor < 1)
+                    Assert.That(change, Is.GreaterThan(0.1f));
+                else
+                    Assert.That(change, Is.LessThan(0.01f));
+            });
+        }
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task ShipOperatorsKeepFlightsAndTargetsIndependent()
     {
         await using var pair = await PoolManager.GetServerClient();
@@ -53,11 +119,11 @@ public sealed class NPCTest
             move.Initialize(em.EntitySysManager);
             fire.Initialize(em.EntitySysManager);
             em.EnsureComponent<ShuttleComponent>(map.Grid);
-            var target = em.SpawnEntity(null, new EntityCoordinates(map.MapUid, 60, 0));
+            var target = em.SpawnAttachedTo(null, new EntityCoordinates(map.MapUid, 60, 0));
             NPCBlackboard Start(EntityCoordinates at)
             {
                 var board = new NPCBlackboard();
-                board.SetValue(NPCBlackboard.Owner, em.SpawnEntity(null, map.GridCoords));
+                board.SetValue(NPCBlackboard.Owner, em.SpawnAttachedTo(null, map.GridCoords));
                 board.SetValue(move.TargetKey, at);
                 move.Startup(board);
                 fire.Startup(board);
@@ -98,8 +164,8 @@ public sealed class NPCTest
         await server.WaitAssertion(() =>
         {
             var em = server.EntMan;
-            var user = em.SpawnEntity(null, map.GridCoords);
-            var target = em.SpawnEntity(null, map.GridCoords);
+            var user = em.SpawnAttachedTo(null, map.GridCoords);
+            var target = em.SpawnAttachedTo(null, map.GridCoords);
             var board = new NPCBlackboard();
             var op = new InteractWithOperator { TargetKey = "Target" };
             op.Initialize(em.EntitySysManager);
@@ -143,7 +209,7 @@ public sealed class NPCTest
             }
             move.Initialize(em.EntitySysManager);
             check.Initialize(em.EntitySysManager);
-            board.SetValue(NPCBlackboard.Owner, em.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid, 0.5f, 0.5f)));
+            board.SetValue(NPCBlackboard.Owner, em.SpawnAttachedTo("MobHuman", new EntityCoordinates(map.Grid, 0.5f, 0.5f)));
             board.SetValue(move.RangeKey, 0.2f);
             board.SetValue(move.TargetKey, new EntityCoordinates(other, 3.5f, 0.5f));
             Assert.That(paths.TryCreatePortal(new EntityCoordinates(map.Grid, 4.5f, 0.5f),
@@ -206,7 +272,7 @@ public sealed class NPCTest
         await server.WaitAssertion(() =>
         {
             var now = server.Timing.CurTime;
-            var uid = server.EntMan.SpawnEntity("MobCow", map.GridCoords);
+            var uid = server.EntMan.SpawnAttachedTo("MobCow", map.GridCoords);
             var animal = server.EntMan.GetComponent<ReproductiveComponent>(uid);
             // Use an interval shorter than the elapsed round time without simulating a long round.
             var interval = TimeSpan.FromTicks(1);
@@ -232,9 +298,9 @@ public sealed class NPCTest
             var physics = server.System<SharedPhysicsSystem>();
             var steering = server.System<NPCSteeringSystem>();
             server.System<SharedMapSystem>().SetTile(map.Grid, map.Grid.Comp, new Vector2i(-1, 0), map.Tile.Tile);
-            em.SpawnEntity("WallSolid", new EntityCoordinates(map.Grid, -0.5f, 0.5f));
-            var npc = em.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid, 0.25f, 0.5f));
-            var ally = em.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid, 0.75f, 0.5f));
+            em.SpawnAttachedTo("WallSolid", new EntityCoordinates(map.Grid, -0.5f, 0.5f));
+            var npc = em.SpawnAttachedTo("MobHuman", new EntityCoordinates(map.Grid, 0.25f, 0.5f));
+            var ally = em.SpawnAttachedTo("MobHuman", new EntityCoordinates(map.Grid, 0.75f, 0.5f));
             // Humans normally pass through each other. Give the ally a blocking fixture.
             var fixture = em.GetComponent<FixturesComponent>(ally).Fixtures["fix1"];
             physics.AddCollisionLayer(ally, "fix1", fixture, (int) CollisionGroup.Impassable);
@@ -267,15 +333,15 @@ public sealed class NPCTest
         await server.WaitAssertion(() =>
         {
             server.System<SharedMapSystem>().SetTile(map.Grid, map.Grid.Comp, new Vector2i(1, 0), map.Tile.Tile);
-            var window = em.SpawnEntity("Window", new EntityCoordinates(map.Grid, 1.5f, 0.5f));
+            var window = em.SpawnAttachedTo("Window", new EntityCoordinates(map.Grid, 1.5f, 0.5f));
             var damage = em.GetComponent<DamageableComponent>(window);
             var origin = new EntityCoordinates(map.Grid, 0.5f, 0.5f);
-            var npc = em.SpawnEntity("MobHuman", origin);
+            var npc = em.SpawnAttachedTo("MobHuman", origin);
             em.EnsureComponent<ActiveNPCComponent>(npc);
             var weaponUid = npc;
             if (armed)
             {
-                weaponUid = em.SpawnEntity("Crowbar", origin);
+                weaponUid = em.SpawnAttachedTo("Crowbar", origin);
                 Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(npc, weaponUid), Is.True);
             }
 

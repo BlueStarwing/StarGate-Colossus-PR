@@ -151,7 +151,7 @@ public partial class MobStateSystem
         CheckAct(uid, component, args);
     }
 
-    private void CheckAct(EntityUid target, MobStateComponent component, CancellableEntityEventArgs args)
+    private void CheckAct(EntityUid target, MobStateComponent component, ICancellableEvent args) // SCM
     {
         switch (component.CurrentState)
         {

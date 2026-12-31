@@ -33,9 +33,9 @@ public sealed class AdminSprayPainterTest
         NetEntity netUser = default;
         await server.WaitPost(() =>
         {
-            var user = server.EntMan.SpawnEntity("MobHuman", map.GridCoords);
+            var user = server.EntMan.SpawnAttachedTo("MobHuman", map.GridCoords); // SCM
             server.PlayerMan.SetAttachedEntity(pair.Player!, user);
-            tool = server.EntMan.SpawnEntity("AdminSprayPainter", map.GridCoords);
+            tool = server.EntMan.SpawnAttachedTo("AdminSprayPainter", map.GridCoords); // SCM
             netTool = server.EntMan.GetNetEntity(tool);
             netUser = server.EntMan.GetNetEntity(user);
         });
@@ -85,8 +85,10 @@ public sealed class AdminSprayPainterTest
         var server = pair.Server;
         await server.WaitAssertion(() =>
         {
-            var tool = server.EntMan.SpawnEntity("AdminSprayPainter", map.GridCoords);
-            var user = server.EntMan.SpawnEntity("MobHuman", map.GridCoords);
+            // SCM-start
+            var tool = server.EntMan.SpawnAttachedTo("AdminSprayPainter", map.GridCoords);
+            var user = server.EntMan.SpawnAttachedTo("MobHuman", map.GridCoords);
+            // SCM-end
             var painter = server.EntMan.GetComponent<AdminSprayPainterComponent>(tool);
             string Examine() => server.System<ExamineSystem>().GetExamineText(tool, user).ToString();
 
@@ -125,7 +127,7 @@ public sealed class AdminSprayPainterTest
         {
             var entities = server.EntMan;
             var painter = server.System<AdminSprayPainterSystem>();
-            var wall = entities.SpawnEntity("WallSolid", map.GridCoords);
+            var wall = entities.SpawnAttachedTo("WallSolid", map.GridCoords); // SCM
             Assert.That(painter.TryPaint(wall, "PDV"), Is.True);
             Assert.That(painter.TryPaintGrid(wall, map.GridCoords, "TSF"), Is.True);
             Assert.That(entities.HasComponent<WallStyleComponent>(wall), Is.False);
@@ -148,9 +150,11 @@ public sealed class AdminSprayPainterTest
         {
             var entities = server.EntMan;
             var painter = server.System<AdminSprayPainterSystem>();
-            var tool = entities.SpawnEntity("AdminSprayPainter", map.GridCoords);
-            var user = entities.SpawnEntity("MobHuman", map.GridCoords);
-            var wall = entities.SpawnEntity("WallSolid", map.GridCoords);
+            // SCM-start
+            var tool = entities.SpawnAttachedTo("AdminSprayPainter", map.GridCoords);
+            var user = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
+            var wall = entities.SpawnAttachedTo("WallSolid", map.GridCoords);
+            // SCM-end
 
             entities.EventBus.RaiseLocalEvent(tool, new AfterInteractEvent(user, tool, wall, map.GridCoords, true));
             Assert.That(entities.HasComponent<WallStyleComponent>(wall), Is.False);
@@ -166,7 +170,7 @@ public sealed class AdminSprayPainterTest
             Assert.That(painter.TryPaint(wall, null), Is.True);
             Assert.That(entities.HasComponent<WallStyleComponent>(wall), Is.False);
 
-            var brickWall = entities.SpawnEntity("WallBrick", map.GridCoords);
+            var brickWall = entities.SpawnAttachedTo("WallBrick", map.GridCoords); // SCM
             Assert.That(painter.TryPaint(brickWall, "USSP"), Is.False);
             Assert.That(entities.HasComponent<WallStyleComponent>(brickWall), Is.False);
         });

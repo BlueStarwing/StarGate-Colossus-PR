@@ -522,7 +522,7 @@ public sealed partial class GridVehicleMoverSystem
             PredictImpact(uid, target, coords, rule.SmashSound, material);
             // SCM-end
             if (!removed)
-                PredictedQueueDel(target);
+                QueueDel(target); // SCM
 
             return true;
         }
@@ -865,7 +865,7 @@ public sealed partial class GridVehicleMoverSystem
                 _smashRules.TryGetDestruction(target, before, damaged.TotalDamage.Float(), out var material))
             {
                 PredictImpact(uid, target, Transform(target).Coordinates, material: material);
-                PredictedQueueDel(target);
+                QueueDel(target);
                 return;
             }
         }
@@ -901,7 +901,7 @@ public sealed partial class GridVehicleMoverSystem
         if (_net.IsClient)
         {
             PredictImpact(uid, target.Owner, Transform(target).Coordinates, target.Comp.Sound); // SCM
-            PredictedQueueDel(target.Owner);
+            QueueDel(target.Owner); // SCM
             return;
         }
 
@@ -910,7 +910,7 @@ public sealed partial class GridVehicleMoverSystem
         var coords = Transform(target).Coordinates;
         _audio.PlayPredicted(target.Comp.Sound, coords, driver); // SCM
         if ((target.Comp.RamDrop ?? target.Comp.Drop) is { } drop)
-            Spawn(drop, coords);
+            SpawnAttachedTo(drop, coords); // SCM
 
         QueueDel(target);
         DamageHull(uid, target.Comp.HullDamage * mover.CrushHullDamageScale, target);

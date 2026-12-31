@@ -41,7 +41,7 @@ public sealed class BodyPartReplicationTest
             moles[(int) Gas.Oxygen] = 21.824779f;
             moles[(int) Gas.Nitrogen] = 82.10312f;
             server.System<AtmosphereSystem>().SetMapAtmosphere(map.MapUid, false, new GasMixture(moles, Atmospherics.T20C));
-            human = entities.SpawnEntity("MobHuman", new EntityCoordinates(map.MapUid, 40, 40));
+            human = entities.SpawnAttachedTo("MobHuman", new EntityCoordinates(map.MapUid, 40, 40)); // SCM
             server.PlayerMan.SetAttachedEntity(pair.Player!, human);
             arm = server.System<SharedBodySystem>()
                 .GetBodyChildrenOfType(human, BodyPartType.Arm, symmetry: BodyPartSymmetry.Right)

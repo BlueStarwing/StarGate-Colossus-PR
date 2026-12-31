@@ -36,11 +36,13 @@ public sealed class TurretMagazineDelayTest
 
         await server.WaitAssertion(() =>
         {
-            turret = entMan.SpawnEntity(turretId, map.GridCoords);
+            turret = entMan.SpawnAttachedTo(turretId, map.GridCoords); // SCM
             locks.Unlock(turret, null);
-            user = entMan.SpawnEntity("MobHuman", map.GridCoords.Offset(new Vector2(0.7f, 0)));
-            first = entMan.SpawnEntity(magazineId, map.GridCoords);
-            second = entMan.SpawnEntity(magazineId, map.GridCoords);
+            // SCM-start
+            user = entMan.SpawnAttachedTo("MobHuman", map.GridCoords.Offset(new Vector2(0.7f, 0)));
+            first = entMan.SpawnAttachedTo(magazineId, map.GridCoords);
+            second = entMan.SpawnAttachedTo(magazineId, map.GridCoords);
+            // SCM-end
         });
         await pair.RunTicksSync(5);
 

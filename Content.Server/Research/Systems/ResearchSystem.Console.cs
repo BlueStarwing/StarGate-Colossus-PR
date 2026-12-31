@@ -152,4 +152,11 @@ public sealed partial class ResearchSystem
     }
 }
 
-public sealed partial class ResearchConsoleUnlockEvent : CancellableEntityEventArgs { }
+public sealed partial class ResearchConsoleUnlockEvent : EntityEventArgs, ICancellableEvent // SCM
+{
+    // SCM-start
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+}

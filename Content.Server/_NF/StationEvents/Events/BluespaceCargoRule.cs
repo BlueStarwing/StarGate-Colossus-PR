@@ -98,8 +98,8 @@ public sealed partial class BluespaceCargoRule : StationEventSystem<BluespaceCar
             break;
         }
 
-        Spawn(toSpawn, targetCoords);
-        Spawn(toSpawnFlash, targetCoords);
+        SpawnAttachedTo(toSpawn, targetCoords); // SCM
+        SpawnAttachedTo(toSpawnFlash, targetCoords); // SCM
 
         Sawmill.Info($"Spawning random cargo at {targetCoords}");
     }

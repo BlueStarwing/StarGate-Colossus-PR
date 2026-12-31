@@ -117,8 +117,14 @@ public record struct EyeDamageChangedEvent(int Damage);
 /// <summary>
 ///     Raised directed at an entity to see whether the entity is currently blind or not.
 /// </summary>
-public sealed class CanSeeAttemptEvent : CancellableEntityEventArgs, IInventoryRelayEvent
+// SCM-start
+public sealed class CanSeeAttemptEvent : EntityEventArgs, ICancellableEvent, IInventoryRelayEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     public bool Blind => Cancelled;
     public SlotFlags TargetSlots => SlotFlags.EYES | SlotFlags.MASK | SlotFlags.HEAD;
 }

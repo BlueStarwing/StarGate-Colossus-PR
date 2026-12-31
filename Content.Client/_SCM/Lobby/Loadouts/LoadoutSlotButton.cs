@@ -130,7 +130,7 @@ public sealed partial class LoadoutSlotButton : BoxContainer
         if (_item == null || _entity != null)
             return;
 
-        _entity = _entManager.SpawnEntity(_item, MapCoordinates.Nullspace);
+        _entity = _entManager.Spawn(_item, MapCoordinates.Nullspace); // SCM
         _sprite.SetEntity(_entity);
     }
 

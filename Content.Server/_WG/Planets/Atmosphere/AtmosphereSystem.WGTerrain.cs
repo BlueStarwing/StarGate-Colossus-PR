@@ -3,6 +3,7 @@ using Content.Server.Atmos.Components;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Content.Shared._WG.Planets;
+using Content.Shared.Doors.Components; // SCM
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 
@@ -102,6 +103,119 @@ public sealed partial class AtmosphereSystem
 
         return !_map.TryGetTile(mapGrid, index, out var tile) || tile.IsEmpty || terrain.OpenTiles.Contains(tile.TypeId);
     }
+
+    // SCM-start
+    private bool IsPlanetWithAir(EntityUid grid, EntityUid? mapUid) =>
+        mapUid is { } layer && _mapAtmosQuery.TryComp(layer, out var map) && !map.Space
+        && (WgIsTerrain(grid) || HasComp<WGPlanetLayerComponent>(layer));
+
+    // An airlock can retain its own air while closed. Only seed that volume during
+    // initial grid setup. A later replacement of a wall must not pressurize a vacuum.
+    private bool TryInitializeClosedPlanetDoor(
+        Entity<GridAtmosphereComponent, GasTileOverlayComponent, MapGridComponent, TransformComponent> ent,
+        TileAtmosphere tile,
+        float volume)
+    {
+        if (!IsPlanetWithAir(ent, ent.Comp4.MapUid))
+            return false;
+
+        foreach (var uid in _map.GetAnchoredEntities(ent.Owner, ent.Comp3, tile.GridIndices))
+        {
+            if (!HasComp<DoorComponent>(uid))
+                continue;
+
+            if (ent.Comp1.UpdateCounter == 1)
+            {
+                tile.Air = new GasMixture(volume);
+                WgFillFromMap(ent, tile.Air);
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    // A material door becomes passable before the next atmos cycle. Restore its missing
+    // volume from reachable tiles now, leaving the normal queued revalidation in place.
+    private void OnPlanetDoorOpened(Entity<DoorComponent> door, ref AirtightChanged args)
+    {
+        if (!args.AirBlockedChanged || args.Airtight.AirBlocked || !args.Airtight.FixVacuum
+            || args.Airtight.LifeStage != ComponentLifeStage.Running || !Transform(door).Anchored)
+            return;
+
+        var (uid, indices) = args.Airtight.LastPosition;
+        if (!_atmosQuery.TryComp(uid, out var atmos) || !atmos.Simulated
+            || !atmos.Tiles.TryGetValue(indices, out var tile) || tile.Air != null || tile.MapAtmosphere
+            || tile.AirtightData.BlockedDirections != AtmosDirection.All)
+            return;
+
+        var xform = Transform(uid);
+        if (!IsPlanetWithAir(uid, xform.MapUid)
+            || !TryComp(uid, out MapGridComponent? grid) || !TryComp(uid, out GasTileOverlayComponent? overlay))
+            return;
+
+        UpdateAirtightData(uid, atmos, grid, tile);
+        if (tile.AirtightData.BlockedDirections == AtmosDirection.All || !tile.AirtightData.FixVacuum)
+            return;
+
+        Entity<GridAtmosphereComponent, GasTileOverlayComponent, MapGridComponent, TransformComponent> ent =
+            new(uid, atmos, overlay, grid, xform);
+        UpdateAdjacentTiles(ent, tile, activate: true, openingDoor: true);
+        if (!TryFillPlanetDoor(tile, GetVolumeForTiles(grid)))
+            return;
+
+        AddActiveTile(atmos, tile);
+        InvalidateVisuals(ent, tile);
+    }
+
+    private bool TryFillPlanetDoor(TileAtmosphere tile, float volume)
+    {
+        // Count real vacuum as a cell. An uninitialized or blocked neighbour has no volume.
+        Span<float> pressures = stackalloc float[Atmospherics.Directions];
+        var total = 0f;
+        var count = 0;
+        for (var i = 0; i < pressures.Length; i++)
+        {
+            var air = tile.AdjacentTiles[i]?.Air;
+            pressures[i] = air?.Pressure ?? 0f;
+            total += pressures[i];
+            if (air != null)
+                count++;
+        }
+
+        if (count == 0)
+            return false;
+
+        var passage = new GasMixture(volume) { Temperature = Atmospherics.T20C };
+        tile.Air = passage;
+        tile.AirArchived = null;
+        tile.ArchivedCycle = 0;
+
+        // Include the new volume in the mean. Draw only the surplus above it so that
+        // opening a second door cannot drain the first below the equilibrium pressure.
+        var target = total / (count + 1);
+        var surplus = 0f;
+        foreach (var pressure in pressures)
+            surplus += MathF.Max(0f, pressure - target);
+
+        if (surplus <= 0f)
+            return true;
+
+        var fraction = MathF.Min(1f, target / surplus);
+        for (var i = 0; i < pressures.Length; i++)
+        {
+            var pressure = pressures[i];
+            if (pressure <= target || tile.AdjacentTiles[i]?.Air is not { } donor)
+                continue;
+
+            var ratio = fraction * (pressure - target) / pressure;
+            Merge(passage, donor.RemoveRatio(ratio));
+        }
+
+        return true;
+    }
+    // SCM-end
 
     /// <summary>
     /// Fills a tile newly built on a planet layer with the air around it, or the map's air, instead of a vacuum. On the

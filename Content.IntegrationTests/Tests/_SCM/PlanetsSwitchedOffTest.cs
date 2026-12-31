@@ -140,7 +140,7 @@ public sealed class PlanetsSwitchedOffTest
             Assert.That(source.Stations.ContainsKey(city.Station), Is.True);
 
             var registry = server.System<WGPlanetRegistrySystem>();
-            var body = server.EntMan.SpawnEntity(null, map.GridCoords);
+            var body = server.EntMan.SpawnAttachedTo(null, map.GridCoords);
             server.System<MetaDataSystem>().SetEntityName(body, "Верда");
             registry.ApplySurface(body, server.ProtoMan.Index(city.Surface));
             foreach (var name in new[] { "Верда", "Verda" })

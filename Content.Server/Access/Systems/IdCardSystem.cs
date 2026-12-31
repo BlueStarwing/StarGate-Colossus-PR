@@ -70,7 +70,7 @@ public sealed partial class IdCardSystem : SharedIdCardSystem
                 {
                     _popupSystem.PopupCoordinates(Loc.GetString("id-card-component-microwave-burnt", ("id", uid)),
                      transformComponent.Coordinates, PopupType.Medium);
-                    Spawn("FoodBadRecipe",
+                    SpawnAttachedTo("FoodBadRecipe", // SCM
                         transformComponent.Coordinates);
                 }
                 _adminLogger.Add(LogType.Action, LogImpact.Medium,

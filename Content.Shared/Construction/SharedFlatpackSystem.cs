@@ -99,7 +99,7 @@ public abstract partial class SharedFlatpackSystem : EntitySystem
 
         if (_net.IsServer)
         {
-            var spawn = Spawn(flatpackEntity, _map.GridTileToLocal(grid, gridComp, buildPos));
+            var spawn = SpawnAttachedTo(flatpackEntity, _map.GridTileToLocal(grid, gridComp, buildPos)); // SCM
             if (TryComp(spawn, out TransformComponent? spawnXform)) // Frontier: rotatable flatpacks
                 _transform.SetLocalRotation(spawn, xform.LocalRotation.GetCardinalDir().ToAngle(), spawnXform); // Frontier: rotatable flatpacks
             _adminLogger.Add(LogType.Construction,

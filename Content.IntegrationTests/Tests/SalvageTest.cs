@@ -20,10 +20,10 @@ public sealed class SalvageTest
         var entities = pair.Server.EntMan;
         await pair.Server.WaitAssertion(() =>
         {
-            var beacon = entities.SpawnEntity("FultonBeacon", map.GridCoords);
-            var other = entities.SpawnEntity("FultonBeacon", map.GridCoords);
-            var first = entities.GetComponent<FultonComponent>(entities.SpawnEntity("Fulton", map.GridCoords));
-            var second = entities.GetComponent<FultonComponent>(entities.SpawnEntity("Fulton", map.GridCoords));
+            var beacon = entities.SpawnAttachedTo("FultonBeacon", map.GridCoords);
+            var other = entities.SpawnAttachedTo("FultonBeacon", map.GridCoords);
+            var first = entities.GetComponent<FultonComponent>(entities.SpawnAttachedTo("Fulton", map.GridCoords));
+            var second = entities.GetComponent<FultonComponent>(entities.SpawnAttachedTo("Fulton", map.GridCoords));
             first.Beacon = beacon;
             second.Beacon = other;
 

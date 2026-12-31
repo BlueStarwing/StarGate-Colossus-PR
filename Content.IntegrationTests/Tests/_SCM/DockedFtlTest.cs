@@ -54,7 +54,7 @@ public sealed class DockedFtlTest
             docked = dockedGrid!.Value.Owner;
 
             if (instantDrive)
-                entManager.SpawnEntity(InstantDrive, new EntityCoordinates(main, Vector2.Zero));
+                entManager.SpawnAttachedTo(InstantDrive, new EntityCoordinates(main, Vector2.Zero)); // SCM
 
             var config = docking.GetDockingConfig(docked, main);
             Assert.That(config, Is.Not.Null, "the two shuttles have no docks that fit");

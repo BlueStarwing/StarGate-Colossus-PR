@@ -677,7 +677,7 @@ namespace Content.Server.Administration.Systems
                     var prototypeId = MetaData(item).EntityPrototype?.ID;
                     if (string.IsNullOrEmpty(prototypeId))
                         continue;
-                    var cloneItem = Spawn(prototypeId, Transform(target).Coordinates);
+                    var cloneItem = SpawnAttachedTo(prototypeId, Transform(target).Coordinates); // SCM
                     if (_inventorySystem.TryEquip(target, cloneItem, slot.Name, silent: true, force: true, inventory: targetInv))
                     {
                         // Recursively copy items from containers (backpacks, etc.)
@@ -697,7 +697,7 @@ namespace Content.Server.Administration.Systems
                     var prototypeId = MetaData(hand.HeldEntity.Value).EntityPrototype?.ID;
                     if (string.IsNullOrEmpty(prototypeId))
                         continue;
-                    var cloneItem = Spawn(prototypeId, Transform(target).Coordinates);
+                    var cloneItem = SpawnAttachedTo(prototypeId, Transform(target).Coordinates); // SCM
 
                     if (_handsSystem.TryPickupAnyHand(target, cloneItem, checkActionBlocker: false, handsComp: targetHands))
                     {
@@ -731,7 +731,7 @@ namespace Content.Server.Administration.Systems
                     var prototypeId = MetaData(contained).EntityPrototype?.ID;
                     if (string.IsNullOrEmpty(prototypeId))
                         continue;
-                    var cloneItem = Spawn(prototypeId, Transform(target).Coordinates);
+                    var cloneItem = SpawnAttachedTo(prototypeId, Transform(target).Coordinates); // SCM
 
                     if (_container.Insert(cloneItem, targetContainer))
                     {

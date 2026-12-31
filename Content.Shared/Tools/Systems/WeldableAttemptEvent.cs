@@ -4,8 +4,14 @@ namespace Content.Shared.Tools.Systems;
 ///     Checks that entity can be weld/unweld.
 ///     Raised twice: before do_after and after to check that entity still valid.
 /// </summary>
-public sealed class WeldableAttemptEvent : CancellableEntityEventArgs
+// SCM-start
+public sealed class WeldableAttemptEvent : EntityEventArgs, ICancellableEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     public readonly EntityUid User;
     public readonly EntityUid Tool;
 

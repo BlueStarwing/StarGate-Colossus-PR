@@ -9,8 +9,14 @@ namespace Content.Shared.Hands
     /// <summary>
     /// Raised directed on an entity when attempting to drop its hand items.
     /// </summary>
-    public sealed class DropAttemptEvent : CancellableEntityEventArgs
+    // SCM-start
+    public sealed class DropAttemptEvent : EntityEventArgs, ICancellableEvent
     {
+        public bool Cancelled { get; set; }
+        public void Cancel() => Cancelled = true;
+        public void Uncancel() => Cancelled = false;
+        // SCM-end
+
         public readonly EntityUid Uid;
     }
 
@@ -70,8 +76,12 @@ namespace Content.Shared.Hands
     ///     Raised when an entity item in a hand is deselected.
     /// </summary>
     [PublicAPI]
-    public sealed class HandDeselectedEvent : HandledEntityEventArgs
+    // SCM-start
+    public sealed class HandDeselectedEvent : EntityEventArgs, IHandleableEvent
     {
+        public bool Handled { get; set; }
+        // SCM-end
+
         /// <summary>
         ///     Entity that owns the deselected hand.
         /// </summary>
@@ -87,8 +97,12 @@ namespace Content.Shared.Hands
     ///     Raised when an item entity held by a hand is selected.
     /// </summary>
     [PublicAPI]
-    public sealed class HandSelectedEvent : HandledEntityEventArgs
+    // SCM-start
+    public sealed class HandSelectedEvent : EntityEventArgs, IHandleableEvent
     {
+        public bool Handled { get; set; }
+        // SCM-end
+
         /// <summary>
         ///     Entity that owns the selected hand.
         /// </summary>
@@ -176,8 +190,12 @@ namespace Content.Shared.Hands
     ///     Raised when putting an entity into a hand slot
     /// </summary>
     [PublicAPI]
-    public abstract class EquippedHandEvent : HandledEntityEventArgs
+    // SCM-start
+    public abstract class EquippedHandEvent : EntityEventArgs, IHandleableEvent
     {
+        public bool Handled { get; set; }
+        // SCM-end
+
         /// <summary>
         ///     Entity that equipped the item.
         /// </summary>
@@ -205,8 +223,12 @@ namespace Content.Shared.Hands
     ///     Raised when removing an entity from an inventory slot.
     /// </summary>
     [PublicAPI]
-    public abstract class UnequippedHandEvent : HandledEntityEventArgs
+    // SCM-start
+    public abstract class UnequippedHandEvent : EntityEventArgs, IHandleableEvent
     {
+        public bool Handled { get; set; }
+        // SCM-end
+
         /// <summary>
         ///     Entity that equipped the item.
         /// </summary>

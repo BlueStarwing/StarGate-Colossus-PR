@@ -54,7 +54,7 @@ public sealed partial class SpawnCountSystem : EntitySystem
 
     private void SpawnEntity(string? prototype, EntityCoordinates coordinates, int stackCount)
     {
-        var ent = Spawn(prototype, coordinates);
+        var ent = SpawnAttachedTo(prototype, coordinates); // SCM
 
         if (TryComp<StackComponent>(ent, out var stack))
             _stack.SetCount(ent, stackCount, stack);

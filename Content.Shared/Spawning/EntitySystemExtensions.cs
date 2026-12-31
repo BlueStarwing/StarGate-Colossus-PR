@@ -55,7 +55,7 @@ namespace Content.Shared.Spawning
                 return null;
             }
 
-            return entityManager.SpawnEntity(prototypeName, coordinates);
+            return entityManager.Spawn(prototypeName, coordinates); // SCM
         }
 
         public static bool TrySpawnIfUnobstructed(

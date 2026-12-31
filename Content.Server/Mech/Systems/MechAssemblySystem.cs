@@ -61,7 +61,7 @@ public sealed partial class MechAssemblySystem : EntitySystem
             if (!val)
                 return;
         }
-        Spawn(component.FinishedPrototype, Transform(uid).Coordinates);
+        SpawnAttachedTo(component.FinishedPrototype, Transform(uid).Coordinates); // SCM
         Del(uid);
     }
 }

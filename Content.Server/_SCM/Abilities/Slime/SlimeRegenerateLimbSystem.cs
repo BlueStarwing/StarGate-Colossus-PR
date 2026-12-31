@@ -57,7 +57,7 @@ public sealed partial class SlimeRegenerateLimbSystem : EntitySystem
 
         var missing = _random.Pick(missingTargets);
         var coordinates = Transform(missing.Parent).Coordinates;
-        var regrownUid = Spawn(missing.Prototype, coordinates);
+        var regrownUid = SpawnAttachedTo(missing.Prototype, coordinates); // SCM
 
         if (missing.PartSlot is { } partSlot)
         {
@@ -180,7 +180,7 @@ public sealed partial class SlimeRegenerateLimbSystem : EntitySystem
                 continue;
             }
 
-            var newPartUid = Spawn(partPrototype, Transform(parentUid).Coordinates);
+            var newPartUid = SpawnAttachedTo(partPrototype, Transform(parentUid).Coordinates); // SCM
             if (!TryComp<BodyPartComponent>(newPartUid, out var newPart)
                 || !_body.AttachPart(parentUid, bodyPartSlot, newPartUid, parentPart, newPart))
             {
@@ -205,7 +205,7 @@ public sealed partial class SlimeRegenerateLimbSystem : EntitySystem
                 || container.ContainedEntities.Count > 0)
                 continue;
 
-            var organUid = Spawn(organPrototype, Transform(parentUid).Coordinates);
+            var organUid = SpawnAttachedTo(organPrototype, Transform(parentUid).Coordinates); // SCM
             if (!TryComp<OrganComponent>(organUid, out var organ)
                 || !_body.InsertOrgan(parentUid, organUid, organSlotId, parentPart, organ))
                 QueueDel(organUid);

@@ -27,8 +27,14 @@ public enum IdentityBlockerCoverage
 /// <summary>
 ///     Raised on an entity and relayed to inventory to determine if its identity should be knowable.
 /// </summary>
-public sealed class SeeIdentityAttemptEvent : CancellableEntityEventArgs, IInventoryRelayEvent
+// SCM-start
+public sealed class SeeIdentityAttemptEvent : EntityEventArgs, ICancellableEvent, IInventoryRelayEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     // i.e. masks, helmets, or glasses.
     public SlotFlags TargetSlots => SlotFlags.MASK | SlotFlags.HEAD | SlotFlags.EYES;
 

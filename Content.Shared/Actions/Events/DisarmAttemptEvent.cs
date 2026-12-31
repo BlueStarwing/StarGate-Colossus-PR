@@ -1,7 +1,13 @@
 namespace Content.Shared.Actions.Events;
 
-public sealed class DisarmAttemptEvent : CancellableEntityEventArgs
+// SCM-start
+public sealed class DisarmAttemptEvent : EntityEventArgs, ICancellableEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     public readonly EntityUid TargetUid;
     public readonly EntityUid DisarmerUid;
     public readonly EntityUid? TargetItemInHandUid;

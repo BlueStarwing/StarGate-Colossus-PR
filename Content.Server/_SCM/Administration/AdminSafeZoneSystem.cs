@@ -82,7 +82,7 @@ public sealed partial class AdminSafeZoneSystem : EntitySystem
             if (ev.Delete)
                 return false;
 
-            uid = Spawn(Marker, coords);
+            uid = SpawnAttachedTo(Marker, coords); // SCM
             _pvs.AddGlobalOverride(uid);
         }
 

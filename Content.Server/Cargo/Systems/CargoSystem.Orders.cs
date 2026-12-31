@@ -613,13 +613,13 @@ namespace Content.Server.Cargo.Systems
         private bool FulfillOrder(CargoOrderData order, EntityCoordinates spawn, string? paperProto)
         {
             // Create the item itself
-            var item = Spawn(order.ProductId, spawn);
+            var item = SpawnAttachedTo(order.ProductId, spawn); // SCM
 
             // Ensure the item doesn't start anchored
             _transformSystem.Unanchor(item, Transform(item));
 
             // Create a sheet of paper to write the order details on
-            var printed = Spawn(paperProto, spawn);
+            var printed = SpawnAttachedTo(paperProto, spawn); // SCM
             if (TryComp<PaperComponent>(printed, out var paper))
             {
                 // fill in the order data

@@ -28,7 +28,7 @@ public sealed class PvsCommandTest
         var (server, client) = pair;
         var map = await pair.CreateTestMap();
         EntityUid parent = default;
-        await server.WaitPost(() => parent = server.EntMan.SpawnEntity("Wrench", map.GridCoords));
+        await server.WaitPost(() => parent = server.EntMan.SpawnAttachedTo("Wrench", map.GridCoords));
         await pair.RunTicksSync(6);
         var parentUid = pair.ToClientUid(parent);
         var tick = client.Timing.CurTick;
@@ -37,7 +37,7 @@ public sealed class PvsCommandTest
         {
             // Isolate the delta introducing a single child under an already known parent.
             var entities = server.EntMan;
-            var uid = entities.SpawnEntity("Crowbar", new EntityCoordinates(parent, Vector2.Zero));
+            var uid = entities.SpawnAttachedTo("Crowbar", new EntityCoordinates(parent, Vector2.Zero));
             ComponentChange State<T>() where T : Component, new()
             {
                 var id = entities.ComponentFactory.GetRegistration<T>().NetID!.Value;

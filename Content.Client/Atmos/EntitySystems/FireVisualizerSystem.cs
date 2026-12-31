@@ -83,7 +83,7 @@ public sealed partial class FireVisualizerSystem : VisualizerSystem<FireVisualsC
         else
             SpriteSystem.LayerSetRsiState((uid, sprite), index, component.NormalState);
 
-        component.LightEntity ??= Spawn(null, new EntityCoordinates(uid, default));
+        component.LightEntity ??= SpawnAttachedTo(null, new EntityCoordinates(uid, default)); // SCM
         var light = EnsureComp<PointLightComponent>(component.LightEntity.Value);
 
         _lights.SetColor(component.LightEntity.Value, component.LightColor, light);

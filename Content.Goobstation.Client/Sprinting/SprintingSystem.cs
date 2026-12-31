@@ -67,7 +67,7 @@ public sealed partial class SprintingSystem : SharedSprintingSystem
                 && (mover.HeldMoveButtons & MoveButtons.AnyDirection) == MoveButtons.None)
                 continue;
 
-            var ent = Spawn(component.StepAnimation, Transform(uid).Coordinates);
+            var ent = SpawnAttachedTo(component.StepAnimation, Transform(uid).Coordinates); // SCM
             _animationPlayer.Play(ent, SmallAnimation, "sprint_cloud_small");
             component.LastStep = _timing.CurTime;
         }
@@ -78,7 +78,7 @@ public sealed partial class SprintingSystem : SharedSprintingSystem
             || !_timing.IsFirstTimePredicted)
             return;
 
-        var ent = Spawn(component.SprintAnimation, Transform(uid).Coordinates);
+        var ent = SpawnAttachedTo(component.SprintAnimation, Transform(uid).Coordinates); // SCM
         _animationPlayer.Play(ent, InitialAnimation, "sprint_cloud");
     }
 

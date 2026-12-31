@@ -26,7 +26,7 @@ namespace Content.Server._DV.Mail.EntitySystems
         /// </summary>
         private void OnRemovedFromContainer(EntityUid uid, DelayedItemComponent component, ContainerModifiedMessage args)
         {
-            Spawn(component.Item, Transform(uid).Coordinates);
+            SpawnAttachedTo(component.Item, Transform(uid).Coordinates); // SCM
         }
 
         /// <summary>
@@ -50,7 +50,7 @@ namespace Content.Server._DV.Mail.EntitySystems
         /// </summary>
         private void OnDamageChanged(EntityUid uid, DelayedItemComponent component, DamageChangedEvent args)
         {
-            Spawn(component.Item, Transform(uid).Coordinates);
+            SpawnAttachedTo(component.Item, Transform(uid).Coordinates); // SCM
             Del(uid);
         }
     }

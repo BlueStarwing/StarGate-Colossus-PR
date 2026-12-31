@@ -50,9 +50,9 @@ public sealed class CargoTest
         await server.WaitAssertion(() =>
         {
             var em = server.EntMan;
-            var user = em.SpawnEntity("MobHuman", map.GridCoords);
+            var user = em.SpawnAttachedTo("MobHuman", map.GridCoords);
             var origin = new EntityCoordinates(map.Grid, 0.5f, 0.5f);
-            var gun = em.SpawnEntity("WeaponLaserTurretApollo", origin);
+            var gun = em.SpawnAttachedTo("WeaponLaserTurretApollo", origin);
             var xform = server.System<SharedTransformSystem>();
             server.System<SharedShipRepairSystem>().GenerateRepairData(map.Grid);
             xform.Unanchor(gun);
@@ -61,16 +61,16 @@ public sealed class CargoTest
             void Repair(EntityUid tool) =>
                 em.EventBus.RaiseLocalEvent(tool, new AfterInteractEvent(user, tool, null, origin, true));
 
-            Repair(em.SpawnEntity("ShipRepairDeviceEmpty", map.GridCoords));
+            Repair(em.SpawnAttachedTo("ShipRepairDeviceEmpty", map.GridCoords));
             Assert.That(em.IsQueuedForDeletion(gun), Is.False);
-            var device = em.SpawnEntity("ShipRepairDevice", map.GridCoords);
+            var device = em.SpawnAttachedTo("ShipRepairDevice", map.GridCoords);
             Repair(device);
             var action = em.GetComponent<ShipRepairToolComponent>(device).DoAfters.Single();
             server.System<SharedDoAfterSystem>().Cancel(action);
             Assert.That(em.IsQueuedForDeletion(gun), Is.False);
             Assert.That(em.GetComponent<LimitedChargesComponent>(device).Charges, Is.EqualTo(100));
 
-            var instant = em.SpawnEntity("ShipRepairDevice", map.GridCoords);
+            var instant = em.SpawnAttachedTo("ShipRepairDevice", map.GridCoords);
             em.GetComponent<ShipRepairToolComponent>(instant).RepairTimeMultiplier = 0;
             Repair(instant);
             Assert.That(em.IsQueuedForDeletion(gun), Is.True);
@@ -98,18 +98,18 @@ public sealed class CargoTest
             maps.SetTile(map.Grid, map.Grid.Comp, Vector2i.Right, map.Tile.Tile);
             maps.SetTile(map.Grid, map.Grid.Comp, Vector2i.Up, map.Tile.Tile);
             var pallet = new EntityCoordinates(depot, 0.5f, 0.5f);
-            em.SpawnEntity("CargoPalletSell", pallet);
-            var console = em.SpawnEntity("ComputerPalletConsoleNFHighMarket", new EntityCoordinates(depot, 1.5f, 0.5f));
+            em.SpawnAttachedTo("CargoPalletSell", pallet);
+            var console = em.SpawnAttachedTo("ComputerPalletConsoleNFHighMarket", new EntityCoordinates(depot, 1.5f, 0.5f));
             var first = new EntityCoordinates(map.Grid, 0.5f, 0.5f);
             var second = new EntityCoordinates(map.Grid, 1.5f, 0.5f);
             var userPos = new EntityCoordinates(map.Grid, 0.5f, 1.5f);
-            var user = em.SpawnEntity("MobHuman", userPos);
-            var tool = em.SpawnEntity("ShipRepairDevice", userPos);
+            var user = em.SpawnAttachedTo("MobHuman", userPos);
+            var tool = em.SpawnAttachedTo("ShipRepairDevice", userPos);
             em.GetComponent<ShipRepairToolComponent>(tool).RepairTimeMultiplier = 0;
             var charges = em.GetComponent<LimitedChargesComponent>(tool);
             const string gun = "WeaponLaserTurretApollo";
-            var sold = em.SpawnEntity(gun, first);
-            var destroyed = em.SpawnEntity(gun, second);
+            var sold = em.SpawnAttachedTo(gun, first);
+            var destroyed = em.SpawnAttachedTo(gun, second);
             repair.GenerateRepairData(map.Grid);
             var chunk = em.GetComponent<ShipRepairDataComponent>(map.Grid).Chunks[Vector2i.Zero];
             Assert.That(chunk.Entities, Has.Count.EqualTo(2));
@@ -140,7 +140,7 @@ public sealed class CargoTest
             var restored = em.GetEntity(chunk.Entities.Values.Single().OriginalEntity.Value);
             Assert.That(em.GetComponent<MetaDataComponent>(restored).EntityPrototype?.ID, Is.EqualTo(gun));
             xform.Unanchor(restored);
-            var crate = em.SpawnEntity("CrateGenericSteel", pallet);
+            var crate = em.SpawnAttachedTo("CrateGenericSteel", pallet);
             var containers = server.System<SharedContainerSystem>();
             Assert.That(containers.Insert(restored, containers.EnsureContainer<Container>(crate, "entity_storage")));
             Sell();
@@ -164,17 +164,17 @@ public sealed class CargoTest
             maps.SetTile(map.Grid, map.Grid.Comp, new Vector2i(-4, 2), map.Tile.Tile);
             maps.SetTile(map.Grid, map.Grid.Comp, new Vector2i(-3, 2), map.Tile.Tile);
             var center = new EntityCoordinates(map.Grid.Owner, -3.5f, 2.5f);
-            var pallet = entities.SpawnEntity("CargoPalletSell", center);
+            var pallet = entities.SpawnAttachedTo("CargoPalletSell", center);
             const string box = "AmmoBox9x19mmBigPractice";
-            var full = entities.SpawnEntity(box, center);
-            var empty = entities.SpawnEntity(box, center);
+            var full = entities.SpawnAttachedTo(box, center);
+            var empty = entities.SpawnAttachedTo(box, center);
             server.System<SharedGunSystem>().SetBallisticUnspawned(
                 (empty, entities.GetComponent<BallisticAmmoProviderComponent>(empty)), 0);
-            var hidden = entities.SpawnEntity(box, center);
+            var hidden = entities.SpawnAttachedTo(box, center);
             var container = containers.EnsureContainer<Container>(pallet, "test");
             Assert.That(containers.Insert(hidden, container), Is.True);
             // Its fixture crosses the boundary but its origin belongs to the neighbouring tile.
-            entities.SpawnEntity(box, new EntityCoordinates(map.Grid.Owner, -2.95f, 2.5f));
+            entities.SpawnAttachedTo(box, new EntityCoordinates(map.Grid.Owner, -2.95f, 2.5f));
 
             var shell = new Mock<IConsoleShell>();
             var result = string.Empty;
@@ -211,7 +211,7 @@ public sealed class CargoTest
                     if (Ignored.Contains(proto.ID))
                         continue;
 
-                    var ent = entManager.SpawnEntity(proto.Product, testMap.MapCoords);
+                    var ent = entManager.Spawn(proto.Product, testMap.MapCoords); // SCM
                     var price = pricing.GetPrice(ent);
 
                     Assert.That(price, Is.AtMost(proto.Cost), $"Found arbitrage on {proto.ID} cargo product! Cost is {proto.Cost} but sell is {price}!");
@@ -246,7 +246,7 @@ public sealed class CargoTest
             {
                 foreach (var proto in protoManager.EnumeratePrototypes<CargoProductPrototype>())
                 {
-                    var ent = entManager.SpawnEntity(proto.Product, new MapCoordinates(Vector2.Zero, mapId));
+                    var ent = entManager.Spawn(proto.Product, new MapCoordinates(Vector2.Zero, mapId)); // SCM
 
                     foreach (var bounty in bounties)
                     {
@@ -341,7 +341,7 @@ public sealed class CargoTest
 
             foreach (var proto in sliceableEntityProtos)
             {
-                var ent = entManager.SpawnEntity(proto, coord);
+                var ent = entManager.SpawnAttachedTo(proto, coord); // SCM
                 var sliceable = entManager.GetComponent<SliceableFoodComponent>(ent);
 
                 // Check each bounty
@@ -355,7 +355,7 @@ public sealed class CargoTest
                             continue;
 
                         // Spawn a slice
-                        var slice = entManager.SpawnEntity(sliceable.Slice, coord);
+                        var slice = entManager.SpawnAttachedTo(sliceable.Slice, coord); // SCM
 
                         // See if the slice also counts for this bounty entry
                         if (!cargo.IsValidBountyEntry(slice, entry))
@@ -409,7 +409,7 @@ public sealed class CargoTest
         {
             var priceSystem = entManager.System<PricingSystem>();
 
-            var ent = entManager.SpawnEntity("StackEnt", MapCoordinates.Nullspace);
+            var ent = entManager.Spawn("StackEnt", MapCoordinates.Nullspace); // SCM
             var price = priceSystem.GetPrice(ent);
             Assert.That(price, Is.EqualTo(100.0));
         });

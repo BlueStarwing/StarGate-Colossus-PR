@@ -95,7 +95,7 @@ public sealed class PlanetRadioTest
             entities.EnsureComponent<WGPlanetLayerComponent>(ground).Network = entities.GetNetEntity(ground);
             entities.EnsureComponent<WGPlanetLayerComponent>(air).Network = entities.GetNetEntity(ground);
             entities.EnsureComponent<WGPlanetLayerComponent>(other).Network = entities.GetNetEntity(other);
-            EntityUid Set(EntityUid map) => entities.SpawnEntity("SCMPlanetRadioTestSet", new EntityCoordinates(map, Vector2.Zero));
+            EntityUid Set(EntityUid map) => entities.SpawnAttachedTo("SCMPlanetRadioTestSet", new EntityCoordinates(map, Vector2.Zero));
             var surfaceSet = Set(ground);
             var airSet = Set(air);
             var otherSet = Set(other);
@@ -132,7 +132,7 @@ public sealed class PlanetRadioTest
         var entities = pair.Server.EntMan;
         await pair.Server.WaitAssertion(() =>
         {
-            var ipc = entities.SpawnEntity("MobIPC", map.GridCoords);
+            var ipc = entities.SpawnAttachedTo("MobIPC", map.GridCoords);
             Assert.That(entities.HasComponent<HeadsetComponent>(ipc), Is.False);
             entities.GetComponent<EncryptionKeyHolderComponent>(ipc).Channels.Add("Common");
             var transmitter = entities.GetComponent<IntrinsicRadioTransmitterComponent>(ipc);
@@ -176,10 +176,12 @@ public sealed class PlanetRadioTest
                 var groundId = entMan.GetComponent<MapComponent>(ground).MapId;
                 var airId = entMan.GetComponent<MapComponent>(air).MapId;
 
-                var groundSet = entMan.SpawnEntity("SCMPlanetRadioTestSet", new MapCoordinates(Vector2.Zero, groundId));
-                var groundExempt = entMan.SpawnEntity("SCMPlanetRadioTestExempt", new MapCoordinates(new Vector2(1f, 0f), groundId));
-                var airSet = entMan.SpawnEntity("SCMPlanetRadioTestSet", new MapCoordinates(new Vector2(3f, 0f), airId));
-                var sectorSet = entMan.SpawnEntity("SCMPlanetRadioTestExempt", new MapCoordinates(Vector2.Zero, sectorId));
+                // SCM-start
+                var groundSet = entMan.Spawn("SCMPlanetRadioTestSet", new MapCoordinates(Vector2.Zero, groundId));
+                var groundExempt = entMan.Spawn("SCMPlanetRadioTestExempt", new MapCoordinates(new Vector2(1f, 0f), groundId));
+                var airSet = entMan.Spawn("SCMPlanetRadioTestSet", new MapCoordinates(new Vector2(3f, 0f), airId));
+                var sectorSet = entMan.Spawn("SCMPlanetRadioTestExempt", new MapCoordinates(Vector2.Zero, sectorId));
+                // SCM-end
 
                 // Ближний канал с земли: без телеком-сервера, слышит и воздушный слой, сектор — нет
                 listener.Heard.Clear();

@@ -58,10 +58,10 @@ public sealed partial class RandomGiftSystem : EntitySystem
             return;
 
         var coords = Transform(args.User).Coordinates;
-        var handsEnt = Spawn(component.SelectedEntity, coords);
+        var handsEnt = SpawnAttachedTo(component.SelectedEntity, coords); // SCM
         _adminLogger.Add(LogType.EntitySpawn, LogImpact.Low, $"{ToPrettyString(args.User)} used {ToPrettyString(uid)} which spawned {ToPrettyString(handsEnt)}");
         if (component.Wrapper is not null)
-            Spawn(component.Wrapper, coords);
+            SpawnAttachedTo(component.Wrapper, coords); // SCM
 
         _audio.PlayPvs(component.Sound, args.User);
 

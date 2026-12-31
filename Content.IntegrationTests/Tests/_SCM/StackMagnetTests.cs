@@ -33,9 +33,9 @@ public sealed class StackMagnetTests
 
         await server.WaitAssertion(() =>
         {
-            bag = entities.SpawnEntity("ClothingBackpack", map.GridCoords);
+            bag = entities.SpawnAttachedTo("ClothingBackpack", map.GridCoords);
             for (var i = 0; i < 3; i++)
-                entities.SpawnEntity("Screwdriver", map.GridCoords);
+                entities.SpawnAttachedTo("Screwdriver", map.GridCoords);
 
             var magnet = entities.AddComponent<MagnetPickupComponent>(bag);
             magnet.NextScan = default;
@@ -76,8 +76,10 @@ public sealed class StackMagnetTests
         {
             for (var i = 0; i < 40; i++)
             {
-                same.Add(entMan.SpawnEntity("WheatBushel", map.GridCoords));
-                var odd = entMan.SpawnEntity("WheatBushel", map.GridCoords);
+                // SCM-start
+                same.Add(entMan.SpawnAttachedTo("WheatBushel", map.GridCoords));
+                var odd = entMan.SpawnAttachedTo("WheatBushel", map.GridCoords);
+                // SCM-end
                 meta.SetEntityName(odd, $"odd wheat {i}");
                 different.Add(odd);
             }
@@ -115,8 +117,10 @@ public sealed class StackMagnetTests
         await server.WaitPost(() =>
         {
             // The small one is older, so it gets its turn first.
-            small = entMan.SpawnEntity("SheetSteel1", map.GridCoords);
-            big = entMan.SpawnEntity("SheetSteel1", map.GridCoords);
+            // SCM-start
+            small = entMan.SpawnAttachedTo("SheetSteel1", map.GridCoords);
+            big = entMan.SpawnAttachedTo("SheetSteel1", map.GridCoords);
+            // SCM-end
             stacks.SetCount(small, 2);
             stacks.SetCount(big, 10);
         });

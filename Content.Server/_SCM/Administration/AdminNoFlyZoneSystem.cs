@@ -97,7 +97,7 @@ public sealed partial class AdminNoFlyZoneSystem : EntitySystem
             if (ev.Delete)
                 return false;
 
-            uid = Spawn(Marker, coords);
+            uid = SpawnAttachedTo(Marker, coords); // SCM
             _pvs.AddGlobalOverride(uid);
         }
 

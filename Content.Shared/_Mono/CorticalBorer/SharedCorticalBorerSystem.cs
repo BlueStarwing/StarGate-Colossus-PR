@@ -173,8 +173,14 @@ public abstract partial class SharedCorticalBorerSystem : EntitySystem
     }
 }
 
-public sealed class InfestHostAttempt : CancellableEntityEventArgs
+// SCM-start
+public sealed class InfestHostAttempt : EntityEventArgs, ICancellableEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     /// <summary>
     ///     The equipment that is blocking the entrance
     /// </summary>

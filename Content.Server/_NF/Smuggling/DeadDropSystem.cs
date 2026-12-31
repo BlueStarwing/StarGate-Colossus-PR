@@ -522,7 +522,7 @@ public sealed partial class DeadDropSystem : EntitySystem
         dropHint.AppendLine();
         dropHint.AppendLine(Loc.GetString("deaddrop-hint-next-drop", ("time", hintNextDrop.ToString("hh\\:mm") + ":00")));
 
-        var paper = Spawn(component.HintPaper, Transform(uid).Coordinates);
+        var paper = SpawnAttachedTo(component.HintPaper, Transform(uid).Coordinates); // SCM
 
         if (TryComp(paper, out PaperComponent? paperComp))
         {

@@ -212,8 +212,12 @@ public sealed partial class MeleeWeaponComponent : Component
 /// Event raised on entity in GetWeapon function to allow systems to manually
 /// specify what the weapon should be.
 /// </summary>
-public sealed class GetMeleeWeaponEvent : HandledEntityEventArgs
+// SCM-start
+public sealed class GetMeleeWeaponEvent : EntityEventArgs, IHandleableEvent
 {
+    public bool Handled { get; set; }
+    // SCM-end
+
     public EntityUid? Weapon;
     public EntityUid? User; // Mono
 }

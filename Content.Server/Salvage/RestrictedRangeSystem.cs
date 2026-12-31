@@ -30,7 +30,7 @@ public sealed partial class RestrictedRangeSystem : SharedRestrictedRangeSystem
 
     public EntityUid CreateBoundary(EntityCoordinates coordinates, float range)
     {
-        var boundaryUid = Spawn(null, coordinates);
+        var boundaryUid = SpawnAttachedTo(null, coordinates); // SCM
         var boundaryPhysics = AddComp<PhysicsComponent>(boundaryUid);
         // WOLFGATE(Planets) START: one fixture per edge, not one chain fixture with many child edges
         // A body touching two of a chain's edges at once was paired with the one fixture twice in a tick: an engine

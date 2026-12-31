@@ -25,8 +25,14 @@ public abstract class SharedPointingSystem : EntitySystem
     }
 }
 
-public sealed class PointAttemptEvent : CancellableEntityEventArgs
+// SCM-start
+public sealed class PointAttemptEvent : EntityEventArgs, ICancellableEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     public PointAttemptEvent(EntityUid uid)
     {
         Uid = uid;

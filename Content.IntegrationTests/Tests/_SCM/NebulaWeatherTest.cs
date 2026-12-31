@@ -53,8 +53,10 @@ public sealed class NebulaWeatherTest
             var maps = server.System<SharedMapSystem>();
             var tile = map.Tile.GridIndices;
             var pos = maps.GridTileToLocal(map.Grid.Owner, map.Grid.Comp, tile);
-            var first = entities.SpawnEntity("SCMTestSpawningAnchor", pos);
-            var second = entities.SpawnEntity("SCMTestHullAnchor", pos);
+            // SCM-start
+            var first = entities.SpawnAttachedTo("SCMTestSpawningAnchor", pos);
+            var second = entities.SpawnAttachedTo("SCMTestHullAnchor", pos);
+            // SCM-end
             var damage = new DamageSpecifier();
             damage.DamageDict["Blunt"] = 5;
             Assert.That(server.System<NebulaWeatherSystem>().TryDamageTile(map.Grid.Owner, map.Grid.Comp, tile, damage));

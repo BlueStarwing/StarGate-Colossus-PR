@@ -19,9 +19,11 @@ public sealed class PvsDetailFlagTest
         await server.WaitAssertion(() =>
         {
             var containers = entMan.System<SharedContainerSystem>();
-            var crate = entMan.SpawnEntity("CrateGenericSteel", map.GridCoords);
-            var box = entMan.SpawnEntity("BoxCardboard", map.GridCoords);
-            var crowbar = entMan.SpawnEntity("Crowbar", map.GridCoords);
+            // SCM-start
+            var crate = entMan.SpawnAttachedTo("CrateGenericSteel", map.GridCoords);
+            var box = entMan.SpawnAttachedTo("BoxCardboard", map.GridCoords);
+            var crowbar = entMan.SpawnAttachedTo("Crowbar", map.GridCoords);
+            // SCM-end
 
             var boxStorage = containers.GetContainer(box, StorageComponent.ContainerId);
             var crateStorage = containers.GetContainer(crate, SharedEntityStorageSystem.ContainerName);

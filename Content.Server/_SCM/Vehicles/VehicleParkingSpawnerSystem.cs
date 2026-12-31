@@ -62,7 +62,7 @@ public sealed partial class VehicleParkingSpawnerSystem : EntitySystem
             if (obstacles.Any(e => e.Owner != marker.GridUid && e.Comp.CanCollide && e.Comp.Hard))
                 continue;
 
-            var car = Spawn(_random.Pick(ent.Comp.Vehicles), marker.Coordinates.Offset(marker.LocalRotation.RotateVec(offset)));
+            var car = SpawnAttachedTo(_random.Pick(ent.Comp.Vehicles), marker.Coordinates.Offset(marker.LocalRotation.RotateVec(offset))); // SCM
             _transform.SetLocalRotation(car, marker.LocalRotation);
             if (ent.Comp.Colors.Count > 0 && TryComp<VehiclePaintComponent>(car, out var paint))
             {

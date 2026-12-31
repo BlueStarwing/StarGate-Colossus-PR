@@ -45,7 +45,7 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
         if (IsPaused(uid, metadata))
             return;
 
-        var animatableClone = Spawn("clientsideclone", initial);
+        var animatableClone = SpawnAttachedTo("clientsideclone", initial); // SCM
         EnsureComp<EntityPickupAnimationComponent>(animatableClone);
         var val = metadata.EntityName;
         _metaData.SetEntityName(animatableClone, val);

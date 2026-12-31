@@ -67,7 +67,7 @@ public sealed partial class SCMNewYearSystem : EntitySystem
             if (_projections.TryGetValue(uid, out var projection) && !TerminatingOrDeleted(projection))
                 continue;
 
-            projection = Spawn("SCMNewYearHologram", new EntityCoordinates(uid, 0, 0));
+            projection = SpawnAttachedTo("SCMNewYearHologram", new EntityCoordinates(uid, 0, 0)); // SCM
             // No linked player to show SSD for, and no ID for the security HUD.
             RemComp<StatusIconComponent>(projection);
             _projections[uid] = projection;

@@ -32,7 +32,7 @@ public sealed class TickSpreadTests
             var due = new List<TimeSpan>();
             for (var i = 0; i < 20; i++)
             {
-                var breath = entMan.GetComponent<RespiratorComponent>(entMan.SpawnEntity("MobHuman", map.GridCoords));
+                var breath = entMan.GetComponent<RespiratorComponent>(entMan.SpawnAttachedTo("MobHuman", map.GridCoords)); // SCM
                 Assert.That(breath.NextUpdate - now, Is.GreaterThan(TimeSpan.Zero).And.LessThanOrEqualTo(breath.UpdateInterval));
                 due.Add(breath.NextUpdate);
             }

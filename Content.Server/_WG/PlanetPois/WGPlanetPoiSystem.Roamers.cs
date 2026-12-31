@@ -46,7 +46,7 @@ public sealed partial class WGPlanetPoiSystem
                 var size = (Vector2) site.Bounds.Size;
                 SpawnHome(home, new EntityCoordinates(ground, (Vector2) site.Bounds.Center), MathF.Max(size.X, size.Y) / 2f + 1f);
             }
-            Spawn(resident, new EntityCoordinates(ground, (Vector2) _random.Pick(floor) + new Vector2(0.5f)));
+            SpawnAttachedTo(resident, new EntityCoordinates(ground, (Vector2) _random.Pick(floor) + new Vector2(0.5f))); // SCM
         }
     }
 
@@ -100,7 +100,7 @@ public sealed partial class WGPlanetPoiSystem
                         || _maps.GetAnchoredEntities(ground, grid, tile).MoveNext(out _))
                         continue;
 
-                    Spawn(roamer.Id, new EntityCoordinates(ground, (Vector2) tile + new Vector2(0.5f)));
+                    SpawnAttachedTo(roamer.Id, new EntityCoordinates(ground, (Vector2) tile + new Vector2(0.5f))); // SCM
                     break;
                 }
             }

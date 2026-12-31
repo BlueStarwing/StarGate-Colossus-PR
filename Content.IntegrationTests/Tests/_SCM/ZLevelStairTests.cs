@@ -191,7 +191,7 @@ public sealed class ZLevelStairTests
         var server = pair.Server;
         var client = pair.Client;
         var (lower, upper) = await CreateOpening(pair);
-        await server.WaitPost(() => server.EntMan.SpawnEntity(prototype, new EntityCoordinates(lower, new Vector2(0.5f))));
+        await server.WaitPost(() => server.EntMan.SpawnAttachedTo(prototype, new EntityCoordinates(lower, new Vector2(0.5f)))); // SCM
         await client.WaitPost(() => client.CfgMan.SetCVar(Robust.Shared.CVars.NetPredictLagBias, lead));
 
         // The default stair crosses the floor boundary at Y = 0.474 inside the tile.
@@ -294,7 +294,7 @@ public sealed class ZLevelStairTests
         await server.WaitPost(() =>
         {
             server.EntMan.EnsureComponent<CEZGroundLayerComponent>(lower);
-            server.EntMan.SpawnEntity("MonoCEZLevelLadderRMCKutjevoFull", new EntityCoordinates(lower, new Vector2(0.5f)));
+            server.EntMan.SpawnAttachedTo("MonoCEZLevelLadderRMCKutjevoFull", new EntityCoordinates(lower, new Vector2(0.5f))); // SCM
         });
         var player = await AttachViewer(pair, lower, new Vector2(0.5f, 0.25f));
         await pair.RunTicksSync(10);
@@ -328,9 +328,9 @@ public sealed class ZLevelStairTests
         await server.WaitPost(() =>
         {
             var entities = server.EntMan;
-            straight = entities.GetNetEntity(entities.SpawnEntity("MonoCEZLevelLadderRMCKutjevoFull",
+            straight = entities.GetNetEntity(entities.SpawnAttachedTo("MonoCEZLevelLadderRMCKutjevoFull", // SCM
                 new EntityCoordinates(lower, new Vector2(0.5f))));
-            corner = entities.GetNetEntity(entities.SpawnEntity("MonoCEZLevelLadderRMCKutjevoCorner",
+            corner = entities.GetNetEntity(entities.SpawnAttachedTo("MonoCEZLevelLadderRMCKutjevoCorner", // SCM
                 new EntityCoordinates(lower, new Vector2(-1.5f, 0.5f))));
         });
         var player = await AttachViewer(pair, lower, new Vector2(-0.5f, 0.5f));

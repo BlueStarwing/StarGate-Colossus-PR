@@ -32,7 +32,7 @@ public sealed class ResearchTest
             ResearchServerComponent SpawnServer(int x)
             {
                 server.System<SharedMapSystem>().SetTile(map.Grid, map.Grid.Comp, new Vector2i(x, 0), map.Tile.Tile);
-                var uid = em.SpawnEntity("ResearchAndDevelopmentServer", new EntityCoordinates(map.Grid, x + 0.5f, 0.5f));
+                var uid = em.SpawnAttachedTo("ResearchAndDevelopmentServer", new EntityCoordinates(map.Grid, x + 0.5f, 0.5f));
                 em.GetComponent<ApcPowerReceiverComponent>(uid).Powered = true;
                 var magnet = em.GetComponent<ResearchServerMagnetComponent>(uid);
                 magnet.MagnetEnabled = true;
@@ -42,7 +42,7 @@ public sealed class ResearchTest
 
             var left = SpawnServer(-1);
             var right = SpawnServer(1);
-            var disk = em.SpawnEntity("ResearchDisk", new EntityCoordinates(map.Grid, 0.5f, 0.5f));
+            var disk = em.SpawnAttachedTo("ResearchDisk", new EntityCoordinates(map.Grid, 0.5f, 0.5f));
             var points = em.GetComponent<ResearchDiskComponent>(disk).Points;
             var before = left.Points + right.Points;
 

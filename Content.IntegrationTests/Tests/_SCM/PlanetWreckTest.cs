@@ -88,7 +88,7 @@ public sealed class PlanetWreckTest
         await server.WaitAssertion(() =>
         {
             EntityUid Spawn(string proto, int x) =>
-                entities.SpawnEntity(proto, new EntityCoordinates(map.Grid.Owner, x + 0.5f, 0.5f));
+                entities.SpawnAttachedTo(proto, new EntityCoordinates(map.Grid.Owner, x + 0.5f, 0.5f)); // SCM
 
             ame = Spawn("AmeController", 0);
             generator = Spawn("GeneratorCRPinchShuttle", 2);

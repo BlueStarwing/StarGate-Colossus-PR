@@ -47,8 +47,8 @@ public sealed class CritAndLimbTest
             var em = server.EntMan;
             var containers = server.System<SharedContainerSystem>();
             var life = server.System<MobStateSystem>();
-            var pod = em.SpawnEntity("MachineMedicalBountyRedemption", map.GridCoords);
-            var human = em.SpawnEntity("MobHuman", map.GridCoords);
+            var pod = em.SpawnAttachedTo("MachineMedicalBountyRedemption", map.GridCoords);
+            var human = em.SpawnAttachedTo("MobHuman", map.GridCoords);
             const string bountyId = "MurderedBlunt";
             em.AddComponent(human, new MedicalBountyComponent
             {
@@ -97,7 +97,7 @@ public sealed class CritAndLimbTest
             moles[(int) Gas.Oxygen] = 21.824779f;
             moles[(int) Gas.Nitrogen] = 82.10312f;
             server.System<AtmosphereSystem>().SetMapAtmosphere(map.MapUid, false, new GasMixture(moles, Atmospherics.T20C));
-            human = entities.SpawnEntity("MobHuman", new EntityCoordinates(map.MapUid, 40, 40));
+            human = entities.SpawnAttachedTo("MobHuman", new EntityCoordinates(map.MapUid, 40, 40)); // SCM
             netHuman = entities.GetNetEntity(human);
             server.PlayerMan.SetAttachedEntity(pair.Player!, human);
         });

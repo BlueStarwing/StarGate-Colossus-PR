@@ -1,11 +1,13 @@
 using System.Numerics;
 using Content.Server.Destructible;
 using Content.Server.NPC.Systems;
+using Content.Server.Storage.Components; // SCM
+using Content.Shared._Crescent.ShipShields; // SCM
 using Content.Shared._SCM.Vehicles;
 using Content.Shared._SCM.Vehicles.Components;
 using Content.Shared.Buckle.Components;
 using Content.Shared.CCVar;
-using Content.Shared.Interaction;
+using Content.Shared.Damage.Components; // SCM
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC.Components;
@@ -18,6 +20,7 @@ using Robust.Shared.Configuration;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Physics.Components; // SCM
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Player;
 using Robust.Shared.Random;
@@ -32,7 +35,13 @@ public sealed partial class AutonomousTankComponent : Component
     [DataField] public float PatrolRadius = 12f;
     [DataField] public float GuardRadius = 28f;
 
-    public EntityUid? Grid;
+    // SCM-start
+    public EntityUid? Frame;
+    public Vector2? FiringPosition;
+    public TimeSpan MoveUntil;
+    public TimeSpan NextManeuver;
+    public int BlockedShots;
+    // SCM-end
     public Vector2 Home;
     public Vector2? Waypoint;
     public TimeSpan PatrolAt;
@@ -51,7 +60,10 @@ public sealed partial class AutonomousTankSystem : EntitySystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
-    [Dependency] private SharedInteractionSystem _interaction = default!;
+    // SCM-start
+    [Dependency] private EntityQuery<ShipShieldComponent> _shields;
+    [Dependency] private EntityQuery<RequireProjectileTargetComponent> _requiresTarget;
+    // SCM-end
     [Dependency] private RayCastSystem _rays = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -125,29 +137,38 @@ public sealed partial class AutonomousTankSystem : EntitySystem
 
     private void Think(Entity<VehicleTurretComponent> tank, AutonomousTankComponent ai, TransformComponent xf, TimeSpan now)
     {
-        if (!_npc.Enabled || xf.GridUid is not { } grid || _mover.IsFloating(tank, xf) ||
-            Comp<VehicleIntegrityComponent>(tank).Wrecked || !PlayerNearby(tank, ai, now) ||
+        // SCM-start
+        // Для движения и охраны используем локальные координаты палубы или открытой карты.
+        if (!_npc.Enabled || (xf.GridUid ?? xf.MapUid) is not { } frame || xf.ParentUid != frame ||
+            xf.MapID == MapId.Nullspace || Comp<VehicleIntegrityComponent>(tank).Wrecked || !PlayerNearby(tank, ai, now) ||
             !_turrets.TryGetSelectedWeapon(tank, tank.Comp, out var weapon, out var gun) ||
             !TryComp<VehicleShellMagazineComponent>(weapon, out var mag) ||
             mag.Shells.Count != 1 || mag.Shells[0].Proto.Id != "SCMCartridgeTankHE" ||
             mag.Counts.Count != 1)
         {
             ai.Target = null;
+            ai.FiringPosition = null;
+            ai.Waypoint = null;
             ai.SearchUntil = default;
             ai.ThinkAt = now + TimeSpan.FromSeconds(1);
-            Park(tank);
+            Park(tank, brake: true);
             return;
         }
 
-        if (ai.Grid != grid)
+        if (ai.Frame != frame)
         {
-            ai.Grid = grid;
-            ai.Home = xf.LocalPosition;
+            // На границе палубы не переносим точку охраны вслед за преследуемым игроком.
+            ai.Home = ai.Frame is { } previous && TryComp(previous, out TransformComponent? old) && old.MapID == xf.MapID
+                ? _transform.ToCoordinates(frame, _transform.ToMapCoordinates(new EntityCoordinates(previous, ai.Home))).Position
+                : xf.LocalPosition;
+            ai.Frame = frame;
+            ai.FiringPosition = null;
             ai.Waypoint = null;
             ai.Target = null;
             ai.SearchUntil = default;
             _navigation.Stop(tank);
         }
+        // SCM-end
 
         var origin = _transform.GetMapCoordinates(tank.Owner);
         var pilot = EnsureComp<VehicleAutopilotComponent>(tank);
@@ -166,13 +187,18 @@ public sealed partial class AutonomousTankSystem : EntitySystem
         if (mag.Counts[0] == 0)
             _shells.AddShells((weapon.Value, mag), 0, 1);
 
-        if (FindTarget(tank, ai, origin, grid) is { } target)
+        // SCM-start
+        if (FindTarget(tank, ai, origin, frame) is { } target)
         {
             if (ai.Target != target.Entity)
+            {
                 ai.FireAfter = now + TimeSpan.FromSeconds(1);
+                ai.FiringPosition = null;
+                ai.BlockedShots = 0;
+            }
 
             ai.Target = target.Entity;
-            ai.LastSeen = _transform.ToCoordinates(grid, target.Position).Position;
+            ai.LastSeen = _transform.ToCoordinates(frame, target.Position).Position;
             ai.SearchUntil = now + TimeSpan.FromSeconds(8);
             ai.Waypoint = null;
             Engage(tank, ai, pilot, (weapon.Value, gun), target, origin, now);
@@ -180,13 +206,15 @@ public sealed partial class AutonomousTankSystem : EntitySystem
         }
 
         ai.Target = null;
+        ai.FiringPosition = null;
         if (now < ai.SearchUntil && Vector2.Distance(xf.LocalPosition, ai.LastSeen) > 2f)
         {
             // За укрытием известна только последняя видимая точка.
-            _turrets.AimAt(tank, _transform.ToMapCoordinates(new EntityCoordinates(grid, ai.LastSeen)));
+            _turrets.AimAt(tank, _transform.ToMapCoordinates(new EntityCoordinates(frame, ai.LastSeen)));
             (pilot.Throttle, pilot.Heading) = _navigation.Drive(tank, ai.LastSeen, 2f);
             return;
         }
+        // SCM-end
 
         _turrets.SetMode(tank, VehicleTurretMode.Locked);
         if (ai.SearchUntil != default)
@@ -196,7 +224,7 @@ public sealed partial class AutonomousTankSystem : EntitySystem
             ai.PatrolAt = now + TimeSpan.FromSeconds(16);
         }
 
-        Patrol(tank, ai, pilot, xf.LocalPosition, grid, now);
+        Patrol(tank, ai, pilot, xf.LocalPosition, frame, now); // SCM
     }
 
     private bool PlayerNearby(EntityUid tank, AutonomousTankComponent ai, TimeSpan now)
@@ -212,7 +240,18 @@ public sealed partial class AutonomousTankSystem : EntitySystem
         return true;
     }
 
-    private FireTarget? FindTarget(EntityUid tank, AutonomousTankComponent ai, MapCoordinates origin, EntityUid grid)
+    // SCM-start
+    // Фугас LTB не является корабельным снарядом. Поле не блокирует его, сам генератор остаётся препятствием.
+    private bool PassesThrough(EntityUid uid)
+    {
+        return _shields.HasComp(uid) ||
+               _requiresTarget.TryComp(uid, out var target) && target.Active &&
+               !(TryComp<OccluderComponent>(uid, out var occluder) && occluder.Enabled);
+    }
+
+    // SCM-end
+
+    private FireTarget? FindTarget(EntityUid tank, AutonomousTankComponent ai, MapCoordinates origin, EntityUid frame) // SCM
     {
         FireTarget? best = null;
         var bestScore = float.MaxValue;
@@ -229,7 +268,7 @@ public sealed partial class AutonomousTankSystem : EntitySystem
             var distance = Vector2.Distance(origin.Position, point.Position);
             var score = distance - (ai.Target == enemy ? 4f : 0f);
             if (score >= bestScore || distance > ai.SightRange ||
-                Vector2.Distance(_transform.ToCoordinates(grid, point).Position, ai.Home) > ai.GuardRadius)
+                Vector2.Distance(_transform.ToCoordinates(frame, point).Position, ai.Home) > ai.GuardRadius) // SCM
                 continue;
 
             var sight = _rays.CastRay(origin.MapId, origin.Position, point.Position - origin.Position, new QueryFilter
@@ -237,7 +276,30 @@ public sealed partial class AutonomousTankSystem : EntitySystem
                 MaskBits = (int) (ShellMask | CollisionGroup.Opaque),
                 IsIgnored = uid => uid == tank || uid == enemy || uid == hull,
             });
-            if (!sight.Hit)
+            // SCM-start
+            // Несколько частей одного объекта считаются одним укрытием. У ящика можно целиться в сам ящик.
+            RayHit? obstacle = null;
+            var blocked = false;
+            foreach (var part in sight.Results)
+            {
+                if (part.Entity == obstacle?.Entity ||
+                    PassesThrough(part.Entity) && !(HasComp<EntityStorageComponent>(part.Entity) &&
+                        Vector2.DistanceSquared(part.Point, point.Position) <= CoverRange * CoverRange))
+                    continue;
+
+                if (obstacle != null)
+                {
+                    blocked = true;
+                    break;
+                }
+
+                obstacle = part;
+            }
+
+            if (blocked)
+                continue;
+
+            if (obstacle is not { } hit)
             {
                 best = new FireTarget(enemy, hull, point, false);
                 bestScore = score;
@@ -245,13 +307,13 @@ public sealed partial class AutonomousTankSystem : EntitySystem
             }
 
             // Если пехотинец прижался к одиночному укрытию, сопровождаем само укрытие.
-            var hit = sight.Results[0];
-            if (hull != enemy || sight.Results.Count != 1 ||
+            if (hull != enemy ||
                 Vector2.DistanceSquared(hit.Point, point.Position) > CoverRange * CoverRange ||
                 !HasComp<DestructibleComponent>(hit.Entity) || HasComp<MobStateComponent>(hit.Entity) ||
                 TryComp<OccluderComponent>(hit.Entity, out var occluder) && occluder.Enabled ||
                 _factions.IsEntityFriendly(tank, hit.Entity))
                 continue;
+            // SCM-end
 
             score = distance + (ai.Target == hit.Entity ? 0f : 4f);
             if (score >= bestScore)
@@ -280,9 +342,24 @@ public sealed partial class AutonomousTankSystem : EntitySystem
     private void Engage(Entity<VehicleTurretComponent> tank, AutonomousTankComponent ai, VehicleAutopilotComponent pilot,
         Entity<GunComponent> gun, FireTarget target, MapCoordinates origin, TimeSpan now)
     {
+        // SCM-start
         var (enemy, body, position, cover) = target;
         var xf = Transform(tank);
         var distance = Vector2.Distance(xf.LocalPosition, ai.LastSeen);
+        _turrets.SetMode(tank, VehicleTurretMode.Autonomous, gun.Owner);
+        var aim = Track(tank, gun, enemy, position, out var muzzle);
+        if (ai.FiringPosition is { } next)
+        {
+            if (now < ai.MoveUntil && distance >= 8f && distance <= 15f &&
+                Vector2.DistanceSquared(xf.LocalPosition, next) > 0.25f)
+            {
+                (pilot.Throttle, pilot.Heading) = _navigation.Drive(tank, next, 0.5f, direct: true);
+                return;
+            }
+
+            ai.FiringPosition = null;
+        }
+
         if (distance < 8f)
         {
             var away = distance > 0.01f ? (xf.LocalPosition - ai.LastSeen) / distance : -xf.LocalRotation.ToWorldVec();
@@ -293,47 +370,49 @@ public sealed partial class AutonomousTankSystem : EntitySystem
         else
             Halt(tank, pilot);
 
-        _turrets.SetMode(tank, VehicleTurretMode.Autonomous, gun.Owner);
-        var aim = Track(tank, gun, enemy, position, out var muzzle);
+        var mover = Comp<GridVehicleMoverComponent>(tank);
+        var moving = mover.Floating
+            ? Comp<PhysicsComponent>(tank).LinearVelocity.LengthSquared() > 1f
+            : MathF.Abs(mover.CurrentSpeed) > 1f;
         if (!_combat.Enabled || now < ai.FireAfter || !_guns.CanShoot(gun.Comp) ||
-            MathF.Abs(Comp<GridVehicleMoverComponent>(tank).CurrentSpeed) > 1f ||
-            distance < MinRange || Vector2.Distance(origin.Position, aim.Position) < MinRange || !_turrets.IsAligned(tank, aim))
+            moving || distance < MinRange || Vector2.DistanceSquared(origin.Position, aim.Position) < MinRange * MinRange ||
+            !_turrets.IsAligned(tank, aim))
+        {
+            ai.BlockedShots = 0;
             return;
+        }
 
-        // Ствол выступает за корпус. Проверяем и участок до среза, и реальную ось выстрела после него.
-        var travel = _turrets.GetWorldRotation(tank, tank.Comp).ToWorldVec() *
-            Vector2.Distance(muzzle.Position, aim.Position);
-        bool Ignore(EntityUid uid) => uid == tank.Owner || !cover && (uid == enemy || uid == body);
-        if (!_interaction.InRangeUnobstructed(origin, muzzle, 0f, ShellMask, Ignore))
-            return;
-
-        var shot = _rays.CastRayClosest(origin.MapId, muzzle.Position, travel, new QueryFilter
+        // Для укрытия и занятой машины важна ближняя поверхность, а не центр корпуса.
+        EntityUid? surface = cover || body != enemy ? body : null;
+        var filter = new QueryFilter
         {
             MaskBits = (int) ShellMask,
-            IsIgnored = Ignore,
-        });
-        var impact = aim;
-        if (cover)
+            IsIgnored = uid => uid == tank.Owner || uid != surface && (uid == enemy || PassesThrough(uid)),
+        };
+        var travel = _turrets.GetWorldRotation(tank, tank.Comp).ToWorldVec() *
+            Vector2.Distance(muzzle.Position, aim.Position);
+        var lead = aim.Position - position.Position;
+        if (!TryFireLine(origin, muzzle.Position, travel, filter, surface, lead, out var hit))
         {
-            if (!shot.Hit || shot.Results[0].Entity != body)
-                return;
+            if (distance is >= 8f and <= 15f && now >= ai.NextManeuver && ++ai.BlockedShots >= 3)
+                TryReposition(tank, ai, xf, position, filter, surface, now);
+            return;
+        }
 
-            // Безопасную дистанцию считаем до поверхности, в которую попадёт фугас.
-            impact = new MapCoordinates(shot.Results[0].Point, origin.MapId);
-            if (Vector2.DistanceSquared(origin.Position, impact.Position) < MinRange * MinRange)
-                return;
+        ai.BlockedShots = 0;
+        var impact = surface != null ? new MapCoordinates(hit, origin.MapId) : aim;
+        if (Vector2.DistanceSquared(origin.Position, impact.Position) < MinRange * MinRange)
+            return;
 
-            if (TryComp<StrapComponent>(body, out var strap))
+        if (surface != null && TryComp<StrapComponent>(body, out var strap))
+        {
+            foreach (var rider in strap.BuckledEntities)
             {
-                foreach (var rider in strap.BuckledEntities)
-                {
-                    if (_factions.IsEntityFriendly(tank.Owner, rider))
-                        return;
-                }
+                if (_factions.IsEntityFriendly(tank.Owner, rider))
+                    return;
             }
         }
-        else if (shot.Hit)
-            return;
+        // SCM-end
 
         foreach (var other in _lookup.GetEntitiesInRange<NpcFactionMemberComponent>(impact, BlastClearance))
         {
@@ -344,8 +423,82 @@ public sealed partial class AutonomousTankSystem : EntitySystem
         _guns.AttemptShoot(tank.Owner, gun.Owner, gun.Comp, _transform.ToCoordinates(aim), body);
     }
 
+    // SCM-start
+    private bool TryFireLine(MapCoordinates origin, Vector2 muzzle, Vector2 travel, QueryFilter filter,
+        EntityUid? surface, Vector2 lead, out Vector2 impact)
+    {
+        impact = default;
+        if (_rays.CastRayClosest(origin.MapId, origin.Position, muzzle - origin.Position, filter).Hit)
+            return false;
+
+        // Для движущейся машины проверяем ближнюю грань там, где она окажется при попадании.
+        // Её нынешнее положение не должно заслонять реальную преграду на пути до этой точки.
+        if (surface is { } hull && lead.LengthSquared() >= 0.0001f)
+        {
+            var projected = _rays.CastRayClosest(origin.MapId, muzzle - lead, travel, new QueryFilter
+            {
+                MaskBits = (int) ShellMask,
+                IsIgnored = uid => uid != hull,
+            });
+            if (!projected.Hit)
+                return false;
+
+            impact = projected.Results[0].Point + lead;
+            var ignore = filter.IsIgnored;
+            filter.IsIgnored = uid => uid == hull || ignore?.Invoke(uid) == true;
+            return !_rays.CastRayClosest(origin.MapId, muzzle, impact - muzzle, filter).Hit;
+        }
+
+        var shot = _rays.CastRayClosest(origin.MapId, muzzle, travel, filter);
+        if (surface == null)
+            return !shot.Hit;
+        if (!shot.Hit || shot.Results[0].Entity != surface)
+            return false;
+
+        impact = shot.Results[0].Point;
+        return true;
+    }
+
+    private void TryReposition(Entity<VehicleTurretComponent> tank, AutonomousTankComponent ai, TransformComponent xf,
+        MapCoordinates aim, QueryFilter filter, EntityUid? surface, TimeSpan now)
+    {
+        ai.BlockedShots = 0;
+        ai.NextManeuver = now + TimeSpan.FromSeconds(6);
+        var forward = Vector2.Normalize(ai.LastSeen - xf.LocalPosition);
+        var side = new Vector2(-forward.Y, forward.X);
+        var pivot = _turrets.GetAimPivot(tank, xf);
+        if (Vector2.Dot(side, pivot) > 0f)
+            side = -side;
+
+        // Одна короткая проба в каждую сторону. После переезда проверим реальный ствол заново.
+        for (var i = 0; i < 2; i++)
+        {
+            var point = xf.LocalPosition + side * (i == 0 ? 3f : -3f);
+            if (Vector2.DistanceSquared(point, ai.Home) > ai.GuardRadius * ai.GuardRadius)
+                continue;
+
+            var origin = _transform.ToMapCoordinates(new EntityCoordinates(xf.ParentUid, point));
+            var start = _transform.ToMapCoordinates(new EntityCoordinates(xf.ParentUid, point + pivot)).Position;
+            var delta = aim.Position - start;
+            if (delta.LengthSquared() < MinRange * MinRange)
+                continue;
+
+            var muzzle = start + Vector2.Normalize(delta) * tank.Comp.MuzzleLength;
+            if (!TryFireLine(origin, muzzle, aim.Position - muzzle, filter, surface, Vector2.Zero, out var hit) ||
+                surface != null && Vector2.DistanceSquared(hit, origin.Position) < MinRange * MinRange ||
+                !_navigation.CanDriveDirect(tank, point))
+                continue;
+
+            ai.FiringPosition = point;
+            ai.MoveUntil = now + TimeSpan.FromSeconds(4);
+            return;
+        }
+    }
+
+    // SCM-end
+
     private void Patrol(EntityUid tank, AutonomousTankComponent ai, VehicleAutopilotComponent pilot,
-        Vector2 position, EntityUid grid, TimeSpan now)
+        Vector2 position, EntityUid frame, TimeSpan now) // SCM
     {
         if (ai.Waypoint is { } waypoint)
         {
@@ -363,20 +516,31 @@ public sealed partial class AutonomousTankSystem : EntitySystem
         if (now < ai.PatrolAt)
             return;
 
-        var map = Comp<MapGridComponent>(grid);
+        // SCM-start
+        var flying = Comp<GridVehicleMoverComponent>(tank).Floating;
+        var map = CompOrNull<MapGridComponent>(frame);
         ai.PatrolAt = now + TimeSpan.FromSeconds(2);
         for (var i = 0; i < 6; i++)
         {
-            var point = ai.Home + _random.NextAngle().ToVec() * ai.PatrolRadius;
-            if (Vector2.Distance(position, point) < 5f ||
-                !_map.TryGetTile(map, (point / map.TileSize).Floored(), out var tile) || tile.IsEmpty ||
-                !_mover.CanOccupy(tank, point, null))
+            // Последние две попытки оставляем для коротких прямых проходов на тесной палубе.
+            var close = i >= 4;
+            var point = ai.Home + _random.NextAngle().ToVec() * (close ? ai.PatrolRadius * 0.5f : ai.PatrolRadius);
+            if (Vector2.DistanceSquared(position, point) < 25f)
                 continue;
 
+            if (flying || close)
+            {
+                if (!_navigation.CanDriveDirect(tank, point))
+                    continue;
+            }
+            else if (map == null || !_map.TryGetTile(map, (point / map.TileSize).Floored(), out var tile) ||
+                     tile.IsEmpty || !_mover.CanOccupy(tank, point, null))
+                continue;
             ai.Waypoint = point;
             ai.PatrolAt = now + TimeSpan.FromSeconds(14);
             break;
         }
+        // SCM-end
     }
 
     private void Halt(EntityUid tank, VehicleAutopilotComponent pilot)
@@ -386,13 +550,19 @@ public sealed partial class AutonomousTankSystem : EntitySystem
         _navigation.Stop(tank);
     }
 
-    private void Park(Entity<VehicleTurretComponent> tank)
+    private void Park(Entity<VehicleTurretComponent> tank, bool brake = false) // SCM
     {
         if (!TryComp<VehicleAutopilotComponent>(tank, out var pilot))
             return;
 
         Halt(tank, pilot);
         _turrets.SetMode(tank, VehicleTurretMode.Locked);
+        // SCM-start
+        // Дать стабилизатору остановить ховер перед сном, иначе без тяги он уплывёт за пределы зоны охраны.
+        if (brake && TryComp<GridVehicleMoverComponent>(tank, out var mover) && mover.Floating &&
+            TryComp<PhysicsComponent>(tank, out var body) && body.LinearVelocity.LengthSquared() > 0.01f)
+            return;
+        // SCM-end
         _engine.Stall(tank);
     }
 }

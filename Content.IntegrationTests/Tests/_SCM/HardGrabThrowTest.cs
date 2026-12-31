@@ -29,8 +29,10 @@ public sealed class HardGrabThrowTest
         var entities = server.ResolveDependency<IEntityManager>();
         await server.WaitAssertion(() =>
         {
-            var user = entities.SpawnEntity(prototype, map.GridCoords);
-            var target = entities.SpawnEntity("MobHuman", map.GridCoords.Offset(Vector2.UnitX));
+            // SCM-start
+            var user = entities.SpawnAttachedTo(prototype, map.GridCoords);
+            var target = entities.SpawnAttachedTo("MobHuman", map.GridCoords.Offset(Vector2.UnitX));
+            // SCM-end
             var pulling = server.System<PullingSystem>();
             server.System<SharedCombatModeSystem>().SetInCombatMode(user, true);
             Assert.That(pulling.TryStartPull(user, target), Is.True);

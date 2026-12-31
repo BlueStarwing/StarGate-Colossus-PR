@@ -9,6 +9,7 @@ using Robust.Shared.Graphics;
 using Robust.Shared.IoC;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes; // SCM
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
 using Robust.Shared.ViewVariables;
@@ -42,6 +43,7 @@ namespace Content.Client.Viewport
         // Fire edit end
 
         // SCM-start
+        private static readonly ProtoId<ShaderPrototype> SharpScaleShader = "SCMSharpScale";
         internal bool AdaptiveFill;
         internal bool OptimizeStretch;
         private ShaderInstance? _sharpScale;
@@ -202,7 +204,7 @@ namespace Content.Client.Viewport
             var shader = Shader;
             if (AdaptiveFill && shader == null && drawBox.Width > _viewport.Size.X && drawBox.Height > _viewport.Size.Y)
             {
-                _sharpScale ??= _prototypeManager.Index<ShaderPrototype>("SCMSharpScale").InstanceUnique();
+                _sharpScale ??= _prototypeManager.Index(SharpScaleShader).InstanceUnique();
                 _sharpScale.SetParameter("OUTPUT_SCALE", drawBox.Size / (Vector2) _viewport.Size);
                 shader = _sharpScale;
             }

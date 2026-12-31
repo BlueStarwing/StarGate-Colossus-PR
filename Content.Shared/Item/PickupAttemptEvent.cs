@@ -17,8 +17,14 @@ public sealed class GettingPickedUpAttemptEvent : BasePickupAttemptEvent
 }
 
 [Virtual]
-public class BasePickupAttemptEvent : CancellableEntityEventArgs
+// SCM-start
+public class BasePickupAttemptEvent : EntityEventArgs, ICancellableEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     public readonly EntityUid User;
     public readonly EntityUid Item;
 

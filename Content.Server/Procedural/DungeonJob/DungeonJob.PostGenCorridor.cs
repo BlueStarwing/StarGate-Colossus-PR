@@ -305,14 +305,14 @@ public sealed partial class DungeonJob
             if (setting.Beside is { } beside && side != Vector2i.Zero &&
                 CanFurnish(room, interior, anchor, anchor + side, inside, frontier, previous))
             {
-                _entManager.SpawnEntity(beside, _maps.GridTileToLocal(_gridUid, _grid, anchor + side));
+                _entManager.SpawnAttachedTo(beside, _maps.GridTileToLocal(_gridUid, _grid, anchor + side));
                 reserved.Add(anchor + side);
                 interior.Remove(anchor + side);
             }
             else
                 side = Vector2i.Zero;
 
-            _entManager.SpawnEntity(setting.Feature, _maps.GridTileToLocal(_gridUid, _grid, anchor));
+            _entManager.SpawnAttachedTo(setting.Feature, _maps.GridTileToLocal(_gridUid, _grid, anchor));
             interior.Remove(anchor);
 
             if (setting.Seat is { } seat && Vacant(station))
@@ -344,7 +344,7 @@ public sealed partial class DungeonJob
 
         var accent = theme.Accent;
         // Keep the lighting on the grid when a player takes the furniture.
-        var unit = _entManager.SpawnEntity(null, _maps.GridTileToLocal(_gridUid, _grid, station));
+        var unit = _entManager.SpawnAttachedTo(null, _maps.GridTileToLocal(_gridUid, _grid, station));
         _transform.AnchorEntity((unit, _xformQuery.GetComponent(unit)), (_gridUid, _grid));
         var lights = _entManager.System<SharedPointLightSystem>();
         var light = lights.EnsureLight(unit);
@@ -467,7 +467,7 @@ public sealed partial class DungeonJob
         }
 
         if (!chair.IsValid())
-            chair = _entManager.SpawnEntity(prototype, position);
+            chair = _entManager.SpawnAttachedTo(prototype, position);
         _transform.SetLocalRotation(chair, ((Vector2) facing).ToWorldAngle());
     }
 

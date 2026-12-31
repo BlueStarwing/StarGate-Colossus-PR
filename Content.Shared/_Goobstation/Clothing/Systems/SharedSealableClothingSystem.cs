@@ -465,8 +465,14 @@ public readonly record struct ClothingPartSealCompleteEvent(bool IsSealed)
     public readonly bool IsSealed = IsSealed;
 }
 
-public sealed partial class ClothingSealAttemptEvent : CancellableEntityEventArgs
+// SCM-start
+public sealed partial class ClothingSealAttemptEvent : EntityEventArgs, ICancellableEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     public EntityUid User;
 
     public ClothingSealAttemptEvent(EntityUid user)

@@ -283,7 +283,7 @@ public abstract partial class SharedMagicSystem : EntitySystem
             ? _transform.WithEntityId(fromCoords, gridUid)
             : new(_mapSystem.GetMapOrInvalid(fromMap.MapId), fromMap.Position);
 
-        var ent = Spawn(ev.Prototype, spawnCoords);
+        var ent = SpawnAttachedTo(ev.Prototype, spawnCoords); // SCM
         var direction = _transform.ToMapCoordinates(toCoords).Position -
                         _transform.ToMapCoordinates(spawnCoords).Position;
         _gunSystem.ShootProjectile(ent, direction, userVelocity, ev.Performer, ev.Performer);
@@ -345,7 +345,7 @@ public abstract partial class SharedMagicSystem : EntitySystem
         if (!_net.IsServer)
             return;
 
-        var ent = Spawn(proto, position.SnapToGrid(EntityManager));
+        var ent = SpawnAttachedTo(proto, position.SnapToGrid(EntityManager)); // SCM
 
         if (lifetime != null)
         {

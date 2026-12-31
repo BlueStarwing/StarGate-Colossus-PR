@@ -226,11 +226,11 @@ public sealed class WolfgatePoiPortTest
             tiles.Remove(new Vector2i(4, 0));
             Assert.That(Resolve().Connection, Is.EqualTo(WGPlanetPoiConnection.Roadside));
             tiles.Add(new Vector2i(4, 0));
-            server.EntMan.SpawnEntity("WallSolid", new EntityCoordinates(map.Grid.Owner, 4.5f, 0.5f));
+            server.EntMan.SpawnAttachedTo("WallSolid", new EntityCoordinates(map.Grid.Owner, 4.5f, 0.5f));
             Assert.That(Resolve().Connection, Is.EqualTo(WGPlanetPoiConnection.Roadside));
 
-            var pine = server.EntMan.SpawnEntity("CoyoteFloraTreeMedPine", new EntityCoordinates(map.Grid.Owner, 3.5f, 1.5f));
-            var buggy = server.EntMan.SpawnEntity("SCMVehicleBuggy", new EntityCoordinates(map.Grid.Owner, 6.5f, 1.5f));
+            var pine = server.EntMan.SpawnAttachedTo("CoyoteFloraTreeMedPine", new EntityCoordinates(map.Grid.Owner, 3.5f, 1.5f));
+            var buggy = server.EntMan.SpawnAttachedTo("SCMVehicleBuggy", new EntityCoordinates(map.Grid.Owner, 6.5f, 1.5f));
             system.CutEntrance(map.Grid, new Box2i(0, 0, 9, 3), new WGFixedCityEntrance
             {
                 Start = new Vector2i(0, 1),

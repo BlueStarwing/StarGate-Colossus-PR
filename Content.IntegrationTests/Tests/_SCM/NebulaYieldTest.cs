@@ -31,8 +31,10 @@ public sealed class NebulaYieldTest
 
         await server.WaitAssertion(() =>
         {
-            var user = em.SpawnEntity("MobHuman", map.GridCoords);
-            var tool = em.SpawnEntity("Multitool", map.GridCoords);
+            // SCM-start
+            var user = em.SpawnAttachedTo("MobHuman", map.GridCoords);
+            var tool = em.SpawnAttachedTo("Multitool", map.GridCoords);
+            // SCM-end
             var x = 0;
             foreach (var suffix in new[] { "", "MMC" })
             foreach (var role in new[] { "Intake", "Compressor", "Analyzer", "Console" })
@@ -41,7 +43,7 @@ public sealed class NebulaYieldTest
                 maps.SetTile(map.Grid, map.Grid.Comp, tile, map.Tile.Tile);
                 var coords = maps.GridTileToLocal(map.Grid, map.Grid.Comp, tile);
                 var proto = $"Nebula{role}Flatpack{suffix}";
-                var pack = em.SpawnEntity(proto, coords);
+                var pack = em.SpawnAttachedTo(proto, coords); // SCM
                 var use = new InteractUsingEvent(user, tool, pack, coords);
                 em.EventBus.RaiseLocalEvent(pack, use);
                 Assert.That(use.Handled, Is.True, proto);
@@ -76,13 +78,13 @@ public sealed class NebulaYieldTest
             EntityUid compressor = default;
             await server.WaitAssertion(() =>
             {
-                var field = em.SpawnEntity(null, map.MapCoords);
+                var field = em.Spawn(null, map.MapCoords); // SCM
                 em.AddComponent<AmbientSpaceFieldComponent>(field).Seed = 42;
 
                 EntityUid Place(string proto, int x, int y)
                 {
                     maps.SetTile(map.Grid, map.Grid.Comp, new Vector2i(x, y), map.Tile.Tile);
-                    var id = em.SpawnEntity(proto, new EntityCoordinates(map.Grid, x + 0.5f, y + 0.5f));
+                    var id = em.SpawnAttachedTo(proto, new EntityCoordinates(map.Grid, x + 0.5f, y + 0.5f)); // SCM
                     var xf = em.GetComponent<TransformComponent>(id);
                     if (!xf.Anchored)
                         transform.AnchorEntity((id, xf));

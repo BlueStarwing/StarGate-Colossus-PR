@@ -80,12 +80,12 @@ public sealed class ZLevelSupportTests
             server.System<SCMCityRoofSystem>().RegisterSiteRoofs(ground, sites);
             var roof = entities.GetComponent<RoofComponent>(ground);
             Assert.That(roofs.IsRooved((ground, bottom.Comp, roof), tile), Is.True);
-            body = entities.SpawnEntity(prototype, new EntityCoordinates(gap, position));
+            body = entities.SpawnAttachedTo(prototype, new EntityCoordinates(gap, position)); // SCM
             var physics = entities.EnsureComponent<CEZPhysicsComponent>(body);
             levels.WgRecacheGround((body, physics));
             Assert.That(physics.CachedGroundHeight, Is.EqualTo(-1f));
 
-            var stairs = entities.SpawnEntity("MonoCEZLevelLadderRMCFull", new EntityCoordinates(ground, position));
+            var stairs = entities.SpawnAttachedTo("MonoCEZLevelLadderRMCFull", new EntityCoordinates(ground, position)); // SCM
             levels.WgRecacheGround((body, physics));
             Assert.That(physics.CachedStickyGround, Is.True);
             entities.DeleteEntity(stairs);
@@ -135,7 +135,7 @@ public sealed class ZLevelSupportTests
             city.RecalculateCity([(0, ground, [], []), (1, above, [], [])]);
             var floor = new Tile(server.ResolveDependency<ITileDefinitionManager>()[FloorTile].TileId);
             maps.SetTiles(lower, lower.Comp, [(index, floor), (new Vector2i(-3, -1), floor)]);
-            wall = entities.SpawnEntity("WallSolid", new EntityCoordinates(ground, new Vector2(-2.5f, -0.5f)));
+            wall = entities.SpawnAttachedTo("WallSolid", new EntityCoordinates(ground, new Vector2(-2.5f, -0.5f))); // SCM
             var roof = entities.GetComponent<RoofComponent>(ground);
             roofs.SetRoof((ground, lower.Comp, roof), index, true);
             var sites = entities.EnsureComponent<WGPlanetPoiComponent>(ground);
@@ -145,7 +145,7 @@ public sealed class ZLevelSupportTests
             maps.SetTile(upper, upper.Comp, index, floor);
             maps.SetTile(upper, upper.Comp, index, Tile.Empty);
             Assert.That(roofs.IsRooved((ground, lower.Comp, roof), index), Is.True);
-            body = entities.SpawnEntity("Crowbar", new EntityCoordinates(above, new Vector2(-0.5f)));
+            body = entities.SpawnAttachedTo("Crowbar", new EntityCoordinates(above, new Vector2(-0.5f))); // SCM
             var physics = entities.EnsureComponent<CEZPhysicsComponent>(body);
             levels.WgRecacheGround((body, physics));
             Assert.That(physics.CachedGroundHeight, Is.Zero);
@@ -204,9 +204,9 @@ public sealed class ZLevelSupportTests
                 server.System<SharedRoofSystem>().SetRoof((hull.Owner, hull.Comp, roof), Vector2i.Zero, true);
             }
             else
-                wall = entities.SpawnEntity("WallSolid", new EntityCoordinates(ground, center));
+                wall = entities.SpawnAttachedTo("WallSolid", new EntityCoordinates(ground, center)); // SCM
 
-            body = entities.SpawnEntity("Crowbar", new EntityCoordinates(above, center));
+            body = entities.SpawnAttachedTo("Crowbar", new EntityCoordinates(above, center)); // SCM
             var physics = entities.EnsureComponent<CEZPhysicsComponent>(body);
             levels.WgRecacheGround((body, physics));
             Assert.That(physics.CachedGroundHeight, Is.Zero);

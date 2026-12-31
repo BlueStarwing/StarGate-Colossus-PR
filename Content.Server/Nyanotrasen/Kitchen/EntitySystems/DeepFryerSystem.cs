@@ -247,7 +247,7 @@ public sealed partial class DeepFryerSystem : SharedDeepfryerSystem
             !HasComp<MobStateComponent>(item) &&
             MetaData(item).EntityPrototype?.ID != component.CharredPrototype)
         {
-            var charred = Spawn(component.CharredPrototype, Transform(uid).Coordinates);
+            var charred = SpawnAttachedTo(component.CharredPrototype, Transform(uid).Coordinates); // SCM
             _containerSystem.Insert(charred, component.Storage);
             Del(item);
         }
@@ -298,7 +298,7 @@ public sealed partial class DeepFryerSystem : SharedDeepfryerSystem
                 // Get oil volume to spawn before deleting item.
                 var friableVolume = GetOilAndWasteVolumeForItem(uid, component, item);
 
-                var spawn = Spawn(deepFriable.Output, Transform(uid).Coordinates);
+                var spawn = SpawnAttachedTo(deepFriable.Output, Transform(uid).Coordinates); // SCM
                 EnsureComp<PreventCrispingComponent>(spawn);
                 _containerSystem.Insert(spawn, component.Storage);
                 Del(item);
@@ -807,8 +807,14 @@ public sealed partial class DeepFryerSystem : SharedDeepfryerSystem
     }
 }
 
-public sealed class DeepFryAttemptEvent : CancellableEntityEventArgs
+public sealed class DeepFryAttemptEvent : EntityEventArgs, ICancellableEvent // SCM
 {
+    // SCM-start
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     public EntityUid DeepFryer { get; }
 
     public DeepFryAttemptEvent(EntityUid deepFryer)

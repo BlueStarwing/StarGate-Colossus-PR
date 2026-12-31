@@ -115,7 +115,7 @@ public sealed partial class LoadMapRuleSystem : StationEventSystem<LoadMapRuleCo
                 foreach (var (prototype, positions) in comp.Crew)
                 {
                     foreach (var position in positions)
-                        Spawn(prototype, new EntityCoordinates(ship, position));
+                        SpawnAttachedTo(prototype, new EntityCoordinates(ship, position));
                 }
             }
 

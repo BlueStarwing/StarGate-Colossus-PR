@@ -186,7 +186,7 @@ public sealed partial class TileSystem : EntitySystem
                 (_robustRandom.NextFloat() - 0.5f) * bounds));
 
         //Actually spawn the relevant tile item at the right position and give it some random offset.
-        var tileItem = Spawn(tileDef.ItemDropPrototypeName, coordinates);
+        var tileItem = SpawnAttachedTo(tileDef.ItemDropPrototypeName, coordinates); // SCM
         _transform.SetLocalRotation(tileItem, _robustRandom.NextDouble() * Math.Tau);
 
         // Destroy any decals on the tile

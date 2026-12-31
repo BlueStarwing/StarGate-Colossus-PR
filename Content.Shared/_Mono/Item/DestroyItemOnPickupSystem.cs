@@ -18,6 +18,6 @@ public sealed partial class DestroyItemOnPickupSystem : EntitySystem
     private void OnPickup(Entity<DestroyItemOnPickupComponent> ent, ref PickedUpEvent args)
     {
         _popup.PopupPredicted(Loc.GetString(ent.Comp.Popup), ent, args.User);
-        PredictedQueueDel(ent);
+        QueueDel(ent); // SCM
     }
 }

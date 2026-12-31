@@ -205,7 +205,7 @@ public sealed partial class HumanitySystem : EntitySystem
         // The player keeps their mind in the body but only watches while the NPC fights.
         if (_mind.TryGetMind(uid, out var mindId, out var mind) && mind.VisitingEntity == null && mind.UserId != null)
         {
-            var viewer = Spawn(ent.Comp.ViewerProto, Transform(uid).Coordinates);
+            var viewer = SpawnAttachedTo(ent.Comp.ViewerProto, Transform(uid).Coordinates); // SCM
             _transform.SetParent(viewer, uid);
             psychosis.Viewer = viewer;
             psychosis.Mind = mindId;

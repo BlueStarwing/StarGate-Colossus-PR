@@ -54,6 +54,21 @@ public sealed partial class HoverVehicleSystem : EntitySystem
             }
 
             var (throttle, steering, brake) = _mover.GetInput(uid, seats);
+            var speedFraction = 1f;
+            if (seats.Driver == null && TryComp<VehicleAutopilotComponent>(uid, out var pilot))
+            {
+                // На развороте гасим инерцию, с 30° до 10° плавно возвращаем тягу.
+                speedFraction = 0f;
+                if (throttle != 0f && pilot.Heading is { } heading)
+                {
+                    var error = MathF.Abs((float) Angle.ShortestDistance(_transform.GetWorldRotation(uid), heading).Degrees);
+                    speedFraction = MathF.Min(1f, MathF.Abs(throttle)) * Math.Clamp((30f - error) / 20f, 0f, 1f);
+                }
+
+                // Fly ожидает единичный вектор курса. Ограничиваем скорость, сохраняя физику разгона и торможения.
+                throttle = speedFraction > 0f ? MathF.CopySign(1f, throttle) : 0f;
+            }
+
             var thrusting = throttle != 0f || (brake && body.LinearVelocity.LengthSquared() > 0.0001f);
             if (mover.HoverThrusting != thrusting || mover.Handbrake != brake)
             {
@@ -99,7 +114,7 @@ public sealed partial class HoverVehicleSystem : EntitySystem
                 Dirty(uid, mover);
 
             var course = (rotation - Angle.FromDegrees(mover.DriftDegrees)).ToWorldVec() * throttle;
-            var next = Fly(hover, velocity, speed, course, brake, topSpeed, coast, mover, frameTime);
+            var next = Fly(hover, velocity, speed, course, brake, topSpeed, coast, mover, speedFraction, frameTime);
             if (next != velocity)
                 _physics.SetLinearVelocity(uid, next, body: body);
             // SCM-end
@@ -123,9 +138,9 @@ public sealed partial class HoverVehicleSystem : EntitySystem
     }
 
     private static Vector2 Fly(HoverVehicleComponent hover, Vector2 velocity, float speed, Vector2 course,
-        bool brake, float topSpeed, float coast, GridVehicleMoverComponent mover, float dt)
+        bool brake, float topSpeed, float coast, GridVehicleMoverComponent mover, float speedFraction, float dt)
     {
-        var limit = topSpeed * mover.SpeedLimit;
+        var limit = topSpeed * mover.SpeedLimit * speedFraction;
         // При влёте на палубу гасим превышение скорости с прежней силой.
         var brakeRate = MathF.Max(coast, hover.BrakeDeceleration(speed > topSpeed ? hover.MaxSpeed * mover.ModuleSpeedMultiplier : topSpeed));
 

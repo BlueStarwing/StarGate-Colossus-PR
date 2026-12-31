@@ -25,8 +25,10 @@ public sealed class SCMVocalSurgeryTest
             var em = server.EntMan;
             var body = server.System<SharedBodySystem>();
             var surgery = server.System<SurgerySystem>();
-            var patient = em.SpawnEntity("MobHuman", map.GridCoords);
-            var surgeon = em.SpawnEntity("MobHuman", map.GridCoords);
+            // SCM-start
+            var patient = em.SpawnAttachedTo("MobHuman", map.GridCoords);
+            var surgeon = em.SpawnAttachedTo("MobHuman", map.GridCoords);
+            // SCM-end
             var head = body.GetBodyChildrenOfType(patient, BodyPartType.Head).Single().Id;
             var tongue = body.GetPartOrgans(head).Single(o => em.HasComponent<SCMTongueComponent>(o.Id)).Id;
             var tts = em.GetComponent<TTSComponent>(patient);
@@ -49,7 +51,7 @@ public sealed class SCMVocalSurgeryTest
                     Assert.That(Available(id), Is.True, id);
                     var next = surgery.GetNextStep(patient, head, op)!.Value;
                     var step = surgery.GetSingleton(next.Surgery.Comp.Steps[next.Step])!.Value;
-                    var item = tool == "Tongue" ? tongue : em.SpawnEntity(tool, map.GridCoords);
+                    var item = tool == "Tongue" ? tongue : em.SpawnAttachedTo(tool, map.GridCoords); // SCM
                     var ev = new SurgeryStepEvent(surgeon, patient, head, [item], op);
                     em.EventBus.RaiseLocalEvent(step, ref ev);
                 }

@@ -90,8 +90,14 @@ public sealed partial class SiliconDeathSystem : EntitySystem
 ///     This probably shouldn't be modified unless you intend to fill the Silicon's battery,
 ///     as otherwise it'll just be triggered again next frame.
 /// </remarks>
-public sealed class SiliconChargeDyingEvent : CancellableEntityEventArgs
+public sealed class SiliconChargeDyingEvent : EntityEventArgs, ICancellableEvent // SCM
 {
+    // SCM-start
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     public EntityUid SiliconUid { get; }
     public BatteryComponent? BatteryComp { get; }
     public EntityUid BatteryUid { get; }

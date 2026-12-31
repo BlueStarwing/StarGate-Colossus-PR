@@ -170,8 +170,12 @@ namespace Content.Shared.Kitchen.Components // Mono: Moved to Shared
         // End Frontier
     }
 
-    public sealed class BeingMicrowavedEvent : HandledEntityEventArgs
+    // SCM-start
+    public sealed class BeingMicrowavedEvent : EntityEventArgs, IHandleableEvent
     {
+        public bool Handled { get; set; }
+        // SCM-end
+
         public EntityUid Microwave;
         public EntityUid? User;
         // Frontier: fields for whether or not the object is actually being heated or irradiated.

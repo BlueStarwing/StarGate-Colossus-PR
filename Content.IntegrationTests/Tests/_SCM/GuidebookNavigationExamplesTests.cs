@@ -55,7 +55,7 @@ public sealed class GuidebookNavigationExamplesTests
                         shuttle.SwitchMode(ShuttleConsoleWindow.ShuttleConsoleMode.Map);
                         var screen = shuttle.FindControl<DockingScreen>("DockContainer");
                         var ports = screen.FindControl<Control>("DockPorts");
-                        var grid = entities.SpawnEntity(null, MapCoordinates.Nullspace);
+                        var grid = entities.Spawn(null, MapCoordinates.Nullspace);
                         var net = entities.GetNetEntity(grid);
                         DockingInterfaceState OnePort() => new(new()
                         {

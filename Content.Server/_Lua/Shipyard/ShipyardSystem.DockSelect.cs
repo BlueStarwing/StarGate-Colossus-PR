@@ -118,42 +118,45 @@ public sealed partial class ShipyardSystem
     /// </summary>
     public bool TryPurchaseShuttleToDock(EntityUid consoleUid, EntityUid stationUid, ResPath shuttlePath, [NotNullWhen(true)] out EntityUid? shuttleEntityUid)
     {
+        // SCM-start
         shuttleEntityUid = null;
-        if (TryComp<ShipyardLuaConsoleComponent>(consoleUid, out var lua)
-            && IsSelectableDock(consoleUid, lua.SelectedDockPort, out var dockUid)
+        if (!HasComp<StationDataComponent>(stationUid) || !TryAddShuttle(shuttlePath, out var grid))
+            return false;
+
+        TryComp<ShipyardLuaConsoleComponent>(consoleUid, out var lua);
+        return TryDockLoadedShuttle(consoleUid, stationUid, shuttlePath, grid.Value, lua?.SelectedDockPort, out shuttleEntityUid);
+    }
+
+    private bool TryDockLoadedShuttle(EntityUid consoleUid, EntityUid stationUid, ResPath shuttlePath,
+        EntityUid shuttleGrid, NetEntity? port, [NotNullWhen(true)] out EntityUid? shuttleEntityUid,
+        ShipBoughtEvent purchase = default)
+    {
+        if (IsSelectableDock(consoleUid, port, out var dockUid)
             && TryComp<DockingComponent>(dockUid, out var dockComp)
             && !dockComp.Docked
             && Transform(dockUid.Value).GridUid is { } targetGrid
             && HasComp<StationDataComponent>(stationUid))
         {
-            if (!TryAddShuttle(shuttlePath, out var shuttleGrid))
-                return false;
-
-            // SCM-start
             Content.Server.Shuttles.DockingConfig? config;
             using (_shipyardProfiler.Group("Shipyard: selected dock search"))
             {
                 config = HasComp<ShuttleComponent>(shuttleGrid)
-                    ? _docking.GetDockingConfigForGridDock(shuttleGrid.Value, targetGrid, dockUid.Value, dockType: dockComp.DockType)
+                    ? _docking.GetDockingConfigForGridDock(shuttleGrid, targetGrid, dockUid.Value, dockType: dockComp.DockType)
                     : null;
             }
-            // SCM-end
 
             if (config != null)
             {
                 _sawmill.Info($"Shuttle {shuttlePath} was purchased at {ToPrettyString(stationUid)} and docked to {ToPrettyString(dockUid.Value)}");
-                var ev = new ShipBoughtEvent();
-                RaiseLocalEvent(shuttleGrid.Value, ev);
-                using (_shipyardProfiler.Group("Shipyard: dock")) // SCM
-                    _shuttle.FTLDock((shuttleGrid.Value, Transform(shuttleGrid.Value)), config);
+                RaiseLocalEvent(shuttleGrid, purchase);
+                using (_shipyardProfiler.Group("Shipyard: dock"))
+                    _shuttle.FTLDock((shuttleGrid, Transform(shuttleGrid)), config);
                 shuttleEntityUid = shuttleGrid;
                 return true;
             }
-
-            // -- Не влез в выбранный порт: стыкуем уже загруженный грид, а не грузим корабль второй раз
-            return TryPurchaseLoadedShuttle(stationUid, shuttlePath, shuttleGrid.Value, out shuttleEntityUid);
         }
 
-        return TryPurchaseShuttle(stationUid, shuttlePath, out shuttleEntityUid);
+        return TryPurchaseLoadedShuttle(stationUid, shuttlePath, shuttleGrid, out shuttleEntityUid, purchase);
+        // SCM-end
     }
 }

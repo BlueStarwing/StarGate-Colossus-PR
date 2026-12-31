@@ -71,10 +71,10 @@ public sealed class ShuttleDeletionTest
         await server.WaitAssertion(() =>
         {
             var entities = server.EntMan;
-            var generator = entities.SpawnEntity("SCMTestChargedEmpGenerator", new EntityCoordinates(map.Grid, 0.5f, 0.5f));
+            var generator = entities.SpawnAttachedTo("SCMTestChargedEmpGenerator", new EntityCoordinates(map.Grid, 0.5f, 0.5f)); // SCM
             var cells = new List<EntityUid>();
             for (var i = 0; i < 3; i++)
-                cells.Add(entities.SpawnEntity("PowerCellSmall", new EntityCoordinates(map.MapUid, 5 + i, 0)));
+                cells.Add(entities.SpawnAttachedTo("PowerCellSmall", new EntityCoordinates(map.MapUid, 5 + i, 0))); // SCM
 
             // Delete a still-pending target as soon as the first battery is drained, regardless of lookup order.
             void OnSpawn(Entity<MetaDataComponent> ent)
@@ -122,8 +122,10 @@ public sealed class ShuttleDeletionTest
             server.System<SharedTransformSystem>().SetWorldPosition(target, new Vector2(70, 0));
             maps.SetTile(target, target.Comp, Vector2i.Zero, map.Tile.Tile);
             var position = new EntityCoordinates(map.Grid, 0.5f, 0.5f);
-            var actor = entities.SpawnEntity("MobHuman", position);
-            helm = entities.SpawnEntity("ComputerShuttle", position);
+            // SCM-start
+            var actor = entities.SpawnAttachedTo("MobHuman", position);
+            helm = entities.SpawnAttachedTo("ComputerShuttle", position);
+            // SCM-end
             entities.EventBus.RaiseLocalEvent(helm, (object) new ShuttleRadarFollowMessage(entities.GetNetEntity(target.Owner))
                 { Actor = actor, UiKey = ShuttleConsoleUiKey.Key });
             Assert.That(radar.GetFollowing(helm), Is.EqualTo(target.Owner));
