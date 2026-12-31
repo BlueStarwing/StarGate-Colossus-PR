@@ -49,8 +49,10 @@ namespace Content.Server.Explosion.EntitySystems
     /// <summary>
     /// Raised whenever something is Triggered on the entity.
     /// </summary>
-    public sealed class TriggerEvent : HandledEntityEventArgs
+    public sealed class TriggerEvent : EntityEventArgs, IHandleableEvent // SCM
     {
+        public bool Handled { get; set; } // SCM
+
         public EntityUid Triggered { get; }
         public EntityUid? User { get; }
 
@@ -178,7 +180,7 @@ namespace Content.Server.Explosion.EntitySystems
             if (!coords.IsValid(EntityManager))
                 return;
 
-            Spawn(component.Proto, coords);
+            SpawnAttachedTo(component.Proto, coords); // SCM
         }
 
         private void HandleExplodeTrigger(EntityUid uid, ExplodeOnTriggerComponent component, TriggerEvent args)

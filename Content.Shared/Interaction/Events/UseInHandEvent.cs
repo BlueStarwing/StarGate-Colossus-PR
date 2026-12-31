@@ -8,8 +8,12 @@ namespace Content.Shared.Interaction.Events;
 ///     Raised when using the entity in your hands.
 /// </summary>
 [PublicAPI]
-public sealed class UseInHandEvent : HandledEntityEventArgs
+// SCM-start
+public sealed class UseInHandEvent : EntityEventArgs, IHandleableEvent
 {
+    public bool Handled { get; set; }
+    // SCM-end
+
     /// <summary>
     ///     Entity holding the item in their hand.
     /// </summary>

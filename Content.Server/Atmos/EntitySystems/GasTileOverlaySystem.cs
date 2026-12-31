@@ -405,7 +405,7 @@ namespace Content.Server.Atmos.EntitySystems
                 var chunksInRange = ChunkingSys.GetChunksForSession(playerSession, ChunkSize, ChunkIndexPool, ChunkViewerPool);
                 var previouslySent = LastSentChunks[playerSession];
 
-                var ev = new GasOverlayUpdateEvent();
+                GasOverlayUpdateEvent? ev = null; // SCM
 
                 foreach (var (netGrid, oldIndices) in previouslySent)
                 {
@@ -416,7 +416,7 @@ namespace Content.Server.Atmos.EntitySystems
 
                         // If grid was deleted then don't worry about sending it to the client.
                         if (!EntManager.TryGetEntity(netGrid, out var gridId) || GridQuery.HasComp(gridId.Value))
-                            ev.RemovedChunks[netGrid] = oldIndices;
+                            (ev ??= new()).RemovedChunks[netGrid] = oldIndices; // SCM
                         else
                         {
                             oldIndices.Clear();
@@ -437,16 +437,22 @@ namespace Content.Server.Atmos.EntitySystems
                     if (old.Count == 0)
                         ChunkIndexPool.Return(old);
                     else
-                        ev.RemovedChunks.Add(netGrid, old);
+                        (ev ??= new()).RemovedChunks.Add(netGrid, old); // SCM
                 }
 
                 foreach (var (netGrid, gridChunks) in chunksInRange)
                 {
                     // Not all grids have atmospheres.
+                    // SCM-start
                     if (!EntManager.TryGetEntity(netGrid, out var grid) || !EntManager.TryGetComponent(grid, out GasTileOverlayComponent? overlay))
+                    {
+                        gridChunks.Clear();
+                        ChunkIndexPool.Return(gridChunks);
                         continue;
+                    }
 
-                    List<GasOverlayChunk> dataToSend = new();
+                    List<GasOverlayChunk>? dataToSend = null;
+                    // SCM-end
 
                     previouslySent.TryGetValue(netGrid, out var previousChunks);
 
@@ -455,21 +461,15 @@ namespace Content.Server.Atmos.EntitySystems
                         if (!overlay.Chunks.TryGetValue(gIndex, out var value))
                             continue;
 
-                        // If the chunk was updated since we last sent it, send it again
-                        if (value.LastUpdate > LastSessionUpdate)
-                        {
-                            dataToSend.Add(value);
-                            continue;
-                        }
-
-                        // Always send it if we didn't previously send it
-                        if (previousChunks == null || !previousChunks.Contains(gIndex))
-                            dataToSend.Add(value);
+                        // SCM-start
+                        if (value.LastUpdate > LastSessionUpdate || previousChunks == null || !previousChunks.Contains(gIndex))
+                            (dataToSend ??= new()).Add(value);
+                        // SCM-end
                     }
 
                     // SCM-start
-                    if (dataToSend.Count != 0)
-                        ev.UpdatedChunks[netGrid] = dataToSend;
+                    if (dataToSend != null)
+                        (ev ??= new()).UpdatedChunks[netGrid] = dataToSend;
                     // SCM-end
 
                     previouslySent[netGrid] = gridChunks;
@@ -480,8 +480,14 @@ namespace Content.Server.Atmos.EntitySystems
                     }
                 }
 
-                if (ev.UpdatedChunks.Count != 0 || ev.RemovedChunks.Count != 0)
+                // SCM-start
+                // The retained sets now belong to previouslySent.
+                chunksInRange.Clear();
+                ChunkViewerPool.Return(chunksInRange);
+
+                if (ev != null)
                     System.RaiseNetworkEvent(ev, playerSession.Channel);
+                // SCM-end
             }
         }
 

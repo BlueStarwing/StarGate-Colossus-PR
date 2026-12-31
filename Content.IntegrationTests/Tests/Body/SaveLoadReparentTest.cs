@@ -40,7 +40,7 @@ public sealed class SaveLoadReparentTest
         {
             mapSys.CreateMap(out var mapId);
             maps.CreateGridEntity(mapId);
-            var human = entities.SpawnEntity("HumanBodyDummy", new MapCoordinates(0, 0, mapId));
+            var human = entities.Spawn("HumanBodyDummy", new MapCoordinates(0, 0, mapId)); // SCM
 
             Assert.That(entities.HasComponent<BodyComponent>(human), Is.True);
 

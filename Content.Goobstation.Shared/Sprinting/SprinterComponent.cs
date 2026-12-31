@@ -152,7 +152,14 @@ public sealed class SprintToggleEvent(bool isSprinting) : EntityEventArgs
 public sealed class SprintStartEvent : EntityEventArgs;
 
 [ByRefEvent]
-public sealed class SprintAttemptEvent : CancellableEntityEventArgs;
+// SCM-start
+public sealed class SprintAttemptEvent : EntityEventArgs, ICancellableEvent
+{
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+}
+// SCM-end
 
 // Goobstation port: moved out of the client system so prototypes can reference it on the server.
 [Serializable, NetSerializable]

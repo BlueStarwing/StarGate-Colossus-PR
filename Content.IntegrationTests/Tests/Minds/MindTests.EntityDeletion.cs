@@ -37,7 +37,7 @@ public sealed partial class MindTests
         {
             var entities = server.EntMan;
             var mind = server.System<SharedMindSystem>().CreateMind(null);
-            var objective = entities.SpawnEntity("EscapeShuttleObjective", MapCoordinates.Nullspace);
+            var objective = entities.Spawn("EscapeShuttleObjective", MapCoordinates.Nullspace);
             var info = server.System<SharedObjectivesSystem>().GetInfo(objective, mind.Owner, mind.Comp);
             Assert.That(info?.Progress, Is.EqualTo(0f));
             entities.DeleteEntity(objective);
@@ -56,8 +56,8 @@ public sealed partial class MindTests
         EntityUid host = default;
         await server.WaitAssertion(() =>
         {
-            host = entities.SpawnEntity(null, map.GridCoords);
-            var borer = entities.SpawnEntity("MobCorticalBorer", map.GridCoords);
+            host = entities.SpawnAttachedTo(null, map.GridCoords);
+            var borer = entities.SpawnAttachedTo("MobCorticalBorer", map.GridCoords);
             var minds = server.System<SharedMindSystem>();
             minds.TransferTo(minds.CreateMind(null), borer);
             server.System<SharedCorticalBorerSystem>().InfestTarget(
@@ -81,8 +81,8 @@ public sealed partial class MindTests
             var entities = server.EntMan;
             var minds = server.System<SharedMindSystem>();
             var roles = server.System<SharedRoleSystem>();
-            var brain = entities.SpawnEntity("PositronicBrain", map.GridCoords);
-            var borg = entities.SpawnEntity("BorgChassisSyndicateAssault", map.GridCoords);
+            var brain = entities.SpawnAttachedTo("PositronicBrain", map.GridCoords);
+            var borg = entities.SpawnAttachedTo("BorgChassisSyndicateAssault", map.GridCoords);
             var mind = minds.CreateMind(null);
             minds.TransferTo(mind, brain);
             roles.MindAddRole(mind, "MindRoleGhostRoleSilicon");
@@ -112,17 +112,17 @@ public sealed partial class MindTests
             var entities = server.EntMan;
             var ai = server.System<SharedStationAiSystem>();
             var containers = server.System<SharedContainerSystem>();
-            var core = entities.SpawnEntity(null, map.GridCoords);
+            var core = entities.SpawnAttachedTo(null, map.GridCoords);
             var slot = containers.EnsureContainer<ContainerSlot>(core, StationAiCoreComponent.Container);
             var receiver = entities.AddComponent<ApcPowerReceiverComponent>(core);
             receiver.Powered = true;
             var coreComp = entities.AddComponent<StationAiCoreComponent>(core);
-            var brain = entities.SpawnEntity(null, map.GridCoords);
+            var brain = entities.SpawnAttachedTo(null, map.GridCoords);
             entities.AddComponent<StationAiHeldComponent>(brain);
             Assert.That(containers.Insert(brain, slot));
             Assert.That(ai.TryGetCore(brain, out _));
 
-            var device = entities.SpawnEntity(null, map.GridCoords);
+            var device = entities.SpawnAttachedTo(null, map.GridCoords);
             var remote = entities.AddComponent<AiRemoteControllerComponent>(device);
             remote.AiHolder = brain;
             var minds = server.System<SharedMindSystem>();
@@ -195,8 +195,10 @@ public sealed partial class MindTests
         {
             var player = playerMan.Sessions.Single();
 
-            playerEnt = entMan.SpawnEntity(null, MapCoordinates.Nullspace);
-            visitEnt = entMan.SpawnEntity(null, MapCoordinates.Nullspace);
+            // SCM-start
+            playerEnt = entMan.Spawn(null, MapCoordinates.Nullspace);
+            visitEnt = entMan.Spawn(null, MapCoordinates.Nullspace);
+            // SCM-end
 
             mindId = mindSystem.CreateMind(player.UserId);
             mind = entMan.GetComponent<MindComponent>(mindId);
@@ -248,7 +250,7 @@ public sealed partial class MindTests
         MindComponent mind = default!;
         await server.WaitAssertion(() =>
         {
-            playerEnt = entMan.SpawnEntity(null, testMap.GridCoords);
+            playerEnt = entMan.SpawnAttachedTo(null, testMap.GridCoords); // SCM
             mindId = player.ContentData()!.Mind!.Value;
             mind = entMan.GetComponent<MindComponent>(mindId);
             mindSystem.TransferTo(mindId, playerEnt);
@@ -336,7 +338,7 @@ public sealed partial class MindTests
         EntityUid ghost = default!;
         await server.WaitAssertion(() =>
         {
-            ghost = entMan.SpawnEntity(GameTicker.ObserverPrototypeName, MapCoordinates.Nullspace);
+            ghost = entMan.Spawn(GameTicker.ObserverPrototypeName, MapCoordinates.Nullspace); // SCM
             mindSystem.Visit(mind.Id, ghost);
         });
 

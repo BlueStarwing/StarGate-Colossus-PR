@@ -206,7 +206,7 @@ public sealed partial class ShipRepairSystem : SharedShipRepairSystem
             && proto.TryComp<SpriteComponent>(out var specSprite, Factory))
         {
             // needed so it doesn't fall off if offgrid
-            var ghost = Spawn(RepairGhostId, new EntityCoordinates(key.Grid, Vector2.Zero));
+            var ghost = SpawnAttachedTo(RepairGhostId, new EntityCoordinates(key.Grid, Vector2.Zero)); // SCM
             _parent.SetForceParent(ghost, new EntityCoordinates(key.Grid, spec.LocalPosition));
             _transform.SetLocalRotationNoLerp(ghost, spec.Rotation);
 
@@ -251,7 +251,7 @@ public sealed partial class ShipRepairSystem : SharedShipRepairSystem
             && def is ContentTileDefinition tileDef)
         {
             var localPos = _map.TileCenterToVector((key.Grid, key.Grid.Comp2), indices);
-            var ghost = Spawn(RepairGhostId, new EntityCoordinates(key.Grid, Vector2.Zero));
+            var ghost = SpawnAttachedTo(RepairGhostId, new EntityCoordinates(key.Grid, Vector2.Zero)); // SCM
             _parent.SetForceParent(ghost, new EntityCoordinates(key.Grid, localPos));
 
             var sprite = EnsureComp<SpriteComponent>(ghost);

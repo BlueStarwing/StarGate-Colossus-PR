@@ -53,7 +53,7 @@ public sealed partial class SingularityGeneratorSystem : SharedSingularityGenera
             return;
 
         SetPower(uid, 0, comp);
-        Spawn(comp.SpawnPrototype, Transform(uid).Coordinates);
+        SpawnAttachedTo(comp.SpawnPrototype, Transform(uid).Coordinates); // SCM
     }
 
     #region Getters/Setters

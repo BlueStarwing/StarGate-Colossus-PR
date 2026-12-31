@@ -408,7 +408,7 @@ namespace Content.Server.Cloning
             if (_emag.CheckFlag(uid, EmagType.Interaction))
             {
                 _audio.PlayPvs(clonePod.ScreamSound, uid);
-                Spawn(clonePod.MobSpawnId, transform.Coordinates);
+                SpawnAttachedTo(clonePod.MobSpawnId, transform.Coordinates); // SCM
             }
 
             Solution bloodSolution = new();

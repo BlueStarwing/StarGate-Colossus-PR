@@ -29,7 +29,7 @@ public sealed class LatheTest
 
         await server.WaitAssertion(() =>
         {
-            var uid = server.EntMan.SpawnEntity("Autolathe", map.GridCoords);
+            var uid = server.EntMan.SpawnAttachedTo("Autolathe", map.GridCoords);
             server.EntMan.RemoveComponent<ApcPowerReceiverComponent>(uid);
             var lathe = server.EntMan.GetComponent<LatheComponent>(uid);
             const string recipeId = "Wirecutter";
@@ -99,7 +99,7 @@ public sealed class LatheTest
             var materialEntities = new List<EntityUid>(materialEntityProtos.Count());
             foreach (var materialEntityProto in materialEntityProtos)
             {
-                materialEntities.Add(entMan.SpawnEntity(materialEntityProto.ID, mapData.GridCoords));
+                materialEntities.Add(entMan.SpawnAttachedTo(materialEntityProto.ID, mapData.GridCoords)); // SCM
             }
 
             Assert.Multiple(() =>

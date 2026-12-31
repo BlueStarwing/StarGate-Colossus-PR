@@ -135,7 +135,7 @@ public sealed partial class GuideNavigationUI : BoxContainer, IDocumentTag
 
     private EntityUid CreateDummy()
     {
-        var dummy = _entities.SpawnEntity(null, MapCoordinates.Nullspace);
+        var dummy = _entities.Spawn(null, MapCoordinates.Nullspace); // SCM
         _dummies.Add(dummy);
         return dummy;
     }
@@ -243,7 +243,7 @@ public sealed partial class GuideNavigationUI : BoxContainer, IDocumentTag
 
     private void CreateResearch()
     {
-        var dummy = _entities.SpawnEntity("ResearchAndDevelopmentServerDebug", MapCoordinates.Nullspace);
+        var dummy = _entities.Spawn("ResearchAndDevelopmentServerDebug", MapCoordinates.Nullspace); // SCM
         _dummies.Add(dummy);
         var supported = _entities.System<GuidebookCatalogClientSystem>().Catalog?.ResearchDisciplines.ToHashSet() ?? new HashSet<string>();
         var window = new FancyResearchConsoleMenu { GuidebookReadOnly = true, GuidebookDisciplines = supported };

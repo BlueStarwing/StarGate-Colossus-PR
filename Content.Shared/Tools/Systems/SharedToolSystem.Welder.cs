@@ -152,7 +152,7 @@ public abstract partial class SharedToolSystem
         }
     }
 
-    private void CanCancelWelderUse(Entity<WelderComponent> entity, EntityUid user, float requiredFuel, CancellableEntityEventArgs ev)
+    private void CanCancelWelderUse(Entity<WelderComponent> entity, EntityUid user, float requiredFuel, ICancellableEvent ev) // SCM
     {
         if (!ItemToggle.IsActivated(entity.Owner))
         {

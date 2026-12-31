@@ -9,8 +9,12 @@ namespace Content.Shared.Weapons.Melee.Events;
 ///     Raised directed on the melee weapon entity used to attack something in combat mode,
 ///     whether through a click attack or wide attack.
 /// </summary>
-public sealed class MeleeHitEvent : HandledEntityEventArgs
+// SCM-start
+public sealed class MeleeHitEvent : EntityEventArgs, IHandleableEvent
 {
+    public bool Handled { get; set; }
+    // SCM-end
+
     /// <summary>
     ///     The base amount of damage dealt by the melee hit.
     /// </summary>

@@ -228,7 +228,7 @@ public sealed partial class DungeonSystem
             var protoId = _metaQuery.GetComponent(templateEnt).EntityPrototype?.ID;
 
             // TODO: Copy the templated entity as is with serv
-            var ent = Spawn(protoId, new EntityCoordinates(gridUid, childPos));
+            var ent = SpawnAttachedTo(protoId, new EntityCoordinates(gridUid, childPos)); // SCM
             job?.RememberRoomContents(childPos.Floored(), ent, protoId); // SCM
             spawned++; // SCM
 

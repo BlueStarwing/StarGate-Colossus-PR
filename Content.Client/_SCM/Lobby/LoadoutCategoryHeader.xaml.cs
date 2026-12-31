@@ -75,7 +75,7 @@ public sealed partial class LoadoutCategoryHeader : BoxContainer
         if (_iconProto == null || _entity != null)
             return;
 
-        _entity = _entManager.SpawnEntity(_iconProto, MapCoordinates.Nullspace);
+        _entity = _entManager.Spawn(_iconProto, MapCoordinates.Nullspace); // SCM
         Sprite.SetEntity(_entity);
     }
 

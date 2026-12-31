@@ -47,8 +47,10 @@ public sealed class TurretIffTest
 
         (EntityUid Mob, EntityUid Card) SpawnHuman(Vector2 offset, string company)
         {
-            var mob = entMan.SpawnEntity("MobHuman", map.GridCoords.Offset(offset));
-            var card = entMan.SpawnEntity("PassengerIDCard", map.GridCoords.Offset(offset));
+            // SCM-start
+            var mob = entMan.SpawnAttachedTo("MobHuman", map.GridCoords.Offset(offset));
+            var card = entMan.SpawnAttachedTo("PassengerIDCard", map.GridCoords.Offset(offset));
+            // SCM-end
             entMan.System<SharedIdCardSystem>().TryChangeCompanyName(card, company);
             Assert.That(entMan.System<SharedHandsSystem>().TryPickupAnyHand(mob, card, checkActionBlocker: false));
             return (mob, card);
@@ -62,7 +64,7 @@ public sealed class TurretIffTest
             entMan.EnsureComponent<ShuttleDeedComponent>(card).ShuttleUid = grid;
 #pragma warning restore RA0002
 
-            var packed = entMan.SpawnEntity(packedId, map.GridCoords);
+            var packed = entMan.SpawnAttachedTo(packedId, map.GridCoords); // SCM
             var ev = new AfterInteractEvent(installer, packed, null, map.GridCoords, true);
             entMan.EventBus.RaiseLocalEvent(packed, ev);
         });
@@ -141,17 +143,17 @@ public sealed class TurretIffTest
             Assert.That(locks.TryLock(turret, colleague));
             Assert.That(slot.Locked);
 
-            var breaker = entMan.SpawnEntity("AccessBreakerUnlimited", map.GridCoords);
+            var breaker = entMan.SpawnAttachedTo("AccessBreakerUnlimited", map.GridCoords); // SCM
             Assert.That(emags.TryEmagEffect(breaker, stranger, turret));
             Assert.That(locks.IsLocked(turret), Is.False);
             Assert.That(htn.Enabled);
 
-            var emag = entMan.SpawnEntity("EmagUnlimited", map.GridCoords);
+            var emag = entMan.SpawnAttachedTo("EmagUnlimited", map.GridCoords); // SCM
             Assert.That(emags.TryEmagEffect(emag, stranger, turret));
             Assert.That(htn.Enabled, Is.False);
             Assert.That(emags.TryEmagEffect(emag, stranger, turret), Is.False);
 
-            var demag = entMan.SpawnEntity("DemagUnlimited", map.GridCoords);
+            var demag = entMan.SpawnAttachedTo("DemagUnlimited", map.GridCoords); // SCM
             Assert.That(emags.TryUnemagEffect(demag, installer, turret));
             Assert.That(htn.Enabled);
         });

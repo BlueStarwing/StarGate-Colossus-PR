@@ -115,7 +115,7 @@ public sealed partial class RottingSystem : SharedRottingSystem
                 if (stage >= rotInto.Stage)
                 {
                     if (rotInto.Entity is { } rotEntity) // SCM: can rot into nothing
-                        Spawn(rotEntity, xform.Coordinates);
+                        SpawnAttachedTo(rotEntity, xform.Coordinates); // SCM
                     QueueDel(uid);
                     continue;
                 }

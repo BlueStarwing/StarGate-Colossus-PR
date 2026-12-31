@@ -38,7 +38,7 @@ public sealed partial class GenerateChildPartSystem : EntitySystem
         // I pinky swear to also move this to the server side properly next update :)
         if (_net.IsServer)
         {
-            var childPart = Spawn(component.Id, new EntityCoordinates(partComp.Body.Value, Vector2.Zero));
+            var childPart = SpawnAttachedTo(component.Id, new EntityCoordinates(partComp.Body.Value, Vector2.Zero)); // SCM
 
             if (!TryComp(childPart, out BodyPartComponent? childPartComp))
                 return;

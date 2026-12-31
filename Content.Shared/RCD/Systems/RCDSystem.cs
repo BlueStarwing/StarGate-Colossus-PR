@@ -215,7 +215,7 @@ public partial class RCDSystem : EntitySystem
         // Try to start the do after
         // <Mono>
         var gridData = mapGridData.Value;
-        var effect = Spawn(effectPrototype, new EntityCoordinates(gridData.GridUid, Vector2.Zero));
+        var effect = SpawnAttachedTo(effectPrototype, new EntityCoordinates(gridData.GridUid, Vector2.Zero)); // SCM
         _transform.SetParent(effect, gridData.GridUid);
         _transform.SetLocalPositionNoLerp(effect, gridData.Position + new Vector2(0.5f, 0.5f));
         // </Mono>
@@ -560,7 +560,7 @@ public partial class RCDSystem : EntitySystem
                 break;
 
             case RcdMode.ConstructObject:
-                var ent = Spawn(GetLayeredPrototype(component.CachedPrototype.Prototype, pipeLayer), _mapSystem.GridTileToLocal(mapGridData.GridUid, mapGridData.Component, mapGridData.Position)); // SCM: pipe layer
+                var ent = SpawnAttachedTo(GetLayeredPrototype(component.CachedPrototype.Prototype, pipeLayer), _mapSystem.GridTileToLocal(mapGridData.GridUid, mapGridData.Component, mapGridData.Position)); // SCM: pipe layer
 
                 switch (component.CachedPrototype.Rotation)
                 {

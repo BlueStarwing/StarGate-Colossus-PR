@@ -3,8 +3,12 @@ namespace Content.Shared.Throwing
     /// <summary>
     ///     Base class for all throw events.
     /// </summary>
-    public abstract class ThrowEvent : HandledEntityEventArgs
+    // SCM-start
+    public abstract class ThrowEvent : EntityEventArgs, IHandleableEvent
     {
+        public bool Handled { get; set; }
+        // SCM-end
+
         ///Nyano - Summary: Allows us to tell who threw the item. It matters!
         /// <summary>
         ///     The entity that threw <see cref="Thrown"/>.

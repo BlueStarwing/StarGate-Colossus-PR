@@ -18,8 +18,10 @@ public sealed class FishingSpotCleanupTest
         await server.WaitAssertion(() =>
         {
             var position = new EntityCoordinates(map.Grid, 0.5f, 0.5f);
-            spot = entities.SpawnEntity("FishingSpotWater", position);
-            var lure = entities.SpawnEntity("FishingLure", position);
+            // SCM-start
+            spot = entities.SpawnAttachedTo("FishingSpotWater", position);
+            var lure = entities.SpawnAttachedTo("FishingLure", position);
+            // SCM-end
             var active = entities.EnsureComponent<ActiveFishingSpotComponent>(spot);
             active.AttachedFishingLure = lure;
             active.IsActive = true;

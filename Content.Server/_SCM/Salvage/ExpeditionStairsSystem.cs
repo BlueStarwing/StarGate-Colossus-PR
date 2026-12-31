@@ -52,7 +52,7 @@ public sealed partial class ExpeditionStairsSystem : EntitySystem
         {
             // Both the steps and their foundation must survive damage, or the party can be stranded below.
             _map.SetTile(basement, floor, center, bedrock);
-            var stairs = Spawn("MonoCEZLevelLadderRMCFull", _map.GridTileToLocal(basement, floor, center));
+            var stairs = SpawnAttachedTo("MonoCEZLevelLadderRMCFull", _map.GridTileToLocal(basement, floor, center)); // SCM
             RemComp<DestructibleComponent>(stairs);
             lower.StairOpenings.Add(center);
             _map.SetTile(surface, ground, center, Tile.Empty);

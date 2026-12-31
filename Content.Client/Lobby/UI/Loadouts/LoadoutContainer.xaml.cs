@@ -72,7 +72,7 @@ public sealed partial class LoadoutContainer : BoxContainer
         if (_previewProto == null || _entity != null)
             return;
 
-        _entity = _entManager.SpawnEntity(_previewProto, MapCoordinates.Nullspace);
+        _entity = _entManager.Spawn(_previewProto, MapCoordinates.Nullspace); // SCM
         Sprite.SetEntity(_entity);
     }
 

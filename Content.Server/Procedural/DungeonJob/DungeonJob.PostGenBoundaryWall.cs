@@ -164,9 +164,9 @@ public sealed partial class DungeonJob
             if (perimeter?.Contains(index.Index) == true)
                 prototype = "WallConcreteIndestructible";
 
-            _entManager.SpawnEntity(prototype, _maps.GridTileToLocal(_gridUid, _grid, index.Index));
+            _entManager.SpawnAttachedTo(prototype, _maps.GridTileToLocal(_gridUid, _grid, index.Index));
             if (signs?.Remove(index.Index) == true)
-                _entManager.SpawnEntity(_gen.ExpeditionInterior!.Sign, _maps.GridTileToLocal(_gridUid, _grid, index.Index));
+                _entManager.SpawnAttachedTo(_gen.ExpeditionInterior!.Sign, _maps.GridTileToLocal(_gridUid, _grid, index.Index));
             // SCM-end
 
             if (i % 20 == 0)

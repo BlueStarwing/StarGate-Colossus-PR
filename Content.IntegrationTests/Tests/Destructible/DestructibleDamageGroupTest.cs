@@ -36,7 +36,7 @@ namespace Content.IntegrationTests.Tests.Destructible
             {
                 var coordinates = testMap.GridCoords;
 
-                sDestructibleEntity = sEntityManager.SpawnEntity(DestructibleDamageGroupEntityId, coordinates);
+                sDestructibleEntity = sEntityManager.SpawnAttachedTo(DestructibleDamageGroupEntityId, coordinates); // SCM
                 sDamageableComponent = sEntityManager.GetComponent<DamageableComponent>(sDestructibleEntity);
 
                 sTestThresholdListenerSystem = sEntitySystemManager.GetEntitySystem<TestDestructibleListenerSystem>();

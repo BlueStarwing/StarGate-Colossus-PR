@@ -66,21 +66,11 @@ public sealed class PlanetsSwitchedOffTest
                 Assert.That(sector.System, Is.EqualTo(layout));
                 system = sector.StarSystem;
                 Assert.That(server.EntMan.Count<WGSectorPlanetComponent>(), Is.Zero);
-                Assert.That(server.EntMan.Count<Content.Server._SCM.Salvage.SCMExpeditionPlanetComponent>(), Is.EqualTo(5)); // SCM
             }
 
             if (enabled)
             {
-                // SCM-start
-                if (!verda)
-                {
-                    var sector = server.EntMan.EnsureComponent<StarSystemMapComponent>(map.MapUid);
-                    sector.System = layout;
-                    var body = server.EntMan.SpawnEntity(null, new Robust.Shared.Map.EntityCoordinates(map.MapUid, 0, 0));
-                    registry.RegisterPlanet((map.MapUid, sector), body, system.Planets[2]);
-                    Assert.That(server.EntMan.HasComponent<Content.Server._SCM.Salvage.SCMExpeditionPlanetComponent>(body), Is.False);
-                }
-                // SCM-end
+                // Every body stays in the sector; only the switched-on ones get a surface, the rest are decorations.
                 Assert.That(system.Planets.Select(planet => planet.Name), Is.EqualTo(AllWorlds));
                 Assert.That(system.Planets[2].Position.Length(), Is.EqualTo(11500).Within(0.1));
                 Assert.That(system.Planets[4].Position.Length(), Is.EqualTo(14500).Within(0.1));
@@ -150,7 +140,7 @@ public sealed class PlanetsSwitchedOffTest
             Assert.That(source.Stations.ContainsKey(city.Station), Is.True);
 
             var registry = server.System<WGPlanetRegistrySystem>();
-            var body = server.EntMan.SpawnEntity(null, map.GridCoords);
+            var body = server.EntMan.SpawnAttachedTo(null, map.GridCoords);
             server.System<MetaDataSystem>().SetEntityName(body, "Верда");
             registry.ApplySurface(body, server.ProtoMan.Index(city.Surface));
             foreach (var name in new[] { "Верда", "Verda" })

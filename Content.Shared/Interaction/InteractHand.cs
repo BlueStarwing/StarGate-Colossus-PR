@@ -19,8 +19,12 @@ namespace Content.Shared.Interaction
     ///     Raised directed on a target entity when it is interacted with by a user with an empty hand.
     /// </summary>
     [PublicAPI]
-    public sealed class InteractHandEvent : HandledEntityEventArgs, ITargetedInteractEventArgs
+    // SCM-start
+    public sealed class InteractHandEvent : EntityEventArgs, IHandleableEvent, ITargetedInteractEventArgs
     {
+        public bool Handled { get; set; }
+        // SCM-end
+
         /// <summary>
         ///     Entity that triggered the interaction.
         /// </summary>
@@ -42,8 +46,12 @@ namespace Content.Shared.Interaction
     /// Raised on the user before interacting on an entity with bare hand.
     /// Interaction is cancelled if this event is handled, so set it to true if you do custom interaction logic.
     /// </summary>
-    public sealed class BeforeInteractHandEvent : HandledEntityEventArgs
+    // SCM-start
+    public sealed class BeforeInteractHandEvent : EntityEventArgs, IHandleableEvent
     {
+        public bool Handled { get; set; }
+        // SCM-end
+
         public EntityUid Target { get; }
 
         public BeforeInteractHandEvent(EntityUid target)

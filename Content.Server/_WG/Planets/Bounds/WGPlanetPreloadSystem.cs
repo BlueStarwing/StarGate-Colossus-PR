@@ -333,7 +333,7 @@ public sealed partial class WGPlanetPreloadSystem : EntitySystem
                 QueueDel(uid);
             }
 
-            Spawn(wall, _map.GridTileToLocal(ground, ground.Comp2, tile));
+            SpawnAttachedTo(wall, _map.GridTileToLocal(ground, ground.Comp2, tile)); // SCM
             laid++;
         }
 

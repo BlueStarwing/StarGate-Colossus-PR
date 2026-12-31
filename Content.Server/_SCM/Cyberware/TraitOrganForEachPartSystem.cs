@@ -20,7 +20,7 @@ public sealed partial class TraitOrganForEachPartSystem : EntitySystem
     {
         foreach (var (partId, partComp) in _body.GetBodyChildrenOfType(ent, ent.Comp.PartType).ToList())
         {
-            var organ = Spawn(ent.Comp.Organ, Transform(ent).Coordinates);
+            var organ = SpawnAttachedTo(ent.Comp.Organ, Transform(ent).Coordinates); // SCM
             if (!TryComp<OrganComponent>(organ, out var organComp)
                 || !_body.CanInsertOrgan(partId, organComp.SlotId, partComp))
             {

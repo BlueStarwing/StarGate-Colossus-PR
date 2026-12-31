@@ -1,7 +1,13 @@
 namespace Content.Shared.Inventory.Events;
 
-public abstract class EquipAttemptBase : CancellableEntityEventArgs
+// SCM-start
+public abstract class EquipAttemptBase : EntityEventArgs, ICancellableEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     /// <summary>
     /// The entity performing the action. NOT necessarily the one actually "receiving" the equipment.
     /// </summary>

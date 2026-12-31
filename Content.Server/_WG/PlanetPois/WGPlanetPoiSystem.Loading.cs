@@ -244,7 +244,7 @@ public sealed partial class WGPlanetPoiSystem
                 continue;
             }
 
-            var spawned = Spawn(proto, coordinates);
+            var spawned = SpawnAttachedTo(proto, coordinates);
             // SCM-end
             if (rotation != Angle.Zero)
                 _transform.SetLocalRotation(spawned, rotation);

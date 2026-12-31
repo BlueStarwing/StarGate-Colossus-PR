@@ -45,8 +45,10 @@ namespace Content.IntegrationTests.Tests.Interaction
             {
                 var coordinates = map.MapCoords;
 
-                origin = sEntities.SpawnEntity(HumanId, coordinates);
-                other = sEntities.SpawnEntity(HumanId, coordinates);
+                // SCM-start
+                origin = sEntities.Spawn(HumanId, coordinates);
+                other = sEntities.Spawn(HumanId, coordinates);
+                // SCM-end
                 conSystem.EnsureContainer<Container>(other, "InRangeUnobstructedTestOtherContainer");
                 mapCoordinates = tSystem.GetMapCoordinates(other);
             });

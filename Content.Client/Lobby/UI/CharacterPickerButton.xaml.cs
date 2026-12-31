@@ -47,7 +47,7 @@ public sealed partial class CharacterPickerButton : ContainerButton
         if (profile is not HumanoidCharacterProfile humanoid)
         {
             var doll = prototypeManager.Index<SpeciesPrototype>(SharedHumanoidAppearanceSystem.DefaultSpecies).DollPrototype;
-            _spawnPreview = () => entityManager.SpawnEntity(doll, MapCoordinates.Nullspace);
+            _spawnPreview = () => entityManager.Spawn(doll, MapCoordinates.Nullspace); // SCM
         }
         else
         {

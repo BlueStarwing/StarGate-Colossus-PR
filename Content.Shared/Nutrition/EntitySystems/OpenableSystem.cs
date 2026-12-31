@@ -82,7 +82,7 @@ public sealed partial class OpenableSystem : EntitySystem
         args.PushMarkup(text);
     }
 
-    private void HandleIfClosed(EntityUid uid, OpenableComponent comp, HandledEntityEventArgs args)
+    private void HandleIfClosed(EntityUid uid, OpenableComponent comp, IHandleableEvent args) // SCM
     {
         // prevent spilling/pouring/whatever drinks when closed
         args.Handled = !comp.Opened;

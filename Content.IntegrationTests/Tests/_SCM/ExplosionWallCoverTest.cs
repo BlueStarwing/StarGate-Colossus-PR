@@ -105,6 +105,44 @@ public sealed class ExplosionWallCoverTest
         acts: [ ""Destruction"" ]
 ";
 
+    // SCM-start
+    [Test]
+    public async Task MicroExplosionsPreserveDamageAndOrderAcrossTicks()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Dirty = true });
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var grid = map.Grid.Owner;
+        await PlanetFixture.LayTiles(pair, grid, new Vector2i(-3, -3), new Vector2i(9, 3));
+        EntityUid first = default, last = default;
+        float Damage(EntityUid uid) => em.GetComponent<DamageableComponent>(uid).TotalDamage.Float();
+        await server.WaitPost(() =>
+        {
+            var explosions = server.System<ExplosionSystem>();
+            var head = new EntityCoordinates(grid, WallPos);
+            var tail = new EntityCoordinates(grid, 6.5f, 0.5f);
+            first = em.SpawnAttachedTo(Body, head);
+            last = em.SpawnAttachedTo(Body, tail);
+            var bomb = em.SpawnAttachedTo(null, head);
+            var finalBomb = em.SpawnAttachedTo(null, tail);
+            for (var i = 0; i < 40; i++)
+                explosions.QueueExplosion(bomb, Type, 5f, 1f, 1f, tileBreakScale: 0f);
+            explosions.QueueExplosion(finalBomb, Type, 5f, 1f, 1f, tileBreakScale: 0f);
+        });
+
+        await pair.RunTicksSync(1);
+        await server.WaitAssertion(() => Assert.That(Damage(last), Is.Zero));
+        await pair.RunTicksSync(45);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Damage(last), Is.Positive);
+            Assert.That(Damage(first), Is.EqualTo(40 * Damage(last)).Within(0.1f));
+        });
+        await pair.CleanReturnAsync();
+    }
+    // SCM-end
+
     [TestCase(Wall, 60f, -0.5f, 0.1f, 0.1f)]
     [TestCase(Wall, 60f, -0.5f, 1f, 1f)]
     [TestCase(WeakWall, 60f, -0.5f, 0.1f, 1f)]
@@ -127,10 +165,12 @@ public sealed class ExplosionWallCoverTest
             await server.WaitPost(() =>
             {
                 server.CfgMan.SetCVar(PerformanceCVars.ExplosionWallShare, share);
-                em.SpawnEntity(blocker, new EntityCoordinates(grid, WallPos));
-                front = em.SpawnEntity(Body, new EntityCoordinates(grid, InFront));
-                behind = em.SpawnEntity(Body, new EntityCoordinates(grid, Behind));
-                var bomb = em.SpawnEntity(null, new EntityCoordinates(grid, x, 0.5f));
+                // SCM-start
+                em.SpawnAttachedTo(blocker, new EntityCoordinates(grid, WallPos));
+                front = em.SpawnAttachedTo(Body, new EntityCoordinates(grid, InFront));
+                behind = em.SpawnAttachedTo(Body, new EntityCoordinates(grid, Behind));
+                var bomb = em.SpawnAttachedTo(null, new EntityCoordinates(grid, x, 0.5f));
+                // SCM-end
                 var intensity = total == 5f ? 1f : 10f;
                 em.System<ExplosionSystem>().QueueExplosion(bomb, Type, total, intensity, intensity, tileBreakScale: 0f);
                 em.DeleteEntity(bomb);
@@ -175,15 +215,15 @@ public sealed class ExplosionWallCoverTest
             for (var y = -1; y <= 1; y++)
             {
                 if ((x, y) is not ((0, 0) or (1, 0)))
-                    em.SpawnEntity(Wall, new EntityCoordinates(grid, x + 0.5f, y + 0.5f));
+                    em.SpawnAttachedTo(Wall, new EntityCoordinates(grid, x + 0.5f, y + 0.5f)); // SCM
             }
 
             var entrance = new EntityCoordinates(grid, WallPos);
             if (other == Wall)
-                em.SpawnEntity(other, entrance);
-            var barrier = em.SpawnEntity(WeakWall, entrance);
+                em.SpawnAttachedTo(other, entrance); // SCM
+            var barrier = em.SpawnAttachedTo(WeakWall, entrance); // SCM
             if (other == "AtmosDeviceFanTiny")
-                em.SpawnEntity(other, entrance);
+                em.SpawnAttachedTo(other, entrance); // SCM
             if (other is "Godmode" or "GodmodeRemoved")
             {
                 em.System<GodmodeSystem>().EnableGodmode(barrier);
@@ -191,7 +231,7 @@ public sealed class ExplosionWallCoverTest
                     em.System<GodmodeSystem>().DisableGodmode(barrier);
             }
 
-            inside = em.SpawnEntity(Body, new EntityCoordinates(grid, 1.5f, 0.5f));
+            inside = em.SpawnAttachedTo(Body, new EntityCoordinates(grid, 1.5f, 0.5f)); // SCM
             em.System<ExplosionSystem>().QueueExplosion(new EntityCoordinates(grid, -0.5f, 0.5f),
                 Type, 1500f, 10f, 10f, null, tileBreakScale: 0f);
         });

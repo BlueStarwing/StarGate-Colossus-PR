@@ -13,10 +13,7 @@ using Content.Client.Shuttles.UI;
 using Robust.Shared.GameObjects;
 using Robust.Client.UserInterface;
 // SCM-start
-using Robust.Client.UserInterface.Controls;
 using Content.Shared.Shuttles.BUIStates;
-using Content.Shared.Salvage.Expeditions;
-using Content.Shared.Salvage;
 using Robust.Shared.Map;
 // SCM-end
 
@@ -58,7 +55,7 @@ public sealed class GuidebookNavigationExamplesTests
                         shuttle.SwitchMode(ShuttleConsoleWindow.ShuttleConsoleMode.Map);
                         var screen = shuttle.FindControl<DockingScreen>("DockContainer");
                         var ports = screen.FindControl<Control>("DockPorts");
-                        var grid = entities.SpawnEntity(null, MapCoordinates.Nullspace);
+                        var grid = entities.Spawn(null, MapCoordinates.Nullspace);
                         var net = entities.GetNetEntity(grid);
                         DockingInterfaceState OnePort() => new(new()
                         {
@@ -93,53 +90,7 @@ public sealed class GuidebookNavigationExamplesTests
                         Assert.That(research.GuidebookReadOnly, Is.True);
                     }
                     if (window is SalvageExpeditionWindow expedition)
-                    {
-                        // SCM-start
                         Assert.That(expedition.Title, Does.Contain("Учебная"));
-                        var sites = expedition.FindControl<Control>("Sites");
-                        var plot = expedition.FindControl<Control>("Globe").GetChild(0);
-                        Assert.That(sites.ChildCount, Is.EqualTo(2));
-                        Assert.That(plot.ChildCount, Is.EqualTo(sites.ChildCount));
-                        Assert.That(expedition.FindControl<Control>("Report").ChildCount, Is.GreaterThan(0));
-                        var finish = expedition.FindControl<Control>("Finish");
-                        Assert.That(finish.Visible, Is.False);
-                        var offers = new List<SalvageMissionParams>();
-                        for (ushort number = 1; number <= 10; number++)
-                            offers.Add(new SalvageMissionParams
-                            {
-                                Index = number, Seed = number, Difficulty = number == 10 ? DifficultyRating.ExtremePlus : DifficultyRating.Extreme,
-                                MissionType = SalvageMissionType.Elimination,
-                            });
-                        // Reopen away from the sector, where the original planet entity is outside PVS.
-                        var console = entities.SpawnEntity(null, MapCoordinates.Nullspace);
-                        var target = entities.EnsureComponent<SCMExpeditionTargetComponent>(console);
-                        var previousPin = plot.GetChild(0).Position;
-                        foreach (var (system, planet) in new[] { ("SystemKyphrus", "Asclepiu"), ("WGSystemKyphrus", "Thrascias") })
-                        {
-                            target.Name = planet;
-                            target.SystemId = system;
-                            expedition.SetPlanet(console);
-                            Assert.That(expedition.FindControl<Label>("PlanetName").Text, Is.EqualTo(planet));
-                            expedition.UpdateState(new SalvageExpeditionConsoleState(default, false, false, false, 0, offers));
-                            Assert.That(plot.GetChild(0).Position, Is.Not.EqualTo(previousPin));
-                            previousPin = plot.GetChild(0).Position;
-                        }
-                        entities.DeleteEntity(console);
-                        Assert.That(plot.ChildCount, Is.EqualTo(10));
-                        Assert.That(sites.ChildCount, Is.EqualTo(10));
-                        var positions = new HashSet<(float, float)>();
-                        foreach (var pin in plot.Children)
-                        {
-                            Assert.That(positions.Add((pin.GetValue<float>(LayoutContainer.MarginLeftProperty),
-                                pin.GetValue<float>(LayoutContainer.MarginTopProperty))), Is.True, "Overlapping landing sites");
-                        }
-                        expedition.UpdateState(new SalvageExpeditionConsoleState(default, true, false, true, 10, offers));
-                        Assert.That(plot.ChildCount, Is.EqualTo(1));
-                        Assert.That(sites.ChildCount, Is.EqualTo(1));
-                        Assert.That(finish.Visible, Is.True);
-                        Assert.That(expedition.FindControl<Control>("Launch").Visible, Is.False);
-                        // SCM-end
-                    }
 
                     // Leaving the UI tree closes the tutorial, like switching guidebook pages.
                     example.Orphan();

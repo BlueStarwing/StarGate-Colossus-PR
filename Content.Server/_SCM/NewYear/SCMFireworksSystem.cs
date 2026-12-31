@@ -33,7 +33,7 @@ public sealed partial class SCMFireworksSystem : EntitySystem
 
         args.Handled = true;
         component.Started = true;
-        component.Salvo = Spawn("SCMNewYearSalvo", new EntityCoordinates(uid, 0, 0));
+        component.Salvo = SpawnAttachedTo("SCMNewYearSalvo", new EntityCoordinates(uid, 0, 0)); // SCM
     }
 
     private void OnUnanchor(EntityUid uid, SCMFireworksComponent component, UnanchorAttemptEvent args)
@@ -50,9 +50,9 @@ public sealed partial class SCMFireworksSystem : EntitySystem
 
         args.Handled = true;
         var coords = Transform(uid).Coordinates;
-        Spawn("SheetSteel1", coords);
-        Spawn("SheetSteel1", coords);
-        Spawn("SheetPlastic1", coords);
+        SpawnAttachedTo("SheetSteel1", coords); // SCM
+        SpawnAttachedTo("SheetSteel1", coords); // SCM
+        SpawnAttachedTo("SheetPlastic1", coords); // SCM
         QueueDel(uid);
     }
 }

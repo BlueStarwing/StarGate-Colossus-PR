@@ -477,7 +477,7 @@ public sealed partial class WGPlanetPoiSystem
             {
                 if (replacement is { } swap)
                 {
-                    var spawned = Spawn(swap, xform.Coordinates);
+                    var spawned = SpawnAttachedTo(swap, xform.Coordinates); // SCM
                     _transform.SetLocalRotation(spawned, xform.LocalRotation);
                 }
                 Del(child);
@@ -907,7 +907,7 @@ public sealed partial class WGPlanetPoiSystem
             if (TerminatingOrDeleted(target))
                 return;
 
-            var spawned = Spawn(proto, new EntityCoordinates(target, position + origin));
+            var spawned = SpawnAttachedTo(proto, new EntityCoordinates(target, position + origin)); // SCM
             if (rotation != Angle.Zero)
                 _transform.SetLocalRotation(spawned, rotation);
             if (level.Paved.Contains(position.Floored()) && BlocksVehicle(spawned)) // SCM

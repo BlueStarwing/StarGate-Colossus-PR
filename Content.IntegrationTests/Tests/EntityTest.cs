@@ -473,7 +473,7 @@ namespace Content.IntegrationTests.Tests
         {
             try
             {
-                return entManager.SpawnEntity(protoName, coordinates, registry);
+                return entManager.Spawn(protoName, coordinates, registry); // SCM
             }
             catch (Exception e)
             {
@@ -492,7 +492,7 @@ namespace Content.IntegrationTests.Tests
         {
             try
             {
-                return entManager.SpawnEntity(protoName, coordinates, registry);
+                return entManager.SpawnAttachedTo(protoName, coordinates, registry); // SCM
             }
             catch (Exception e)
             {

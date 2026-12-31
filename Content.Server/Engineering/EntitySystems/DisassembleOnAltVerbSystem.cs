@@ -64,7 +64,7 @@ namespace Content.Server.Engineering.EntitySystems
             if (!TryComp(uid, out TransformComponent? transformComp))
                 return;
 
-            var entity = Spawn(component.Prototype, transformComp.Coordinates);
+            var entity = SpawnAttachedTo(component.Prototype, transformComp.Coordinates); // SCM
 
             _handsSystem.TryPickup(user, entity);
 

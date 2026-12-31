@@ -9,8 +9,12 @@ namespace Content.Shared.Damage.Events;
 /// give opportunities to change the damage or other stuff.
 /// </summary>
 // goobstation - stun resistance. try not to modify this event allat much
-public sealed class TakeStaminaDamageEvent : HandledEntityEventArgs, IInventoryRelayEvent
+// SCM-start
+public sealed class TakeStaminaDamageEvent : EntityEventArgs, IHandleableEvent, IInventoryRelayEvent
 {
+    public bool Handled { get; set; }
+    // SCM-end
+
     public SlotFlags TargetSlots { get; } = SlotFlags.WITHOUT_POCKET;
 
     public Entity<StaminaComponent>? Target;

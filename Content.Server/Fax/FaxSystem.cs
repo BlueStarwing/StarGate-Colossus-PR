@@ -635,7 +635,7 @@ public sealed partial class FaxSystem : EntitySystem
         var printout = component.PrintingQueue.Dequeue();
 
         var entityToSpawn = string.IsNullOrEmpty(printout.PrototypeId.Id) ? component.PrintPaperId.ToString() : printout.PrototypeId.Id;
-        var printed = Spawn(entityToSpawn, Transform(uid).Coordinates);
+        var printed = SpawnAttachedTo(entityToSpawn, Transform(uid).Coordinates); // SCM
 
         if (TryComp<PaperComponent>(printed, out var paper))
         {

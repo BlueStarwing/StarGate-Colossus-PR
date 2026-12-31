@@ -215,7 +215,7 @@ public sealed partial class WGPlanetPoiSystem
     private void Furnish(EntityUid ground, WGPlanetPoiComponent record, EntProtoId proto, Vector2i tile, Angle angle,
         HashSet<EntityUid> created)
     {
-        var uid = Spawn(proto, new EntityCoordinates(ground, new Vector2(tile.X + 0.5f, tile.Y + 0.5f)));
+        var uid = SpawnAttachedTo(proto, new EntityCoordinates(ground, new Vector2(tile.X + 0.5f, tile.Y + 0.5f))); // SCM
         if (angle != Angle.Zero)
             _transform.SetLocalRotation(uid, angle);
 

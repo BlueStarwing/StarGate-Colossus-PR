@@ -40,9 +40,9 @@ public sealed class SpatialAudioTests
         await server.WaitAssertion(() =>
         {
             var coords = entities.GetComponent<TransformComponent>(listener).Coordinates;
-            car = entities.SpawnEntity(prototype, coords);
-            driver = entities.SpawnEntity("MobHuman", coords);
-            pedestrian = entities.SpawnEntity("MobHuman", coords);
+            car = entities.SpawnAttachedTo(prototype, coords);
+            driver = entities.SpawnAttachedTo("MobHuman", coords);
+            pedestrian = entities.SpawnAttachedTo("MobHuman", coords);
             Assert.That(buckle.TryBuckle(driver, driver, car), Is.True);
         });
         await pair.RunTicksSync(12);
@@ -81,7 +81,7 @@ public sealed class SpatialAudioTests
         {
             CheckVoice(netDriver, outward);
             CheckVoice(netPedestrian, 0f);
-            var item = client.EntMan.SpawnEntity(null, new EntityCoordinates(client.EntMan.GetEntity(netDriver), Vector2.Zero));
+            var item = client.EntMan.SpawnAttachedTo(null, new EntityCoordinates(client.EntMan.GetEntity(netDriver), Vector2.Zero));
             var engine = client.System<AudioSystem>();
             var played = engine.PlayEntity(new SoundPathSpecifier("/Audio/Items/eating_1.ogg"), Filter.Local(), item, false)!.Value;
             Assert.That(played.Component.Occlusion, Is.EqualTo(outward));
@@ -121,8 +121,10 @@ public sealed class SpatialAudioTests
         NetEntity netSource = default;
         await server.WaitAssertion(() =>
         {
-            server.EntMan.SpawnEntity("WallSolid", new EntityCoordinates(map.Grid, 1.5f, 0.5f));
-            var item = server.EntMan.SpawnEntity("Crowbar", new EntityCoordinates(map.Grid, 2.5f, 0.5f));
+            // SCM-start
+            server.EntMan.SpawnAttachedTo("WallSolid", new EntityCoordinates(map.Grid, 1.5f, 0.5f));
+            var item = server.EntMan.SpawnAttachedTo("Crowbar", new EntityCoordinates(map.Grid, 2.5f, 0.5f));
+            // SCM-end
             netSource = server.EntMan.GetNetEntity(item);
         });
 

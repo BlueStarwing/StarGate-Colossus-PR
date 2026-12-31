@@ -9,8 +9,14 @@ namespace Content.Shared.Interaction.Events
     ///     Combat will also check the general interaction blockers, so this event should only be used for combat-specific
     ///     action blocking.
     /// </remarks>
-    public sealed class AttackAttemptEvent : CancellableEntityEventArgs
+    // SCM-start
+    public sealed class AttackAttemptEvent : EntityEventArgs, ICancellableEvent
     {
+        public bool Cancelled { get; set; }
+        public void Cancel() => Cancelled = true;
+        public void Uncancel() => Cancelled = false;
+        // SCM-end
+
         public EntityUid Uid { get; }
         public EntityUid? Target { get; }
 

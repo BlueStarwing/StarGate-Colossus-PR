@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Shared._SCM.Stacks; // SCM
 using Content.Shared.DoAfter;
 using Content.Shared.Examine;
 using Content.Shared.Foldable;
@@ -11,6 +12,7 @@ using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
+using Robust.Shared.Network; // SCM
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
 using Robust.Shared.Timing;
@@ -31,6 +33,7 @@ public abstract partial class SharedFultonSystem : EntitySystem
     [Dependency] private   SharedPopupSystem _popup = default!;
     [Dependency] private   SharedStackSystem _stack = default!;
     [Dependency] protected SharedTransformSystem TransformSystem = default!;
+    [Dependency] private INetManager _net = default!; // SCM
     [Dependency] private EntityWhitelistSystem _whitelistSystem = default!;
 
     public static readonly EntProtoId EffectProto = "FultonEffect";
@@ -49,6 +52,7 @@ public abstract partial class SharedFultonSystem : EntitySystem
         SubscribeLocalEvent<FultonComponent, AfterInteractEvent>(OnFultonInteract);
 
         SubscribeLocalEvent<FultonComponent, StackSplitEvent>(OnFultonSplit);
+        SubscribeLocalEvent<FultonComponent, StackMergeAttemptEvent>(OnFultonMerge); // SCM
     }
 
     private void OnFultonContainerInserted(EntityUid uid, FultonedComponent component, EntGotInsertedIntoContainerMessage args)
@@ -92,6 +96,12 @@ public abstract partial class SharedFultonSystem : EntitySystem
         if (args.Cancelled || args.Target == null || !TryComp<FultonComponent>(args.Used, out var fulton))
             return;
 
+        // SCM-start
+        // The beacon can be deleted or another player can finish first during the do-after.
+        if (!HasLinkedBeacon(fulton) || HasComp<FultonedComponent>(args.Target))
+            return;
+        // SCM-end
+
         if (!_stack.Use(args.Used.Value, 1))
         {
             return;
@@ -114,22 +124,33 @@ public abstract partial class SharedFultonSystem : EntitySystem
 
         if (TryComp<FultonBeaconComponent>(args.Target, out var beacon))
         {
+            args.Handled = true; // SCM
             if (!_foldable.IsFolded(args.Target.Value))
             {
                 component.Beacon = args.Target.Value;
+                Dirty(uid, component); // SCM
                 Audio.PlayPredicted(beacon.LinkSound, uid, args.User);
                 _popup.PopupClient(Loc.GetString("fulton-linked"), uid, args.User);
             }
             else
             {
-                component.Beacon = EntityUid.Invalid;
+                // Keep the existing link when the new beacon cannot be used. // SCM
                 _popup.PopupClient(Loc.GetString("fulton-folded"), uid, args.User);
             }
 
             return;
         }
 
-        if (Deleted(component.Beacon))
+        // SCM-start
+        // A refused stack merge falls through to AfterInteract. Don't extract the other pack.
+        if (TryComp<FultonComponent>(args.Target, out var other) && !CanCombine(component, other))
+        {
+            args.Handled = true;
+            return;
+        }
+
+        // SCM-end
+        if (!HasLinkedBeacon(component)) // SCM
         {
             _popup.PopupClient(Loc.GetString("fulton-not-found"), uid, args.User);
             return;
@@ -159,6 +180,23 @@ public abstract partial class SharedFultonSystem : EntitySystem
                 NeedHand = true,
             });
     }
+
+    // SCM-start
+    // A linked beacon outside the client's PVS may have a pending EntityUid.Invalid.
+    // Only the server can decide that a non-null link is no longer usable.
+    private bool HasLinkedBeacon(FultonComponent component) =>
+        component.Beacon is { } beacon &&
+        (_net.IsClient || (!TerminatingOrDeleted(beacon) && HasComp<FultonBeaconComponent>(beacon)));
+
+    private static bool CanCombine(FultonComponent first, FultonComponent second) =>
+        first.Beacon == second.Beacon && first.Beacon != EntityUid.Invalid;
+
+    private void OnFultonMerge(Entity<FultonComponent> recipient, ref StackMergeAttemptEvent args)
+    {
+        if (!TryComp<FultonComponent>(args.Donor, out var donor) || !CanCombine(recipient.Comp, donor))
+            args.Cancelled = true;
+    }
+    // SCM-end
 
     private void OnFultonSplit(EntityUid uid, FultonComponent component, ref StackSplitEvent args)
     {

@@ -247,7 +247,7 @@ public sealed partial class DebrisFeaturePlacerSystem : BaseWorldSystem
                 continue;
             // SCM-end
 
-            var ent = Spawn(debrisFeatureEv.DebrisProto, coords);
+            var ent = SpawnAttachedTo(debrisFeatureEv.DebrisProto, coords); // SCM
             component.OwnedDebris.Add(point, ent);
 
             var owned = EnsureComp<OwnedDebrisComponent>(ent);

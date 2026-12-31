@@ -3,8 +3,14 @@ namespace Content.Shared.Nutrition;
 /// <summary>
 ///     Raised directed at the consumer when attempting to ingest something.
 /// </summary>
-public sealed class IngestionAttemptEvent : CancellableEntityEventArgs
+// SCM-start
+public sealed class IngestionAttemptEvent : EntityEventArgs, ICancellableEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     /// <summary>
     ///     The equipment that is blocking consumption. Should only be non-null if the event was canceled.
     /// </summary>
@@ -15,8 +21,14 @@ public sealed class IngestionAttemptEvent : CancellableEntityEventArgs
 /// Raised directed at the food after finishing eating a food before it's deleted.
 /// Cancel this if you want to do something special before a food is deleted.
 /// </summary>
-public sealed class BeforeFullyEatenEvent : CancellableEntityEventArgs
+// SCM-start
+public sealed class BeforeFullyEatenEvent : EntityEventArgs, ICancellableEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     /// <summary>
     /// The person that ate the food.
     /// </summary>
@@ -39,8 +51,14 @@ public readonly record struct AfterFullyEatenEvent(EntityUid User)
 /// Raised directed at the food being sliced before it's deleted.
 /// Cancel this if you want to do something special before a food is deleted.
 /// </summary>
-public sealed class BeforeFullySlicedEvent : CancellableEntityEventArgs
+// SCM-start
+public sealed class BeforeFullySlicedEvent : EntityEventArgs, ICancellableEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     /// <summary>
     /// The person slicing the food.
     /// </summary>

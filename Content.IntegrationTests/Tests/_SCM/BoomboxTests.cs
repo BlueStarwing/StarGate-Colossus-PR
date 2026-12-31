@@ -94,14 +94,14 @@ public sealed class BoomboxTests
 
         await server.WaitAssertion(() =>
         {
-            box = entities.SpawnEntity("PortableBoombox", map.GridCoords);
+            box = entities.SpawnAttachedTo("PortableBoombox", map.GridCoords); // SCM
             Assert.That(server.System<SharedItemSystem>().GetItemShape(entities.GetComponent<ItemComponent>(box)).GetArea(), Is.EqualTo(9));
             Assert.That(State().Playlist, Is.EqualTo("standard"));
             Assert.That(slots.TryEject(box, "music_chip", null, out _), Is.True);
-            var chip = entities.SpawnEntity("BoomboxMusicChipViper", map.GridCoords);
+            var chip = entities.SpawnAttachedTo("BoomboxMusicChipViper", map.GridCoords); // SCM
             Assert.That(slots.TryInsert(box, "music_chip", chip, null), Is.True);
             Assert.That(State().Mode, Is.EqualTo(BoomboxMode.Single));
-            bag = entities.SpawnEntity("ClothingBackpack", map.GridCoords);
+            bag = entities.SpawnAttachedTo("ClothingBackpack", map.GridCoords); // SCM
             Assert.That(containers.Insert(box, containers.GetContainer(bag, "storagebase")), Is.True);
             Send(BoomboxAction.Select, -1); // SCM: an invalid selection must not consume the cooldown.
             Send(BoomboxAction.PlayPause);
@@ -227,7 +227,7 @@ public sealed class BoomboxTests
 
         await server.WaitAssertion(() =>
         {
-            box = server.EntMan.SpawnEntity("PortableBoombox", server.EntMan.GetComponent<TransformComponent>(listener).Coordinates);
+            box = server.EntMan.SpawnAttachedTo("PortableBoombox", server.EntMan.GetComponent<TransformComponent>(listener).Coordinates);
             Send(BoomboxAction.Volume, 0);
             Send(BoomboxAction.PlayPause, 0);
             Send(BoomboxAction.Seek, 15);
@@ -310,7 +310,7 @@ public sealed class BoomboxTests
             var coords = entities.GetComponent<TransformComponent>(listener).Coordinates;
             for (var i = 0; i < boxes.Length; i++)
             {
-                var box = entities.SpawnEntity(boxes[i], coords);
+                var box = entities.SpawnAttachedTo(boxes[i], coords);
                 entities.EventBus.RaiseLocalEvent(box, (object) new JukeboxSelectedMessage("FlipFlap")
                     { Actor = listener, UiKey = JukeboxUiKey.Key });
                 entities.EventBus.RaiseLocalEvent(box, (object) new JukeboxPlayingMessage
@@ -394,7 +394,7 @@ public sealed class BoomboxTests
             foreach (var id in new[] { "SCMVehicleHumvee", "SCMVehicleHumveeMedical", "SCMVehicleHumveeTransport",
                          "SCMVehicleHumveeOneMan", "SCMVehicleCoupe", "SCMVehicleSport" })
             {
-                car = entities.SpawnEntity(id, coords);
+                car = entities.SpawnAttachedTo(id, coords); // SCM
                 Assert.That(entities.HasComponent<VehicleRadioComponent>(car), Is.True, id);
                 Assert.That(entities.HasComponent<VehicleWindowsComponent>(car), Is.True, id); // SCM
                 Assert.That(ui.HasUi(car, StorageComponent.StorageUiKey.Key), Is.True, id);
@@ -405,7 +405,7 @@ public sealed class BoomboxTests
                     entities.DeleteEntity(car);
             }
 
-            chip = entities.SpawnEntity("BoomboxMusicChipViper", coords);
+            chip = entities.SpawnAttachedTo("BoomboxMusicChipViper", coords); // SCM
             // SCM-start
             var title = loc.GetString("scm-vehicle-radio-title");
             Assert.That(verbs.GetLocalVerbs(car, driver, typeof(Verb)).Any(v => v.Text == title), Is.False);
@@ -530,11 +530,13 @@ public sealed class BoomboxTests
         await server.WaitAssertion(() =>
         {
             var coords = entities.GetComponent<TransformComponent>(listener).Coordinates;
-            car = entities.SpawnEntity("SCMVehicleCoupe", coords);
-            driver = entities.SpawnEntity("MobHuman", coords);
+            // SCM-start
+            car = entities.SpawnAttachedTo("SCMVehicleCoupe", coords);
+            driver = entities.SpawnAttachedTo("MobHuman", coords);
+            // SCM-end
             Assert.That(server.System<SharedBuckleSystem>().TryBuckle(driver, driver, car), Is.True);
             entities.EventBus.RaiseLocalEvent(car, new VehicleLockActionEvent { Performer = driver });
-            var chip = entities.SpawnEntity("BoomboxMusicChipViper", coords);
+            var chip = entities.SpawnAttachedTo("BoomboxMusicChipViper", coords); // SCM
             Assert.That(slots.TryInsert(car, slotId, chip, listener), Is.False);
             Assert.That(slots.TryInsert(car, slotId, chip, driver), Is.True);
             Assert.That(slots.TryEject(car, slotId, listener, out _), Is.False);

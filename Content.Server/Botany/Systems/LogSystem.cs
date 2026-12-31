@@ -33,7 +33,7 @@ public sealed partial class LogSystem : EntitySystem
 
         for (var i = 0; i < component.SpawnCount; i++)
         {
-            var plank = Spawn(component.SpawnedPrototype, pos);
+            var plank = SpawnAttachedTo(component.SpawnedPrototype, pos); // SCM
 
             if (inContainer)
                 _handsSystem.PickupOrDrop(args.User, plank);

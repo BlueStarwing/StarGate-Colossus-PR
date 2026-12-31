@@ -56,7 +56,7 @@ public sealed class PlanetCityStationTest
 
             EntityUid SpawnPoint(float x)
             {
-                var point = entities.SpawnEntity(null, new EntityCoordinates(ground, new Vector2(x, 0.5f)));
+                var point = entities.SpawnAttachedTo(null, new EntityCoordinates(ground, new Vector2(x, 0.5f))); // SCM
                 entities.EnsureComponent<SpawnPointComponent>(point).SpawnType = SpawnPointType.Job;
                 return point;
             }
@@ -71,7 +71,7 @@ public sealed class PlanetCityStationTest
             // Identical XY on another level can belong to a different station.
             var below = entities.GetComponent<WGCavernGroundComponent>(ground).Cavern;
             stations.AddCityFloor(first, below, new Box2i(2, 0, 3, 1), [new(2, 0)]);
-            var basement = entities.SpawnEntity(null, new EntityCoordinates(below, new Vector2(2.5f, 0.5f)));
+            var basement = entities.SpawnAttachedTo(null, new EntityCoordinates(below, new Vector2(2.5f, 0.5f))); // SCM
             Assert.That(stations.GetOwningStation(basement), Is.EqualTo(first));
             Assert.That(stations.GetOwningStation(marker), Is.EqualTo(second));
 
@@ -88,9 +88,9 @@ public sealed class PlanetCityStationTest
             Assert.That(spawned, Is.Not.Null);
             Assert.That(stations.GetOwningStation(spawned), Is.EqualTo(second));
 
-            var mover = entities.SpawnEntity(null, new EntityCoordinates(ground, new Vector2(-3.5f, 0.5f)));
+            var mover = entities.SpawnAttachedTo(null, new EntityCoordinates(ground, new Vector2(-3.5f, 0.5f))); // SCM
             var tracker = entities.EnsureComponent<StationTrackerComponent>(mover);
-            var carried = entities.SpawnEntity(null, new EntityCoordinates(mover, Vector2.Zero));
+            var carried = entities.SpawnAttachedTo(null, new EntityCoordinates(mover, Vector2.Zero)); // SCM
             Assert.That(stations.GetOwningStation(carried), Is.EqualTo(first));
             server.System<SharedTransformSystem>().SetLocalPosition(mover, new Vector2(2.5f, 0.5f));
             Assert.That(tracker.Station, Is.EqualTo(second));
@@ -126,7 +126,7 @@ public sealed class PlanetCityStationTest
             var second = stations.InitializeNewStation(config, null);
             stations.AddCityFloor(first, map.Grid.Owner, new Box2i(0, 0, 2, 1), [new(0, 0)]);
             stations.AddCityFloor(second, map.Grid.Owner, new Box2i(2, 0, 3, 1), [new(2, 0)]);
-            var viewer = server.EntMan.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid.Owner, 0.5f, 0.5f));
+            var viewer = server.EntMan.SpawnAttachedTo("MobHuman", new EntityCoordinates(map.Grid.Owner, 0.5f, 0.5f)); // SCM
             server.PlayerMan.SetAttachedEntity(pair.Player!, viewer);
             west = server.EntMan.GetNetEntity(first);
             east = server.EntMan.GetNetEntity(second);

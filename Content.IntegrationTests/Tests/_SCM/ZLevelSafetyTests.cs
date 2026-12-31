@@ -92,13 +92,13 @@ public sealed class ZLevelSafetyTests
             maps.SetTile(second, second.Comp, new Vector2i(0, -1), floor);
             entities.EnsureComponent<ShuttleComponent>(lead);
             entities.EnsureComponent<ShuttleComponent>(survivor);
-            var a = entities.SpawnEntity(null, new EntityCoordinates(lead, new Vector2(0.5f)));
+            var a = entities.SpawnAttachedTo(null, new EntityCoordinates(lead, new Vector2(0.5f))); // SCM
             var coords = new EntityCoordinates(survivor, new Vector2(0.5f, -0.5f));
-            var b = entities.SpawnEntity(null, coords);
+            var b = entities.SpawnAttachedTo(null, coords); // SCM
             server.System<SharedTransformSystem>().SetLocalRotation(b, Angle.FromDegrees(180));
             port = (a, entities.AddComponent<DockingComponent>(a));
             docks.Dock(port, (b, entities.AddComponent<DockingComponent>(b)), noEvent: true);
-            passenger = entities.SpawnEntity(ViewerProto, coords);
+            passenger = entities.SpawnAttachedTo(ViewerProto, coords); // SCM
             Assert.That(levels.TryEnterTransit(first, startProgress: 0.7f), Is.True);
             gap = entities.GetComponent<TransformComponent>(lead).MapUid!.Value;
             Assert.That(entities.GetComponent<TransformComponent>(survivor).MapUid, Is.EqualTo(gap));
@@ -154,10 +154,10 @@ public sealed class ZLevelSafetyTests
                 var coords = new EntityCoordinates(fragment, (Vector2) cell + new Vector2(0.5f));
                 if (i != 0)
                 {
-                    var passenger = entities.SpawnEntity(ViewerProto, coords);
+                    var passenger = entities.SpawnAttachedTo(ViewerProto, coords); // SCM
                     if (i == 2)
                     {
-                        var locker = entities.SpawnEntity(null, coords);
+                        var locker = entities.SpawnAttachedTo(null, coords); // SCM
                         var container = containers.EnsureContainer<Container>(locker, "locker");
                         Assert.That(containers.Insert(passenger, container), Is.True);
                         Assert.That(entities.GetComponent<TransformComponent>(passenger).ParentUid, Is.EqualTo(locker));

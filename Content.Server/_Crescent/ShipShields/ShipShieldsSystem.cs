@@ -296,7 +296,7 @@ public sealed partial class ShipShieldsSystem : EntitySystem
 
         var prototype = ShipShieldPrototype;
 
-        var shield = Spawn(prototype, new EntityCoordinates(entity, mapGrid.LocalAABB.Center)); // SCM
+        var shield = SpawnAttachedTo(prototype, new EntityCoordinates(entity, mapGrid.LocalAABB.Center)); // SCM
         var shieldPhysics = EnsureComp<PhysicsComponent>(shield);
         var shieldComp = EnsureComp<ShipShieldComponent>(shield);
         shieldComp.Shielded = entity;

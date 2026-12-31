@@ -100,7 +100,7 @@ public sealed partial class SimpleFloorPlanPopulatorSystem : BaseWorldSystem
             if (proto is null)
                 continue;
 
-            Spawn(proto, coords);
+            SpawnAttachedTo(proto, coords);
         }
     }
     // SCM-end

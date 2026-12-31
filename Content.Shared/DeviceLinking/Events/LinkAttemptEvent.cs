@@ -1,7 +1,13 @@
 namespace Content.Shared.DeviceLinking.Events;
 
-public sealed class LinkAttemptEvent : CancellableEntityEventArgs
+// SCM-start
+public sealed class LinkAttemptEvent : EntityEventArgs, ICancellableEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     public readonly EntityUid Source;
     public readonly EntityUid Sink;
     public readonly EntityUid? User;

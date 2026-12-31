@@ -102,7 +102,7 @@ public sealed partial class GuideEntityEmbed : BoxContainer, IDocumentTag
         if (_entityProto == null || View.Entity != null)
             return;
 
-        var ent = _entityManager.SpawnEntity(_entityProto, MapCoordinates.Nullspace);
+        var ent = _entityManager.Spawn(_entityProto, MapCoordinates.Nullspace); // SCM
         if (_tagEntity)
             _tagSystem.AddTag(ent, GuidebookSystem.GuideEmbedTag);
         View.SetEntity(ent);

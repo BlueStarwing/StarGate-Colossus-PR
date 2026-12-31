@@ -64,7 +64,7 @@ public sealed class CharacterSizeLimitTest
         await server.WaitPost(() =>
         {
             var proto = server.ProtoMan.Index<SpeciesPrototype>(species);
-            mob = server.EntMan.SpawnEntity(proto.Prototype, map.GridCoords);
+            mob = server.EntMan.SpawnAttachedTo(proto.Prototype, map.GridCoords); // SCM
             server.System<SharedHumanoidAppearanceSystem>().LoadProfile(mob, profile);
             server.PlayerMan.SetAttachedEntity(pair.Player!, mob);
         });
@@ -75,7 +75,7 @@ public sealed class CharacterSizeLimitTest
             AssertScale(client.EntMan, client.EntMan.GetEntity(server.EntMan.GetNetEntity(mob)), expected);
 
             var proto = client.ProtoMan.Index<SpeciesPrototype>(species);
-            var doll = client.EntMan.SpawnEntity(proto.DollPrototype, MapCoordinates.Nullspace);
+            var doll = client.EntMan.Spawn(proto.DollPrototype, MapCoordinates.Nullspace); // SCM
             client.System<HumanoidAppearanceSystem>().LoadProfile(doll, profile);
             AssertScale(client.EntMan, doll, expected);
             client.EntMan.DeleteEntity(doll);

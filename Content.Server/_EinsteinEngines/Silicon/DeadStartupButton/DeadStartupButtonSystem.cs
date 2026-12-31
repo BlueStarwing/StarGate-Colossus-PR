@@ -65,7 +65,7 @@ public sealed partial class DeadStartupButtonSystem : SharedDeadStartupButtonSys
 
         _audio.PlayPvs(comp.BuzzSound, uid, AudioParams.Default.WithVariation(0.05f));
         _popup.PopupEntity(Loc.GetString("dead-startup-system-reboot-failed", ("target", MetaData(uid).EntityName)), uid);
-        Spawn("EffectSparks", Transform(uid).Coordinates);
+        SpawnAttachedTo("EffectSparks", Transform(uid).Coordinates); // SCM
     }
 
     private void OnElectrocuted(EntityUid uid, DeadStartupButtonComponent comp, ElectrocutedEvent args)

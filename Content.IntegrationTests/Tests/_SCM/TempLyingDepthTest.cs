@@ -27,9 +27,11 @@ public sealed class TempLyingDepthTest
         await server.WaitPost(() =>
         {
             var pos = new MapCoordinates(Vector2.Zero, map.MapId);
-            mob = sEnt.SpawnEntity("MobHuman", pos);
-            sheet = sEnt.SpawnEntity("BedsheetBlue", pos);
-            dsheet = sEnt.SpawnEntity("DoubleBedsheetBlue", pos);
+            // SCM-start
+            mob = sEnt.Spawn("MobHuman", pos);
+            sheet = sEnt.Spawn("BedsheetBlue", pos);
+            dsheet = sEnt.Spawn("DoubleBedsheetBlue", pos);
+            // SCM-end
         });
         await pair.RunTicksSync(10);
 

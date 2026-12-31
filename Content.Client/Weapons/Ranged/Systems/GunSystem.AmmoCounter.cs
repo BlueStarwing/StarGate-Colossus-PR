@@ -82,8 +82,12 @@ public sealed partial class GunSystem
     /// <summary>
     /// Raised whenever the ammo count / magazine for a control needs updating.
     /// </summary>
-    public sealed class UpdateAmmoCounterEvent : HandledEntityEventArgs
+    // SCM-start
+    public sealed class UpdateAmmoCounterEvent : EntityEventArgs, IHandleableEvent
     {
+        public bool Handled { get; set; }
+        // SCM-end
+
         public Control Control = default!;
     }
 

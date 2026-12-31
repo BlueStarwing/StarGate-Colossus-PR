@@ -58,7 +58,7 @@ public sealed partial class GoliathTentacleSystem : EntitySystem
             }
 
             if (_net.IsServer)
-                Spawn(args.EntityId, pos);
+                SpawnAttachedTo(args.EntityId, pos); // SCM
         }
 
         args.Handled = true;

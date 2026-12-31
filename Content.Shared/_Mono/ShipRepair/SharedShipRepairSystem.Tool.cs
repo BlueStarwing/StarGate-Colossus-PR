@@ -250,7 +250,7 @@ public abstract partial class SharedShipRepairSystem : EntitySystem
             if (_net.IsClient && _timing.IsFirstTimePredicted)
             {
                 // needed so it doesn't fall off if in space
-                var effect = Spawn(tool.Comp.ConstructEffect, new EntityCoordinates(grid, Vector2.Zero));
+                var effect = SpawnAttachedTo(tool.Comp.ConstructEffect, new EntityCoordinates(grid, Vector2.Zero)); // SCM
                 _parent.SetForceParent(effect, new EntityCoordinates(grid, _map.TileCenterToVector(grid, tileIndices)));
             }
         }

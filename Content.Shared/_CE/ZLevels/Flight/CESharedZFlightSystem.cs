@@ -257,7 +257,14 @@ public abstract partial class CESharedZFlightSystem : EntitySystem
 /// <summary>
 /// Called on an entity when it attempts to start flight mode. Subscribe and cancel this event if you want to cancel your flight for any reason.
 /// </summary>
-public sealed partial class CEStartFlightAttemptEvent : CancellableEntityEventArgs;
+// SCM-start
+public sealed partial class CEStartFlightAttemptEvent : EntityEventArgs, ICancellableEvent
+{
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+}
+// SCM-end
 
 /// <summary>
 /// Called on an entity when it enters flight mode

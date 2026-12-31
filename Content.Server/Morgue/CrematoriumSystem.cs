@@ -140,7 +140,7 @@ public sealed partial class CrematoriumSystem : EntitySystem
                 _containers.Remove(item, storage.Contents);
                 Del(item);
             }
-            var ash = Spawn("Ash", Transform(uid).Coordinates);
+            var ash = SpawnAttachedTo("Ash", Transform(uid).Coordinates); // SCM
             _containers.Insert(ash, storage.Contents);
         }
 

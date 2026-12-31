@@ -8,6 +8,11 @@ namespace Content.Server._Mono.Radar;
 [RegisterComponent]
 public sealed partial class RadarBlipComponent : Component
 {
+    // SCM-start
+    // These two components live as long as their entity. Positions, maps and pause state stay live.
+    internal Entity<MetaDataComponent, TransformComponent> Source;
+    // SCM-end
+
     /// <summary>
     /// How to display normally.
     /// </summary>

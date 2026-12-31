@@ -8,8 +8,12 @@ namespace Content.Shared.Interaction
     ///     Raised when a target entity is interacted with by a user while holding an object in their hand.
     /// </summary>
     [PublicAPI]
-    public sealed class InteractUsingEvent : HandledEntityEventArgs
+    // SCM-start
+    public sealed class InteractUsingEvent : EntityEventArgs, IHandleableEvent
     {
+        public bool Handled { get; set; }
+        // SCM-end
+
         /// <summary>
         ///     Entity that triggered the interaction.
         /// </summary>

@@ -105,7 +105,7 @@ public sealed partial class AnnouncementPortraitView : Control
 
         try
         {
-            var doll = _entities.SpawnEntity(prototype, MapCoordinates.Nullspace);
+            var doll = _entities.Spawn(prototype, MapCoordinates.Nullspace); // SCM
             _doll = doll;
             if (snapshot.Species != null && _entities.TryGetComponent<HumanoidAppearanceComponent>(doll, out var humanoid))
             {
@@ -138,7 +138,7 @@ public sealed partial class AnnouncementPortraitView : Control
             {
                 if (!_prototypes.HasIndex<EntityPrototype>(equipped.Prototype))
                     continue;
-                var item = _entities.SpawnEntity(equipped.Prototype, MapCoordinates.Nullspace);
+                var item = _entities.Spawn(equipped.Prototype, MapCoordinates.Nullspace); // SCM
                 _items.Add(item);
                 if (_entities.TryGetComponent<ClothingComponent>(item, out var component))
                     clothing.SetEquippedPrefix(item, equipped.EquippedPrefix, component);

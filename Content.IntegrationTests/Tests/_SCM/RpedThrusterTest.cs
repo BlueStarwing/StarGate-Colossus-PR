@@ -32,7 +32,7 @@ public sealed class RpedThrusterTest
 
             EntityUid Spawn(string id, int x, int angle = 0)
             {
-                var uid = entities.SpawnEntity(id, new EntityCoordinates(map.Grid, x + 0.5f, 0.5f));
+                var uid = entities.SpawnAttachedTo(id, new EntityCoordinates(map.Grid, x + 0.5f, 0.5f)); // SCM
                 server.System<SharedTransformSystem>().SetLocalRotation(uid, Angle.FromDegrees(angle));
                 return uid;
             }

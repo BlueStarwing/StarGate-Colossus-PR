@@ -8,7 +8,11 @@
 
 using System.Linq;
 // SCM-start
+using Content.Server._NF.BountyContracts;
 using Content.Server._NF.Medical.Components;
+using Content.Server._NF.SectorServices;
+using Content.Server._SCM.Excommunicado;
+using Content.Server.Cargo.Systems;
 using Content.Shared._NF.Medical;
 using Content.Shared._NF.Medical.Prototypes;
 using Content.Shared.Stacks;
@@ -37,6 +41,43 @@ public sealed class CritAndLimbTest
 
     // SCM-start
     [Test]
+    public async Task ExcommunicadoRequiresMobAndClosesOnDeadTargetSale()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Dirty = true });
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        await server.WaitAssertion(() =>
+        {
+            var em = server.EntMan;
+            var contracts = server.System<BountyContractSystem>();
+            var station = em.SpawnAttachedTo(null, map.GridCoords);
+            em.AddComponent<StationSectorServiceHostComponent>(station);
+
+            var item = em.SpawnAttachedTo(null, map.GridCoords);
+            em.AddComponent<ExcommunicadoContractComponent>(item);
+            Assert.That(em.HasComponent<ExcommunicadoContractComponent>(item), Is.False);
+
+            var human = em.SpawnAttachedTo("MobHuman", map.GridCoords);
+            var target = em.AddComponent<ExcommunicadoContractComponent>(human);
+            Assert.That(target.ContractId, Is.Not.Null);
+            var id = target.ContractId!.Value;
+            Assert.That(contracts.TryGetContract(id, out var contract), Is.True);
+            Assert.That(contract!.Reward, Is.EqualTo(target.Reward));
+
+            var sale = new EntitySoldEvent(new() { human }, map.Grid.Owner);
+            em.EventBus.RaiseEvent(EventSource.Local, ref sale);
+            Assert.That(contracts.TryGetContract(id, out _), Is.True);
+
+            server.System<MobStateSystem>().ChangeMobState(human, MobState.Dead);
+            Assert.That(server.System<PricingSystem>().GetPrice(human), Is.EqualTo(target.Reward));
+            em.EventBus.RaiseEvent(EventSource.Local, ref sale);
+            Assert.That(contracts.TryGetContract(id, out _), Is.False);
+            Assert.That(target.ContractId, Is.Null);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task MedicalBountyRequiresLivingPatientAndPaysOnlyOnce()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Dirty = true });
@@ -47,8 +88,8 @@ public sealed class CritAndLimbTest
             var em = server.EntMan;
             var containers = server.System<SharedContainerSystem>();
             var life = server.System<MobStateSystem>();
-            var pod = em.SpawnEntity("MachineMedicalBountyRedemption", map.GridCoords);
-            var human = em.SpawnEntity("MobHuman", map.GridCoords);
+            var pod = em.SpawnAttachedTo("MachineMedicalBountyRedemption", map.GridCoords);
+            var human = em.SpawnAttachedTo("MobHuman", map.GridCoords);
             const string bountyId = "MurderedBlunt";
             em.AddComponent(human, new MedicalBountyComponent
             {
@@ -97,7 +138,7 @@ public sealed class CritAndLimbTest
             moles[(int) Gas.Oxygen] = 21.824779f;
             moles[(int) Gas.Nitrogen] = 82.10312f;
             server.System<AtmosphereSystem>().SetMapAtmosphere(map.MapUid, false, new GasMixture(moles, Atmospherics.T20C));
-            human = entities.SpawnEntity("MobHuman", new EntityCoordinates(map.MapUid, 40, 40));
+            human = entities.SpawnAttachedTo("MobHuman", new EntityCoordinates(map.MapUid, 40, 40)); // SCM
             netHuman = entities.GetNetEntity(human);
             server.PlayerMan.SetAttachedEntity(pair.Player!, human);
         });

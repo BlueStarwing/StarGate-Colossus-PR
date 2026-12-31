@@ -1,8 +1,14 @@
 using Robust.Shared.Player;
 
 namespace Content.Shared.UserInterface;
-public sealed class ActivatableUIOpenAttemptEvent : CancellableEntityEventArgs
+// SCM-start
+public sealed class ActivatableUIOpenAttemptEvent : EntityEventArgs, ICancellableEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     public EntityUid User { get; }
     public ActivatableUIOpenAttemptEvent(EntityUid who)
     {
@@ -10,8 +16,14 @@ public sealed class ActivatableUIOpenAttemptEvent : CancellableEntityEventArgs
     }
 }
 
-public sealed class UserOpenActivatableUIAttemptEvent : CancellableEntityEventArgs //have to one-up the already stroke-inducing name
+// SCM-start
+public sealed class UserOpenActivatableUIAttemptEvent : EntityEventArgs, ICancellableEvent //have to one-up the already stroke-inducing name
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     public EntityUid User { get; }
     public EntityUid Target { get; }
     public UserOpenActivatableUIAttemptEvent(EntityUid who, EntityUid target)

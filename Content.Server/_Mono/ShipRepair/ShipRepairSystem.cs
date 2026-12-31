@@ -63,7 +63,10 @@ public sealed partial class ShipRepairSystem : SharedShipRepairSystem
 
     private void OnShipBought(Entity<ShuttleComponent> ent, ref ShipBoughtEvent ev)
     {
-        GenerateRepairData(ent);
+        // SCM-start
+        if (!ev.RepairSnapshotPrepared || !HasComp<ShipRepairDataComponent>(ent))
+            GenerateRepairData(ent);
+        // SCM-end
     }
 
     private void OnInitSnapshot(Entity<InitRepairSnapshotComponent> ent, ref MapInitEvent ev)

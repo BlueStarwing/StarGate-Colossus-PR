@@ -53,7 +53,7 @@ public sealed class VehicleClientTests
         EntityUid tank = default;
         await server.WaitAssertion(() =>
         {
-            tank = entMan.SpawnEntity(proto, entMan.GetComponent<TransformComponent>(player).Coordinates);
+            tank = entMan.SpawnAttachedTo(proto, entMan.GetComponent<TransformComponent>(player).Coordinates); // SCM
             var slots = entMan.GetComponent<StrapSlotsComponent>(tank);
             slots.Requested[player] = 0;
             Assert.That(buckle.TryBuckle(player, player, tank), Is.True);
@@ -248,9 +248,9 @@ public sealed class VehicleClientTests
         await server.WaitAssertion(() =>
         {
             // Угол Sport перекрывает край стены на 0,072 тайла. До контакта проходят два сетевых тика.
-            car = entities.SpawnEntity(pushing ? "SCMVehicleHumvee" : "SCMVehicleSport",
+            car = entities.SpawnAttachedTo(pushing ? "SCMVehicleHumvee" : "SCMVehicleSport",
                 new EntityCoordinates(map.Grid, grazing ? 0.39f : 0.5f, grazing ? 0.7f : 0.5f));
-            obstacle = entities.SpawnEntity(prototype, new EntityCoordinates(map.Grid, grazing ? 1.5f : 0.5f, obstacleY));
+            obstacle = entities.SpawnAttachedTo(prototype, new EntityCoordinates(map.Grid, grazing ? 1.5f : 0.5f, obstacleY));
             Assert.That(server.System<SharedBuckleSystem>().TryBuckle(driver, driver, car));
         });
 
@@ -371,10 +371,10 @@ public sealed class VehicleClientTests
         EntityUid car = default, obstacle = default, adjacent = default;
         await server.WaitAssertion(() =>
         {
-            car = entities.SpawnEntity("SCMVehicleSport", new EntityCoordinates(map.Grid, adjacentTable ? 0f : 0.5f, 0.5f));
-            obstacle = entities.SpawnEntity(prototype, new EntityCoordinates(map.Grid, 0.5f, -2.5f));
+            car = entities.SpawnAttachedTo("SCMVehicleSport", new EntityCoordinates(map.Grid, adjacentTable ? 0f : 0.5f, 0.5f));
+            obstacle = entities.SpawnAttachedTo(prototype, new EntityCoordinates(map.Grid, 0.5f, -2.5f));
             if (adjacentTable)
-                adjacent = entities.SpawnEntity("Table", new EntityCoordinates(map.Grid, -0.5f, -2.5f));
+                adjacent = entities.SpawnAttachedTo("Table", new EntityCoordinates(map.Grid, -0.5f, -2.5f));
             if (protectedGrid)
             {
                 var protection = entities.EnsureComponent<ProtectedGridComponent>(map.Grid);
@@ -457,8 +457,8 @@ public sealed class VehicleClientTests
         EntityUid car = default;
         await server.WaitAssertion(() =>
         {
-            car = server.EntMan.SpawnEntity("SCMVehicleHumvee", new EntityCoordinates(map.Grid, start));
-            server.EntMan.SpawnEntity("WallSolid", new EntityCoordinates(map.Grid, 0.5f, -0.5f));
+            car = server.EntMan.SpawnAttachedTo("SCMVehicleHumvee", new EntityCoordinates(map.Grid, start));
+            server.EntMan.SpawnAttachedTo("WallSolid", new EntityCoordinates(map.Grid, 0.5f, -0.5f));
             Assert.That(server.System<SharedBuckleSystem>().TryBuckle(driver, driver, car));
         });
 
@@ -502,8 +502,8 @@ public sealed class VehicleClientTests
         await server.WaitAssertion(() =>
         {
             var coords = server.EntMan.GetComponent<TransformComponent>(driver).Coordinates;
-            car = server.EntMan.SpawnEntity(prototype, coords);
-            passenger = server.EntMan.SpawnEntity("MobHuman", coords);
+            car = server.EntMan.SpawnAttachedTo(prototype, coords);
+            passenger = server.EntMan.SpawnAttachedTo("MobHuman", coords);
             var buckle = server.System<SharedBuckleSystem>();
             Assert.That(buckle.TryBuckle(driver, driver, car));
             Assert.That(buckle.TryBuckle(passenger, passenger, car));
@@ -554,13 +554,13 @@ public sealed class VehicleClientTests
                 for (var y = -8; y <= -4; y++)
                     maps.SetTile(bus, other.Comp, new Vector2i(x, y), map.Tile.Tile);
 
-                entities.SpawnEntity("WallSolid", new EntityCoordinates(bus, x + 0.5f, -6.5f));
+                entities.SpawnAttachedTo("WallSolid", new EntityCoordinates(bus, x + 0.5f, -6.5f));
             }
 
             var gravity = entities.EnsureComponent<Content.Shared.Gravity.GravityComponent>(bus);
             gravity.Enabled = gravity.Inherent = true;
             entities.Dirty(bus, gravity);
-            vehicle = entities.SpawnEntity("SCMVehicleHumvee", entities.GetComponent<TransformComponent>(player).Coordinates);
+            vehicle = entities.SpawnAttachedTo("SCMVehicleHumvee", entities.GetComponent<TransformComponent>(player).Coordinates);
             var slots = entities.GetComponent<StrapSlotsComponent>(vehicle);
             slots.Requested[player] = 0;
             Assert.That(server.System<SharedBuckleSystem>().TryBuckle(player, player, vehicle), Is.True);
@@ -628,7 +628,7 @@ public sealed class VehicleClientTests
 
         await server.WaitAssertion(() =>
         {
-            bike = entMan.SpawnEntity("VehicleSCMMotorcycle", entMan.GetComponent<TransformComponent>(player).Coordinates);
+            bike = entMan.SpawnAttachedTo("VehicleSCMMotorcycle", entMan.GetComponent<TransformComponent>(player).Coordinates); // SCM
             xforms.SetLocalRotation(bike, Direction.East.ToAngle());
             var slots = entMan.GetComponent<StrapSlotsComponent>(bike);
             slots.Requested[player] = 0;
@@ -705,8 +705,8 @@ public sealed class VehicleClientTests
         EntityUid buggy = default;
         await server.WaitAssertion(() =>
         {
-            buggy = server.EntMan.SpawnEntity("SCMVehicleBuggy", new EntityCoordinates(map.Grid, 0.5f, 0.5f));
-            server.EntMan.SpawnEntity("RailingCornerSmall", new EntityCoordinates(map.Grid, 2.5f, 0.5f));
+            buggy = server.EntMan.SpawnAttachedTo("SCMVehicleBuggy", new EntityCoordinates(map.Grid, 0.5f, 0.5f));
+            server.EntMan.SpawnAttachedTo("RailingCornerSmall", new EntityCoordinates(map.Grid, 2.5f, 0.5f));
             Assert.That(buckle.TryBuckle(driver, driver, buggy), Is.True);
         });
 
@@ -829,7 +829,7 @@ public sealed class VehicleClientTests
                 for (var x = 4; x <= 20; x++)
                     server.System<SharedMapSystem>().SetTile(map.Grid, map.Grid.Comp, new Vector2i(x, 0), map.Tile.Tile);
 
-                var wall = server.EntMan.SpawnEntity("WallSolid", new EntityCoordinates(map.Grid, 19.5f, 0.5f));
+                var wall = server.EntMan.SpawnAttachedTo("WallSolid", new EntityCoordinates(map.Grid, 19.5f, 0.5f));
                 obstacle = server.EntMan.GetNetEntity(wall);
             });
             await pair.RunTicksSync(15);
@@ -837,7 +837,7 @@ public sealed class VehicleClientTests
 
             await server.WaitAssertion(() =>
             {
-                var car = server.EntMan.SpawnEntity("SCMVehicleBuggy", new EntityCoordinates(map.Grid, 0.5f, 0.5f));
+                var car = server.EntMan.SpawnAttachedTo("SCMVehicleBuggy", new EntityCoordinates(map.Grid, 0.5f, 0.5f));
                 Assert.That(server.System<SharedBuckleSystem>().TryBuckle(driver, driver, car), Is.True);
                 var camera = server.System<Content.Shared.Movement.Systems.SharedContentEyeSystem>();
                 camera.ResetZoom(driver);
@@ -875,7 +875,7 @@ public sealed class VehicleClientTests
         await server.WaitPost(() =>
         {
             var coords = server.EntMan.GetComponent<TransformComponent>(player).Coordinates;
-            tank = server.EntMan.SpawnEntity(proto, coords.Offset(new Vector2(1.5f, 0f)));
+            tank = server.EntMan.SpawnAttachedTo(proto, coords.Offset(new Vector2(1.5f, 0f)));
         });
         var net = server.EntMan.GetNetEntity(tank);
         foreach (var enabled in new[] { true, false })
@@ -910,7 +910,7 @@ public sealed class VehicleClientTests
         await server.WaitPost(() =>
         {
             var coords = server.EntMan.GetComponent<TransformComponent>(player).Coordinates;
-            buggy = server.EntMan.SpawnEntity("SCMVehicleBuggy", coords.Offset(Vector2.UnitX));
+            buggy = server.EntMan.SpawnAttachedTo("SCMVehicleBuggy", coords.Offset(Vector2.UnitX));
         });
 
         foreach (var enabled in new[] { true, false, true })
@@ -961,7 +961,7 @@ public sealed class VehicleClientTests
         await client.WaitAssertion(() =>
         {
             var sprites = entMan.System<SpriteSystem>();
-            var vehicle = entMan.SpawnEntity(proto, MapCoordinates.Nullspace);
+            var vehicle = entMan.Spawn(proto, MapCoordinates.Nullspace); // SCM
             var sprite = entMan.GetComponent<SpriteComponent>(vehicle);
             Assert.DoesNotThrow(() => sprites.GetLocalBounds((vehicle, sprite)));
             Assert.That(sprite.NoRotation, Is.True);
@@ -989,7 +989,7 @@ public sealed class VehicleClientTests
             for (var x = -3; x <= 3; x++)
             for (var y = -8; y < 0; y++)
                 server.System<SharedMapSystem>().SetTile(map.Grid, new Vector2i(x, y), sea);
-            car = entities.SpawnEntity("SCMVehicleBuggy", new EntityCoordinates(map.Grid, 0.5f, 0.5f));
+            car = entities.SpawnAttachedTo("SCMVehicleBuggy", new EntityCoordinates(map.Grid, 0.5f, 0.5f));
             Assert.That(server.System<SharedBuckleSystem>().TryBuckle(driver, driver, car));
         });
         await pair.RunTicksSync(12);
@@ -1048,7 +1048,7 @@ public sealed class VehicleClientTests
         NetEntity netBike = default;
         await server.WaitAssertion(() =>
         {
-            bike = entMan.SpawnEntity("VehicleSCMHoverbike", entMan.GetComponent<TransformComponent>(player).Coordinates);
+            bike = entMan.SpawnAttachedTo("VehicleSCMHoverbike", entMan.GetComponent<TransformComponent>(player).Coordinates); // SCM
             netBike = entMan.GetNetEntity(bike);
             var slots = entMan.GetComponent<StrapSlotsComponent>(bike);
             slots.Requested[player] = 0;
@@ -1112,11 +1112,11 @@ public sealed class VehicleClientTests
                 maps.SetTile(map.Grid, map.Grid.Comp, new Vector2i(x, y), map.Tile.Tile);
 
             var start = new EntityCoordinates(map.Grid, 0.5f, 0.5f);
-            car = entities.SpawnEntity(vehicle, start);
+            car = entities.SpawnAttachedTo(vehicle, start);
             var buckle = server.System<SharedBuckleSystem>();
             if (!driving)
             {
-                var driver = entities.SpawnEntity("MobHuman", start);
+                var driver = entities.SpawnAttachedTo("MobHuman", start);
                 Assert.That(buckle.TryBuckle(driver, driver, car));
             }
             if (role == "spectator")
@@ -1128,7 +1128,7 @@ public sealed class VehicleClientTests
             for (var i = 0; i < obstacles.Length; i++)
             {
                 var coords = new EntityCoordinates(map.Grid, 0.5f, firstY - i * 2);
-                var obstacle = entities.SpawnEntity(prototype, coords);
+                var obstacle = entities.SpawnAttachedTo(prototype, coords);
                 if (railing)
                     entities.EnsureComponent<GodmodeComponent>(obstacle);
                 obstacles[i] = entities.GetNetEntity(obstacle);
@@ -1201,9 +1201,9 @@ public sealed class VehicleClientTests
         await server.WaitAssertion(() =>
         {
             var grid = pair.TestMap!.Grid;
-            car = entities.SpawnEntity("SCMVehicleHumvee", new EntityCoordinates(grid, 0.5f, -1.5f));
+            car = entities.SpawnAttachedTo("SCMVehicleHumvee", new EntityCoordinates(grid, 0.5f, -1.5f));
             Assert.That(server.System<SharedBuckleSystem>().TryBuckle(rider, rider, car));
-            npc = entities.SpawnEntity("MobSyndicateNavalCaptainVoid", new EntityCoordinates(grid, 0.5f, 2.5f));
+            npc = entities.SpawnAttachedTo("MobSyndicateNavalCaptainVoid", new EntityCoordinates(grid, 0.5f, 2.5f));
             server.System<Content.Server.NPC.Systems.NPCSystem>().WakeNPC(npc);
             var combat = server.System<Content.Server.NPC.Systems.NPCCombatSystem>();
             var guns = server.System<SharedGunSystem>();
@@ -1222,7 +1222,7 @@ public sealed class VehicleClientTests
             Assert.That(Vector2.Distance(combat.VehicleAimPoint(rider, gun, 20f, Vector2.Zero, across * 4f), point),
                 Is.LessThan(0.001f));
             physics.SetLinearVelocity(car, Vector2.Zero);
-            var wall = entities.SpawnEntity("WallSolid", new EntityCoordinates(grid, 0.5f, 0.5f));
+            var wall = entities.SpawnAttachedTo("WallSolid", new EntityCoordinates(grid, 0.5f, 0.5f));
             Assert.That(combat.InRangeGoodTarget((gun, component), npc, rider, 8f, 0f), Is.False);
             entities.DeleteEntity(wall);
         });
@@ -1243,7 +1243,7 @@ public sealed class VehicleClientTests
         EntityUid tank = default;
         await server.WaitAssertion(() =>
         {
-            tank = entities.SpawnEntity("SCMVehicleTank", entities.GetComponent<TransformComponent>(driver).Coordinates);
+            tank = entities.SpawnAttachedTo("SCMVehicleTank", entities.GetComponent<TransformComponent>(driver).Coordinates);
             Assert.That(server.System<SharedBuckleSystem>().TryBuckle(driver, driver, tank));
             var engine = entities.GetComponent<VehicleEngineComponent>(tank);
             engine.EngineOn = true;
@@ -1298,10 +1298,10 @@ public sealed class VehicleClientTests
         const float itemY = -0.75f;
         await server.WaitAssertion(() =>
         {
-            car = entities.SpawnEntity("SCMVehicleSport", new EntityCoordinates(map.Grid, 0.5f, 1.5f));
+            car = entities.SpawnAttachedTo("SCMVehicleSport", new EntityCoordinates(map.Grid, 0.5f, 1.5f));
             Assert.That(server.System<SharedBuckleSystem>().TryBuckle(driver, driver, car));
-            resting = entities.SpawnEntity("Crowbar", new EntityCoordinates(map.Grid, 0.12f, itemY));
-            sliding = entities.SpawnEntity("Crowbar", new EntityCoordinates(map.Grid, 0.88f, itemY));
+            resting = entities.SpawnAttachedTo("Crowbar", new EntityCoordinates(map.Grid, 0.12f, itemY));
+            sliding = entities.SpawnAttachedTo("Crowbar", new EntityCoordinates(map.Grid, 0.88f, itemY));
             // Спящий предмет с CollisionWake сам отключил бы столкновения до наезда.
             entities.RemoveComponent<CollisionWakeComponent>(resting);
         });
@@ -1352,7 +1352,7 @@ public sealed class VehicleClientTests
         var car = EntityUid.Invalid;
         await server.WaitAssertion(() =>
         {
-            car = entities.SpawnEntity(proto, entities.GetComponent<TransformComponent>(driver).Coordinates);
+            car = entities.SpawnAttachedTo(proto, entities.GetComponent<TransformComponent>(driver).Coordinates);
             Assert.That(server.System<SharedBuckleSystem>().TryBuckle(driver, driver, car));
         });
 
@@ -1423,7 +1423,7 @@ public sealed class VehicleClientTests
         var car = EntityUid.Invalid;
         await server.WaitPost(() =>
         {
-            car = entities.SpawnEntity("VehicleSCMJanicart", entities.GetComponent<TransformComponent>(player).Coordinates);
+            car = entities.SpawnAttachedTo("VehicleSCMJanicart", entities.GetComponent<TransformComponent>(player).Coordinates);
             var engine = entities.GetComponent<VehicleEngineComponent>(car);
             engine.EngineOn = true;
             engine.ReadyAt = server.Timing.CurTime;
@@ -1459,7 +1459,7 @@ public sealed class VehicleClientTests
     [TestCase("SCMVehicleBuggyOneMan", "MuzzleFlashEffect", 5.5f, 13f)]
     // M34A2 едет на запад и стреляет на восток. Опора (6, 10), срез в 88 пикселях от оси.
     [TestCase("SCMVehicleTankLongstreetOneMan", "MuzzleFlashEffect", 94f, 10f)]
-    [TestCase("SCMVehicleTankTyphoonAceOneMan", "MuzzleFlashEffect", 88f, 10f)]
+    [TestCase("SCMVehicleTankTyphoonAceOneMan", "MuzzleFlashEffect", 88f, 5.5f)]
     [TestCase("SCMVehicleTankSSP2BastionRailgunOneMan", "MuzzleFlashEffect", 94f, 10f)]
     public async Task MovingTurretFiresFromVisibleBarrel(string prototype, string flashId, float barrelX, float barrelY)
     {
@@ -1469,6 +1469,15 @@ public sealed class VehicleClientTests
         // Опережение корпуса на экране водителя превышает старую отсечку в два тайла.
         var hoverTank = prototype.StartsWith("SCMVehicleTank");
         var ringOffset = barrelX - 88f;
+        Vector2 ExpectedPivot(Angle rotation)
+        {
+            if (prototype != "SCMVehicleTankTyphoonAceOneMan")
+                return rotation.RotateVec(Vector2.UnitY * ringOffset) + Vector2.UnitY * barrelY;
+
+            var frame = VehicleTurretSystem.GetSpriteDirection(rotation, SpriteComponent.DirectionBias);
+            return (rotation - frame.ToAngle()).RotateVec(Vector2.UnitY * barrelY);
+        }
+
         var bias = hoverTank ? 0.24f : 0.12f;
         await client.WaitPost(() => client.CfgMan.SetCVar(Robust.Shared.CVars.NetPredictLagBias, bias));
         var em = server.EntMan;
@@ -1486,11 +1495,11 @@ public sealed class VehicleClientTests
                 server.System<SharedMapSystem>().SetTile(map.Grid, map.Grid.Comp, new Vector2i(x, y), map.Tile.Tile);
 
             var coords = em.GetComponent<TransformComponent>(driver).Coordinates;
-            car = em.SpawnEntity(prototype, coords);
+            car = em.SpawnAttachedTo(prototype, coords);
             if (prototype == "SCMVehicleBuggyOneMan")
             {
                 var slots = server.System<Robust.Shared.Containers.SharedContainerSystem>();
-                Assert.That(slots.Insert(em.SpawnEntity("SCMBuggyTurretGunnery", coords), slots.GetContainer(car, "turret")));
+                Assert.That(slots.Insert(em.SpawnAttachedTo("SCMBuggyTurretGunnery", coords), slots.GetContainer(car, "turret")));
             }
 
             em.GetComponent<StrapSlotsComponent>(car).Requested[driver] = 0;
@@ -1593,8 +1602,8 @@ public sealed class VehicleClientTests
                     {
                         var hull = ce.GetComponent<SpriteComponent>(vehicle);
                         Assert.That(hull.Offset.Length(), Is.InRange(0.001f, 0.249f));
-                        var pivot = (Vector2.UnitY * ringOffset + Angle.FromDegrees(-46).RotateVec(Vector2.UnitY * 10f)) /
-                                    VehicleTurretSystem.PixelsPerMeter;
+                        var rotation = Angle.FromDegrees(46);
+                        var pivot = (-rotation).RotateVec(ExpectedPivot(rotation)) / VehicleTurretSystem.PixelsPerMeter;
                         var visual = ce.GetComponent<TransformComponent>(rotated.EntityId);
                         Assert.That(Vector2.Distance(visual.LocalPosition, pivot + hull.Offset), Is.LessThan(0.001f));
                     }
@@ -1625,7 +1634,7 @@ public sealed class VehicleClientTests
                     Assert.That(hull.Offset.Length(), Is.LessThan(0.001f));
                     Assert.That(visuals.TryGetVisualMuzzle(vehicle, gun!.Value, out var muzzle));
                     var pivot = ce.GetComponent<TransformComponent>(muzzle.EntityId).LocalPosition;
-                    var expected = rotation.RotateVec(Vector2.UnitY * ringOffset) + Vector2.UnitY * 10f;
+                    var expected = ExpectedPivot(rotation);
                     Assert.That(Vector2.Distance(rotation.RotateVec(pivot) * 32f, expected), Is.LessThan(0.001f));
                     Assert.That(Vector2.Distance(muzzle.Position, -Vector2.UnitY * 2.75f), Is.LessThan(0.001f));
                 }
@@ -1675,7 +1684,7 @@ public sealed class VehicleClientTests
         var map = await pair.CreateTestMap();
         await server.WaitAssertion(() =>
         {
-            var platform = em.SpawnEntity("SCMVehicleTankPlatformOneMan", map.GridCoords);
+            var platform = em.SpawnAttachedTo("SCMVehicleTankPlatformOneMan", map.GridCoords);
             Assert.That(em.GetComponent<StrapSlotsComponent>(platform).Offsets, Has.Count.EqualTo(8));
             Assert.That(em.GetComponent<VehicleSeatsComponent>(platform).GunnerSeat, Is.EqualTo(-1));
             Assert.That(em.GetComponent<VehicleSeatsComponent>(platform).DriverIsGunner, Is.True);
@@ -1685,14 +1694,14 @@ public sealed class VehicleClientTests
             Assert.That(mounts.GetSlotItem(platform, "support"), Is.Null);
             em.DeleteEntity(platform);
 
-            var light = em.SpawnEntity("SCMVehicleTankFV150H", map.GridCoords);
+            var light = em.SpawnAttachedTo("SCMVehicleTankFV150H", map.GridCoords);
             var containers = server.System<Robust.Shared.Containers.SharedContainerSystem>();
             Assert.That(containers.HasContainer(light, "wheel", null), Is.False);
             Assert.That(mounts.EnumerateSlots(light).Any(m => m.Slot.Type == HardpointType.Wheel), Is.False);
             Assert.That(mounts.HasRequiredWheels(light));
             var lightTurret = mounts.GetSlotItem(light, "turret")!.Value;
             Assert.That(State(lightTurret, "turret-cannon"), Is.EqualTo("heavy_autocannon_0"));
-            Assert.That(containers.Insert(em.SpawnEntity("SCMTankTWEPlow", map.GridCoords), containers.GetContainer(light, "support")));
+            Assert.That(containers.Insert(em.SpawnAttachedTo("SCMTankTWEPlow", map.GridCoords), containers.GetContainer(light, "support")));
             var mover = em.GetComponent<GridVehicleMoverComponent>(light);
             Assert.That(mover.ModuleSpeedMultiplier, Is.EqualTo(0.7f));
             var hover = em.GetComponent<HoverVehicleComponent>(light);
@@ -1715,7 +1724,7 @@ public sealed class VehicleClientTests
             foreach (var oneMan in new[] { false, true })
             {
                 var id = "SCMVehicleTank" + suffix + (oneMan ? "OneMan" : "");
-                var hull = em.SpawnEntity(id, map.GridCoords);
+                var hull = em.SpawnAttachedTo(id, map.GridCoords);
                 var bastion = suffix.StartsWith("SSP2Bastion");
                 Assert.That(em.GetComponent<VehicleSeatsComponent>(hull).DriverIsGunner, Is.EqualTo(oneMan), id);
                 Assert.That(em.HasComponent<PersonalShieldComponent>(hull), id);
@@ -1744,9 +1753,9 @@ public sealed class VehicleClientTests
         await server.WaitAssertion(() =>
         {
             var coords = em.GetComponent<TransformComponent>(driver).Coordinates;
-            tank = em.SpawnEntity("SCMVehicleTankSSP2BastionOneMan", coords);
-            Assert.That(containers.Insert(em.SpawnEntity("SCMTankArmorReactive", coords), containers.GetContainer(tank, "armor")));
-            Assert.That(containers.Insert(em.SpawnEntity("SCMSSP2Smoke", coords), containers.GetContainer(tank, "support")));
+            tank = em.SpawnAttachedTo("SCMVehicleTankSSP2BastionOneMan", coords);
+            Assert.That(containers.Insert(em.SpawnAttachedTo("SCMTankArmorReactive", coords), containers.GetContainer(tank, "armor")));
+            Assert.That(containers.Insert(em.SpawnAttachedTo("SCMSSP2Smoke", coords), containers.GetContainer(tank, "support")));
             var paint = em.GetComponent<VehiclePaintComponent>(tank);
             paint.Tint = Color.Red;
             em.Dirty(tank, paint);
@@ -1804,7 +1813,7 @@ public sealed class VehicleClientTests
         await server.WaitAssertion(() =>
         {
             server.System<SharedTransformSystem>().SetLocalRotation(map.Grid, turn);
-            tank = em.SpawnEntity("SCMVehicleTankLongstreetOneMan", em.GetComponent<TransformComponent>(driver).Coordinates);
+            tank = em.SpawnAttachedTo("SCMVehicleTankLongstreetOneMan", em.GetComponent<TransformComponent>(driver).Coordinates);
             var paint = em.GetComponent<VehiclePaintComponent>(tank);
             paint.Tint = Color.Red;
             em.Dirty(tank, paint);
@@ -1872,7 +1881,7 @@ public sealed class VehicleClientTests
         await server.WaitPost(() =>
         {
             var coords = server.EntMan.GetComponent<TransformComponent>(player).Coordinates;
-            vehicle = server.EntMan.SpawnEntity(prototype, coords.Offset(new Vector2(1.5f, 0f)));
+            vehicle = server.EntMan.SpawnAttachedTo(prototype, coords.Offset(new Vector2(1.5f, 0f)));
         });
         var net = server.EntMan.GetNetEntity(vehicle);
         await pair.RunTicksSync(12);
@@ -1941,7 +1950,7 @@ public sealed class VehicleClientTests
 
             // -- Сущность игрока в пуле может остаться призраком или с камерой, повёрнутой под прежний грид
             var session = server.ResolveDependency<IPlayerManager>().Sessions.Single();
-            rider = entities.SpawnEntity("MobHuman", map.GridCoords.Offset(new Vector2(0.5f, 0.5f)));
+            rider = entities.SpawnAttachedTo("MobHuman", map.GridCoords.Offset(new Vector2(0.5f, 0.5f))); // SCM
             Assert.That(minds.TryGetMind(session.UserId, out var mindId, out var mind), Is.True);
             minds.TransferTo(mindId!.Value, rider, mind: mind);
         });

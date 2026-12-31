@@ -23,9 +23,9 @@ public sealed class SafetyDepositBlockTest
 
         await server.WaitAssertion(() =>
         {
-            var box = entities.SpawnEntity("SafetyDepositBoxLarge", map.GridCoords);
-            var crowbar = entities.SpawnEntity("Crowbar", map.GridCoords);
-            var artifact = entities.SpawnEntity("ComplexXenoArtifactItem", map.GridCoords);
+            var box = entities.SpawnAttachedTo("SafetyDepositBoxLarge", map.GridCoords);
+            var crowbar = entities.SpawnAttachedTo("Crowbar", map.GridCoords);
+            var artifact = entities.SpawnAttachedTo("ComplexXenoArtifactItem", map.GridCoords);
             var items = entities.GetComponent<StorageComponent>(box).Container.ContainedEntities;
 
             Assert.That(storage.Insert(box, crowbar, out _, playSound: false), Is.True);
@@ -56,9 +56,11 @@ public sealed class SafetyDepositBlockTest
 
         await server.WaitAssertion(() =>
         {
-            var box = entities.SpawnEntity("SafetyDepositBoxLarge", map.GridCoords);
-            var first = entities.SpawnEntity("EnergySword", map.GridCoords);
-            var second = entities.SpawnEntity("EnergySword", map.GridCoords);
+            // SCM-start
+            var box = entities.SpawnAttachedTo("SafetyDepositBoxLarge", map.GridCoords);
+            var first = entities.SpawnAttachedTo("EnergySword", map.GridCoords);
+            var second = entities.SpawnAttachedTo("EnergySword", map.GridCoords);
+            // SCM-end
             var deposit = entities.GetComponent<SafetyDepositBoxComponent>(box);
             var blacklist = entities.GetComponent<StorageComponent>(box).Blacklist;
 

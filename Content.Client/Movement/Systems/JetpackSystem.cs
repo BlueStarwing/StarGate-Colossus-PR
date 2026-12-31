@@ -180,7 +180,7 @@ public sealed partial class JetpackSystem : SharedJetpackSystem
         }
 
         // SCM-start
-        var puff = Spawn("JetpackEffect", coordinates);
+        var puff = SpawnAttachedTo("JetpackEffect", coordinates);
         _sprite.SetRotation(puff, _random.NextAngle());
         _sprite.LayerSetColor(puff, "SCMMist", tint.WithAlpha(0.2f));
         _sprite.LayerSetColor(puff, "SCMCrystals", tint);

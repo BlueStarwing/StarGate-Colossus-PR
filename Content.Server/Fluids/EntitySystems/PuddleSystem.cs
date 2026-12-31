@@ -323,7 +323,7 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
                 continue;
 
             if (!HasAzurimCrystal(tile, grid))
-                Spawn(amount >= MediumCrystalAmount ? "CrystalMonolithicBlueMedium" : "CrystalMonolithicBlue", _turf.GetTileCenter(tile));
+                SpawnAttachedTo(amount >= MediumCrystalAmount ? "CrystalMonolithicBlueMedium" : "CrystalMonolithicBlue", _turf.GetTileCenter(tile));
         }
     }
 
@@ -834,7 +834,7 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
         }
 
         var coords = _map.GridTileToLocal(gridId, mapGrid, tileRef.GridIndices);
-        puddleUid = Spawn("Puddle", coords);
+        puddleUid = SpawnAttachedTo("Puddle", coords); // SCM
         EnsureComp<PuddleComponent>(puddleUid);
         if (TryAddSolution(puddleUid, solution, sound))
         {

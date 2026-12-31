@@ -3,6 +3,7 @@ using Content.Server.Atmos.Reactions;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Atmos.Reactions;
+using Content.Shared.Doors.Components; // SCM
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Utility;
@@ -17,6 +18,7 @@ public sealed partial class AtmosphereSystem
         SubscribeLocalEvent<GridAtmosphereComponent, ComponentStartup>(OnGridAtmosphereStartup);
         SubscribeLocalEvent<GridAtmosphereComponent, ComponentRemove>(OnAtmosphereRemove);
         SubscribeLocalEvent<GridAtmosphereComponent, GridSplitEvent>(OnGridSplit);
+        SubscribeLocalEvent<DoorComponent, AirtightChanged>(OnPlanetDoorOpened); // SCM
 
         #region Atmos API Subscriptions
 
@@ -163,11 +165,18 @@ public sealed partial class AtmosphereSystem
     private void UpdateAdjacentTiles(
         Entity<GridAtmosphereComponent, GasTileOverlayComponent, MapGridComponent, TransformComponent> ent,
         TileAtmosphere tile,
-        bool activate = false)
+        bool activate = false,
+        bool openingDoor = false) // SCM
     {
         var uid = ent.Owner;
         var atmos = ent.Comp1;
         var blockedDirs = tile.AirtightData.BlockedDirections;
+        // SCM-start
+        // A seal may change between the data and adjacency passes of a paused run.
+        var recheck = openingDoor || (atmos.ProcessingPaused && atmos.State == AtmosphereProcessingState.Revalidate);
+        if (!openingDoor && recheck && atmos.InvalidatedCoords.Contains(tile.GridIndices))
+            blockedDirs |= GetAirtightData(uid, ent.Comp3, tile.GridIndices).BlockedDirections;
+        // SCM-end
         if (activate)
             AddActiveTile(atmos, tile);
 
@@ -190,6 +199,11 @@ public sealed partial class AtmosphereSystem
             }
 
             var adjBlockDirs = adjacent.AirtightData.BlockedDirections;
+            // SCM-start
+            // A neighbouring door may have closed since the last revalidation.
+            if (recheck && atmos.InvalidatedCoords.Contains(adjacentIndices))
+                adjBlockDirs |= GetAirtightData(uid, ent.Comp3, adjacentIndices).BlockedDirections;
+            // SCM-end
             if (activate)
                 AddActiveTile(atmos, adjacent);
 
@@ -265,31 +279,56 @@ public sealed partial class AtmosphereSystem
     }
 
     // SCM-start
+    private readonly Queue<TileAtmosphere> _shuntQueue = new();
+    private readonly List<GasMixture> _shuntOutlets = new();
+
+    private static bool NeedsVolumeShunt(TileAtmosphere tile) =>
+        !tile.MapAtmosphere && tile.Air != null &&
+        tile.AirtightData is { BlockedDirections: AtmosDirection.All, NoAirWhenBlocked: true };
+
     private void ShuntTileVolume(TileAtmosphere tile)
     {
-        DebugTools.AssertNotNull(tile.Air);
+        // Adjacent doors closing together displace a single connected volume. Clearing
+        // each cell on discovery prevents a second visit, even for a loop of doors.
+        var air = tile.Air!;
+        ClearTileVolume(tile);
+        if (air.Immutable || tile.AdjacentBits == AtmosDirection.Invalid)
+            return;
 
-        var count = 0;
-        foreach (var adj in tile.AdjacentTiles)
+        _shuntQueue.Enqueue(tile);
+        while (_shuntQueue.TryDequeue(out var current))
         {
-            if (adj?.Air != null)
-                count++;
-        }
-
-        // Saved maps keep the map's immutable air on some wall tiles. It isn't the tile's own gas, so it's dropped, not shared.
-        if (count > 0 && tile.Air is { Immutable: false })
-        {
-            var mix = tile.Air.RemoveRatio(1f / count);
-
-            foreach (var adj in tile.AdjacentTiles)
+            foreach (var adjacent in current.AdjacentTiles)
             {
-                if (adj?.Air == null)
+                if (adjacent?.Air is not { } neighbour)
                     continue;
 
-                Merge(adj.Air, mix);
+                if (!NeedsVolumeShunt(adjacent))
+                {
+                    _shuntOutlets.Add(neighbour);
+                    continue;
+                }
+
+                ClearTileVolume(adjacent);
+                if (neighbour.Immutable)
+                    continue;
+
+                Merge(air, neighbour);
+                _shuntQueue.Enqueue(adjacent);
             }
         }
 
+        if (_shuntOutlets.Count == 0)
+            return;
+
+        var share = air.RemoveRatio(1f / _shuntOutlets.Count);
+        foreach (var outlet in _shuntOutlets)
+            Merge(outlet, share);
+        _shuntOutlets.Clear();
+    }
+
+    private static void ClearTileVolume(TileAtmosphere tile)
+    {
         tile.Air = null;
         tile.AirArchived = null;
         tile.ArchivedCycle = 0;

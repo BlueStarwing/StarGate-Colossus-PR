@@ -101,14 +101,14 @@ public sealed partial class BitrunSystem
         const int wallsPerTick = 6;
         for (var i = 0; i < walls.Count; i++)
         {
-            var wall = Spawn("SCMBitrunWall", walls[i]);
+            var wall = SpawnAttachedTo("SCMBitrunWall", walls[i]); // SCM
             _arenaPvs.LimitDeletionToMap(wall, run.Map);
             if ((i + 1) % wallsPerTick == 0)
                 yield return true;
         }
 
-        run.Receiver = Spawn("SCMBitrunReceiver", receiver);
-        run.Module = Spawn("SCMBitrunModule", run.ModuleSpawn);
+        run.Receiver = SpawnAttachedTo("SCMBitrunReceiver", receiver); // SCM
+        run.Module = SpawnAttachedTo("SCMBitrunModule", run.ModuleSpawn); // SCM
         _arenaInit.Queue(run.Map);
         while (_arenaInit.IsPending(run.Map))
             yield return true;

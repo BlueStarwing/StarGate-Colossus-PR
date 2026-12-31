@@ -66,10 +66,10 @@ namespace Content.IntegrationTests.Tests.Utility
             await server.WaitAssertion(() =>
             {
                 var entities = server.EntMan;
-                var fryer = entities.SpawnEntity("KitchenDeepFryer", map.MapCoords);
+                var fryer = entities.Spawn("KitchenDeepFryer", map.MapCoords);
                 var blacklist = entities.GetComponent<DeepFryerComponent>(fryer).Blacklist;
                 var sys = server.System<EntityWhitelistSystem>();
-                bool Blocked(string id) => sys.IsBlacklistPass(blacklist, entities.SpawnEntity(id, map.MapCoords));
+                bool Blocked(string id) => sys.IsBlacklistPass(blacklist, entities.Spawn(id, map.MapCoords));
                 Assert.That(Blocked("SpaceCash"), Is.True);
                 Assert.That(Blocked("WebCocoon"), Is.True);
                 Assert.That(Blocked("Handcuffs"), Is.False);
@@ -92,11 +92,15 @@ namespace Content.IntegrationTests.Tests.Utility
 
             await server.WaitAssertion(() =>
             {
-                var validComponent = sEntities.SpawnEntity("ValidComponentDummy", mapCoordinates);
-                var WhitelistTestValidTag = sEntities.SpawnEntity("WhitelistTestValidTagDummy", mapCoordinates);
+                // SCM-start
+                var validComponent = sEntities.Spawn("ValidComponentDummy", mapCoordinates);
+                var WhitelistTestValidTag = sEntities.Spawn("WhitelistTestValidTagDummy", mapCoordinates);
+                // SCM-end
 
-                var invalidComponent = sEntities.SpawnEntity("InvalidComponentDummy", mapCoordinates);
-                var WhitelistTestInvalidTag = sEntities.SpawnEntity("WhitelistTestInvalidTagDummy", mapCoordinates);
+                // SCM-start
+                var invalidComponent = sEntities.Spawn("InvalidComponentDummy", mapCoordinates);
+                var WhitelistTestInvalidTag = sEntities.Spawn("WhitelistTestInvalidTagDummy", mapCoordinates);
+                // SCM-end
 
                 // Test instantiated on its own
                 var whitelistInst = new EntityWhitelist
@@ -115,7 +119,7 @@ namespace Content.IntegrationTests.Tests.Utility
                 });
 
                 // Test from serialized
-                var dummy = sEntities.SpawnEntity("WhitelistDummy", mapCoordinates);
+                var dummy = sEntities.Spawn("WhitelistDummy", mapCoordinates); // SCM
                 var whitelistSer = sEntities.GetComponent<ItemSlotsComponent>(dummy).Slots.Values.First().Whitelist;
                 Assert.That(whitelistSer, Is.Not.Null);
 

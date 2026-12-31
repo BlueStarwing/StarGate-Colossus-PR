@@ -570,7 +570,7 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
                     }
                     else
                     {
-                        var structure = _entManager.SpawnEntity(faction.Configs["DefenseStructure"], position);
+                        var structure = _entManager.SpawnAttachedTo(faction.Configs["DefenseStructure"], position);
                         _entManager.AddComponent<SalvageStructureComponent>(structure);
                         _entManager.EnsureComponent<SalvageStructureExpeditionComponent>(mapUid).Structures.Add(structure);
                     }

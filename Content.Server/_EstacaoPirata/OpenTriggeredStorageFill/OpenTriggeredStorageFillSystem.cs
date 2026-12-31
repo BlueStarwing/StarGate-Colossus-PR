@@ -45,7 +45,7 @@ public sealed partial class OpenTriggeredStorageFillSystem : EntitySystem
         {
             DebugTools.Assert(!_prototype.Index<EntityPrototype>(item)
                 .HasComponent(typeof(RandomSpawnerComponent)));
-            var ent = Spawn(item, coordinates);
+            var ent = SpawnAttachedTo(item, coordinates); // SCM
 
             if (!TryComp<ItemComponent>(ent, out var itemComp))
             {

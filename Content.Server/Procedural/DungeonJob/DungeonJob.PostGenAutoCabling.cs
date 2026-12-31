@@ -184,7 +184,7 @@ public sealed partial class DungeonJob
             if (found)
                 continue;
 
-            _entManager.SpawnEntity(ent, _maps.GridTileToLocal(_gridUid, _grid, tile));
+            _entManager.SpawnAttachedTo(ent, _maps.GridTileToLocal(_gridUid, _grid, tile)); // SCM
             // SCM-start
             if (_expedition && ++spawned % 8 == 0)
                 await SuspendDungeon();

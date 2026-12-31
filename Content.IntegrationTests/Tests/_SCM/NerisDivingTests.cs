@@ -63,15 +63,17 @@ public sealed class NerisDivingTests
             entities.EnsureComponent<WGSwimBelowComponent>(grid);
             maps.SetTile(grid, Vector2i.Zero, new Tile(tiles["WGChannelBed"].TileId));
             var coords = maps.GridTileToLocal(grid, grid.Comp, Vector2i.Zero);
-            diver = entities.SpawnEntity(species, coords);
+            diver = entities.SpawnAttachedTo(species, coords); // SCM
             if (species == "MobFeroxi")
                 Assert.That(server.System<WGLiquidSystem>().SwimmingModifiers(diver), Is.EqualTo((1.15f, 0.5f)));
             if (!useTank)
                 return;
 
             var inventory = server.System<InventorySystem>();
-            var mask = entities.SpawnEntity("ClothingMaskBreath", coords);
-            var tank = entities.SpawnEntity("EmergencyOxygenTankFilled", coords);
+            // SCM-start
+            var mask = entities.SpawnAttachedTo("ClothingMaskBreath", coords);
+            var tank = entities.SpawnAttachedTo("EmergencyOxygenTankFilled", coords);
+            // SCM-end
             Assert.That(inventory.TryEquip(diver, mask, "mask", silent: true, force: true), Is.True);
             Assert.That(inventory.TryEquip(diver, tank, "belt", silent: true, force: true), Is.True);
             Assert.That(server.System<InternalsSystem>().ToggleInternals(diver, diver, force: true), Is.True);
@@ -144,7 +146,7 @@ public sealed class NerisDivingTests
                 var center = maps.GridTileToLocal(ground, grid, origin);
                 var deep = center.Position + new Vector2(0.25f, 0f);
                 var east = origin + new Vector2i(1, 0);
-                var buggy = em.SpawnEntity("SCMVehicleBuggy", center);
+                var buggy = em.SpawnAttachedTo("SCMVehicleBuggy", center);
                 var xf = em.GetComponent<TransformComponent>(buggy);
                 var mover = em.GetComponent<GridVehicleMoverComponent>(buggy);
                 var footprint = new List<Vector2i>();
@@ -156,7 +158,7 @@ public sealed class NerisDivingTests
                 ocean.Update(0f);
                 Assert.That(xf.MapUid, Is.EqualTo(ground), "The left wheels are still on the reef.");
 
-                var wall = em.SpawnEntity("WallReinforced", maps.GridTileToLocal(below, bed, east));
+                var wall = em.SpawnAttachedTo("WallReinforced", maps.GridTileToLocal(below, bed, east));
                 xform.SetLocalPosition(buggy, deep, xf);
                 ocean.Update(0f);
                 Assert.That(xf.MapUid, Is.EqualTo(ground), "The right side would land in a wall.");
@@ -171,7 +173,7 @@ public sealed class NerisDivingTests
                 Assert.That(mover.ImpactVelocity, Is.EqualTo(Vector2.Zero));
                 Assert.That(em.GetComponent<VehicleEngineComponent>(buggy).EngineOn, Is.False);
 
-                wall = em.SpawnEntity("WallReinforced", maps.GridTileToLocal(ground, grid, east));
+                wall = em.SpawnAttachedTo("WallReinforced", maps.GridTileToLocal(ground, grid, east));
                 var safe = xf.LocalPosition;
                 xform.SetLocalPosition(buggy, center.Position, xf);
                 ocean.Update(0f);
@@ -185,7 +187,7 @@ public sealed class NerisDivingTests
                 xform.SetLocalPosition(buggy, deep, xf);
                 ocean.Update(0f);
                 Assert.That(xf.MapUid, Is.EqualTo(below));
-                var tow = em.SpawnEntity("MobHuman", new EntityCoordinates(below, center.Position - Vector2.UnitX));
+                var tow = em.SpawnAttachedTo("MobHuman", new EntityCoordinates(below, center.Position - Vector2.UnitX));
                 Assert.That(server.System<PullingSystem>().TryStartPull(tow, buggy), Is.True);
                 ocean.Update(0f);
                 Assert.That(em.GetComponent<TransformComponent>(tow).MapUid, Is.EqualTo(ground));
@@ -196,7 +198,7 @@ public sealed class NerisDivingTests
                 em.DeleteEntity(tow);
                 em.DeleteEntity(buggy);
 
-                var hover = em.SpawnEntity("VehicleSCMHoverbike", new EntityCoordinates(ground, deep));
+                var hover = em.SpawnAttachedTo("VehicleSCMHoverbike", new EntityCoordinates(ground, deep));
                 var bike = em.GetComponent<TransformComponent>(hover);
                 em.GetComponent<VehicleEngineComponent>(hover).EngineOn = true;
                 ocean.Update(0f);
@@ -207,7 +209,7 @@ public sealed class NerisDivingTests
                 ocean.Update(0f);
                 Assert.That(bike.MapUid, Is.EqualTo(below));
                 em.DeleteEntity(hover);
-                var parked = em.SpawnEntity("VehicleSCMHoverbike", new EntityCoordinates(ground, deep));
+                var parked = em.SpawnAttachedTo("VehicleSCMHoverbike", new EntityCoordinates(ground, deep));
                 ocean.Update(0f);
                 Assert.That(em.GetComponent<TransformComponent>(parked).MapUid, Is.EqualTo(below));
             });
@@ -278,8 +280,10 @@ public sealed class NerisDivingTests
             Assert.That(index, Is.Not.EqualTo(Vector2i.Zero), "No deep water found on Neris.");
             biomes.WgLoadStairsLanding((ground, biome, grid), index);
             var coords = maps.GridTileToLocal(ground, grid, index);
-            var bridge = entities.SpawnEntity("Catwalk", coords);
-            diver = entities.SpawnEntity("MobHuman", coords);
+            // SCM-start
+            var bridge = entities.SpawnAttachedTo("Catwalk", coords);
+            diver = entities.SpawnAttachedTo("MobHuman", coords);
+            // SCM-end
             server.PlayerMan.SetAttachedEntity(pair.Player!, diver);
             ocean.Update(0f);
             Assert.That(ocean.TryCross(diver, false), Is.False);
@@ -292,7 +296,7 @@ public sealed class NerisDivingTests
 
             var bed = entities.GetComponent<MapGridComponent>(below);
             biomes.WgLoadStairsLanding((below, entities.GetComponent<BiomeComponent>(below), bed), index);
-            var wall = entities.SpawnEntity("WallReinforced", maps.GridTileToLocal(below, bed, index));
+            var wall = entities.SpawnAttachedTo("WallReinforced", maps.GridTileToLocal(below, bed, index)); // SCM
             Assert.That(ocean.TryCross(diver, false), Is.False);
             entities.DeleteEntity(wall);
             Swim(false);
@@ -312,7 +316,7 @@ public sealed class NerisDivingTests
             entities.EventBus.RaiseLocalEvent(diver, ref gear);
             Assert.That(gear.Gas, Is.SameAs(supplied));
 
-            var wall = entities.SpawnEntity("WallReinforced", new EntityCoordinates(layers[0], xform.LocalPosition));
+            var wall = entities.SpawnAttachedTo("WallReinforced", new EntityCoordinates(layers[0], xform.LocalPosition)); // SCM
             Assert.That(ocean.TryCross(diver, true), Is.False);
             entities.DeleteEntity(wall);
             Swim(true);

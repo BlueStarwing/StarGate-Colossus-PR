@@ -153,6 +153,7 @@ public sealed partial class AtmosphereSystem
         atmos.CurrentRunExcitedGroups.Clear();
         atmos.InvalidatedCoords.Clear();
         atmos.CurrentRunInvalidatedTiles.Clear();
+        atmos.PendingRevalidationSeals?.Clear(); // SCM
         atmos.PossiblyDisconnectedTiles.Clear();
         atmos.Tiles.Clear();
 

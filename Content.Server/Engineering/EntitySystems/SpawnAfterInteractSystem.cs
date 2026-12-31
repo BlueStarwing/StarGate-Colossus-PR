@@ -74,7 +74,7 @@ namespace Content.Server.Engineering.EntitySystems
             }
 
             // SCM-start
-            var spawned = Spawn(component.Prototype, args.ClickLocation.SnapToGrid(grid));
+            var spawned = SpawnAttachedTo(component.Prototype, args.ClickLocation.SnapToGrid(grid));
             var spawnedEv = new SpawnedAfterInteractEvent(args.User);
             RaiseLocalEvent(spawned, ref spawnedEv);
             // SCM-end

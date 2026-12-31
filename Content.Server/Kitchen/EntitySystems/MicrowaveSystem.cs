@@ -611,7 +611,7 @@ namespace Content.Server.Kitchen.EntitySystems
 
                 if (_tag.HasTag(item, PlasticTag) && (component.CanHeat || component.CanIrradiate)) // Frontier: add && !component.DisableRuiningPlastic
                 {
-                    var junk = Spawn(component.BadRecipeEntityId, Transform(uid).Coordinates);
+                    var junk = SpawnAttachedTo(component.BadRecipeEntityId, Transform(uid).Coordinates); // SCM
                     _container.Insert(junk, component.Storage);
                     Del(item);
                     continue;
@@ -763,7 +763,7 @@ namespace Content.Server.Kitchen.EntitySystems
                         // Frontier: ResultCount - support multiple results per recipe
                         for (var r = 0; r < active.PortionedRecipe.Item1.ResultCount; r++)
                         {
-                            Spawn(active.PortionedRecipe.Item1.Result, coords);
+                            SpawnAttachedTo(active.PortionedRecipe.Item1.Result, coords); // SCM
                         }
                         // End Frontier
                     }

@@ -175,7 +175,7 @@ public abstract partial class SharedSubdermalImplantSystem : EntitySystem
     public EntityUid? AddImplant(EntityUid uid, String implantId)
     {
         var coords = Transform(uid).Coordinates;
-        var ent = Spawn(implantId, coords);
+        var ent = SpawnAttachedTo(implantId, coords); // SCM
 
         if (TryComp<SubdermalImplantComponent>(ent, out var implant))
         {
@@ -260,7 +260,7 @@ public abstract partial class SharedSubdermalImplantSystem : EntitySystem
         var relayEv = new ImplantRelayEvent<T>(args);
         foreach (var implant in implantContainer.ContainedEntities)
         {
-            if (args is HandledEntityEventArgs { Handled : true })
+            if (args is IHandleableEvent { Handled : true }) // SCM
                 return;
 
             RaiseLocalEvent(implant, relayEv);

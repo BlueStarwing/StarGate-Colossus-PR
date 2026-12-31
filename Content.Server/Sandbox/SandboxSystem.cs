@@ -153,7 +153,7 @@ namespace Content.Server.Sandbox
 
             EntityUid CreateFreshId()
             {
-                var card = Spawn("CaptainIDCard", Transform(attached).Coordinates);
+                var card = SpawnAttachedTo("CaptainIDCard", Transform(attached).Coordinates); // SCM
                 UpgradeId(card);
 
                 _idCard.TryChangeFullName(card, MetaData(attached).EntityName); // SCM

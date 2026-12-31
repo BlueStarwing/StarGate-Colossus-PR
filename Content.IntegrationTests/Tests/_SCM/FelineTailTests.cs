@@ -25,7 +25,7 @@ public sealed class FelineTailTests
         EntityUid mob = default;
         await server.WaitAssertion(() =>
         {
-            mob = server.EntMan.SpawnEntity($"Mob{species}", map.GridCoords);
+            mob = server.EntMan.SpawnAttachedTo($"Mob{species}", map.GridCoords); // SCM
             server.System<SharedHumanoidAppearanceSystem>().LoadProfile(mob, HumanoidCharacterProfile.DefaultWithSpecies(species));
             server.PlayerMan.SetAttachedEntity(pair.Player!, mob);
             Assert.That(server.EntMan.GetComponent<WaggingComponent>(mob).ActionEntity, Is.Not.Null);

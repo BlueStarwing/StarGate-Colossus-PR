@@ -36,7 +36,7 @@ public sealed partial class HitscanSpawnEntitySystem : EntitySystem
             if (TerminatingOrDeleted(hitEntity) || !TryComp(hitEntity, out TransformComponent? xform))
                 continue;
 
-            Spawn(ent.Comp.SpawnedEntity, xform.Coordinates);
+            SpawnAttachedTo(ent.Comp.SpawnedEntity, xform.Coordinates);
             // SCM-end
         }
     }

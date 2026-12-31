@@ -1,7 +1,13 @@
 ﻿namespace Content.Shared.Emoting
 {
-    public sealed class EmoteAttemptEvent : CancellableEntityEventArgs
+    // SCM-start
+    public sealed class EmoteAttemptEvent : EntityEventArgs, ICancellableEvent
     {
+        public bool Cancelled { get; set; }
+        public void Cancel() => Cancelled = true;
+        public void Uncancel() => Cancelled = false;
+        // SCM-end
+
         public EmoteAttemptEvent(EntityUid uid)
         {
             Uid = uid;

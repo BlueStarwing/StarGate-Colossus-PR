@@ -171,7 +171,8 @@ public sealed partial class ShuttleSystem
     private void UpdateUnmannedShuttles()
     {
         var now = _gameTiming.CurTime;
-        var query = AllEntityQuery<ShuttleComponent, PhysicsComponent, TransformComponent>();
+        // Do not start the unmanned timer while the shipyard is still loading a paused grid.
+        var query = EntityQueryEnumerator<ShuttleComponent, PhysicsComponent, TransformComponent>();
 
         while (query.MoveNext(out var uid, out var shuttle, out var physics, out var xform))
         {

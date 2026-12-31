@@ -120,14 +120,14 @@ public sealed partial class DungeonJob
 
                     if (flank != null && nodeDistances.Count - i <= 2)
                     {
-                        _entManager.SpawnEntities(gridPos, EntitySpawnCollection.GetSpawns(flank.Entries, random));
+                        _entManager.SpawnEntitiesAttachedTo(gridPos, EntitySpawnCollection.GetSpawns(flank.Entries, random)); // SCM
                     }
                     else
                     {
                         // Iterate neighbors and check for blockers, if so bulldoze
                         ClearDoor(dungeon, _grid, node);
 
-                        _entManager.SpawnEntities(gridPos, EntitySpawnCollection.GetSpawns(entrance.Entries, random));
+                        _entManager.SpawnEntitiesAttachedTo(gridPos, EntitySpawnCollection.GetSpawns(entrance.Entries, random)); // SCM
                     }
 
                     if (width == 0)

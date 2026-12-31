@@ -51,7 +51,7 @@ public sealed class ViperHyposprayTests : InteractionTest
         {
             Assert.That(hypo.TransferAmount, Is.EqualTo(FixedPoint2.New(20)));
             Assert.That(slots.GetItemOrNull(uid, "vial"), Is.Null);
-            Assert.That(slots.TryInsert(uid, "vial", SEntMan.SpawnEntity("Beaker", Position(uid)), SPlayer), Is.False);
+            Assert.That(slots.TryInsert(uid, "vial", SEntMan.SpawnAttachedTo("Beaker", Position(uid)), SPlayer), Is.False); // SCM
             InteractSys.UseInHandInteraction(SPlayer, uid);
             Assert.That(ActiveDoAfters, Is.Empty);
             Assert.That(delays.IsDelayed(uid), Is.False);
@@ -121,7 +121,7 @@ public sealed class ViperHyposprayTests : InteractionTest
                 Assert.That(hypo.TransferAmount, Is.EqualTo(FixedPoint2.New(expected[i])));
             }
 
-            var patient = SEntMan.SpawnEntity("MobHuman", ToServer(TargetCoords));
+            var patient = SEntMan.SpawnAttachedTo("MobHuman", ToServer(TargetCoords)); // SCM
             Assert.That(InteractSys.InteractUsing(SPlayer, uid, patient, Position(patient)));
             Assert.That(ActiveDoAfters.Single().Args.Delay, Is.EqualTo(TimeSpan.FromSeconds(1.5)));
             doses[0].Act();

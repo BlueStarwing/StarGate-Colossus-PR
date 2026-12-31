@@ -52,12 +52,12 @@ public sealed class ZLevelImpactTests
             var grid = maps.CreateGridEntity(upperId);
             var tile = new Tile(server.ResolveDependency<ITileDefinitionManager>()[FloorTile].TileId);
             maps.SetTile(grid, grid.Comp, Vector2i.Zero, tile);
-            var source = entities.SpawnEntity(null, new EntityCoordinates(grid.Owner, Vector2.Zero));
+            var source = entities.SpawnAttachedTo(null, new EntityCoordinates(grid.Owner, Vector2.Zero));
             entities.AddComponent<Content.Server._Mono.FireControl.FireControllableComponent>(source);
             var coords = new EntityCoordinates(upper, Vector2.Zero);
-            var removed = entities.SpawnEntity(null, coords);
-            var queued = entities.SpawnEntity(null, coords);
-            var live = entities.SpawnEntity(null, coords);
+            var removed = entities.SpawnAttachedTo(null, coords);
+            var queued = entities.SpawnAttachedTo(null, coords);
+            var live = entities.SpawnAttachedTo(null, coords);
             entities.DeleteEntity(removed);
             entities.QueueDeleteEntity(queued);
 
@@ -94,7 +94,7 @@ public sealed class ZLevelImpactTests
                 [bottom] = 0
             }), Is.True);
 
-            viewer = entities.SpawnEntity("MobObserver", new EntityCoordinates(bottom, Vector2.Zero));
+            viewer = entities.SpawnAttachedTo("MobObserver", new EntityCoordinates(bottom, Vector2.Zero));
             server.PlayerMan.SetAttachedEntity(session, viewer);
             eye = session.ViewSubscriptions.Single(uid =>
                 entities.GetComponent<TransformComponent>(uid).MapUid == top);
@@ -268,10 +268,10 @@ public sealed class ZLevelImpactTests
             for (var y = 0; y < 3; y++)
                 maps.SetTile(hull, hull.Comp, new Vector2i(x, y), floor);
 
-            var tree = entities.SpawnEntity("CoyoteFloraTreeMedPine", new EntityCoordinates(lower, new Vector2(1.5f)));
-            var rock = entities.SpawnEntity("GoonStone", new EntityCoordinates(lower, 2.5f, 1.5f)); // SCM
-            var boulder = entities.SpawnEntity("FloraSmallbould", new EntityCoordinates(lower, 0.5f, 0.5f)); // SCM
-            standing = entities.SpawnEntity("CoyoteFloraTreeMedPine", new EntityCoordinates(lower, new Vector2(6.5f, 1.5f)));
+            var tree = entities.SpawnAttachedTo("CoyoteFloraTreeMedPine", new EntityCoordinates(lower, new Vector2(1.5f)));
+            var rock = entities.SpawnAttachedTo("GoonStone", new EntityCoordinates(lower, 2.5f, 1.5f)); // SCM
+            var boulder = entities.SpawnAttachedTo("FloraSmallbould", new EntityCoordinates(lower, 0.5f, 0.5f)); // SCM
+            standing = entities.SpawnAttachedTo("CoyoteFloraTreeMedPine", new EntityCoordinates(lower, new Vector2(6.5f, 1.5f)));
             Assert.That(entities.GetComponent<TransformComponent>(tree).Anchored, Is.False, "Trees stand loose.");
 
             Assert.That(levels.TryEnterTransit(ship, startProgress: 0.1f), Is.True);
@@ -305,7 +305,7 @@ public sealed class ZLevelImpactTests
             for (var x = -4; x < 12; x++)
             for (var y = -4; y < 8; y++)
                 maps.SetTile(field, fieldGrid, new Vector2i(x, y), floor);
-            standing = entities.SpawnEntity("CoyoteFloraTreeMedPine", new EntityCoordinates(field, new Vector2(6.5f, 1.5f)));
+            standing = entities.SpawnAttachedTo("CoyoteFloraTreeMedPine", new EntityCoordinates(field, new Vector2(6.5f, 1.5f)));
 
             var hull = maps.CreateGridEntity(fieldId);
             for (var x = 0; x < 3; x++)
@@ -378,7 +378,7 @@ public sealed class ZLevelImpactTests
             for (var y = -3; y < 4; y++)
                 maps.SetTile(upper, storeyFloor, new Vector2i(x, y), floor);
             for (var y = -2; y < 3; y++)
-                entities.SpawnEntity("WallSolid", new EntityCoordinates(lower, new Vector2(3.5f, y + 0.5f)));
+                entities.SpawnAttachedTo("WallSolid", new EntityCoordinates(lower, new Vector2(3.5f, y + 0.5f)));
 
             var hull = maps.CreateGridEntity(upperId);
             maps.SetTile(hull, hull.Comp, Vector2i.Zero, floor);
@@ -492,8 +492,8 @@ public sealed class ZLevelImpactTests
                 var bounds = xforms.GetWorldMatrix(lander).TransformBox(grid.LocalAABB);
                 wallX = MathF.Floor(bounds.Right) + 1.5f;
                 for (var y = (int) MathF.Floor(bounds.Bottom); y < (int) MathF.Ceiling(bounds.Top); y++)
-                    entities.SpawnEntity("WallSolid", new EntityCoordinates(roofLevel, new Vector2(wallX, y + 0.5f)));
-                crew = entities.SpawnEntity("MobHuman", new EntityCoordinates(lander, new Vector2(4.5f, 10.5f)));
+                    entities.SpawnAttachedTo("WallSolid", new EntityCoordinates(roofLevel, new Vector2(wallX, y + 0.5f)));
+                crew = entities.SpawnAttachedTo("MobHuman", new EntityCoordinates(lander, new Vector2(4.5f, 10.5f)));
             });
             var physics = server.System<SharedPhysicsSystem>();
             for (var tick = 0; tick < 60; tick++)
@@ -624,9 +624,9 @@ public sealed class ZLevelImpactTests
 
             var floor = new Tile(tileDefs[FloorTile].TileId);
             maps.SetTiles(grid, grid.Comp, [(Vector2i.Zero, floor), (roofTile, floor)]);
-            var wall = entMan.SpawnEntity("WallSolid", new EntityCoordinates(grid, new Vector2(0.5f)));
+            var wall = entMan.SpawnAttachedTo("WallSolid", new EntityCoordinates(grid, new Vector2(0.5f))); // SCM
             Assert.That(entMan.GetComponent<TransformComponent>(wall).Anchored, Is.True); // SCM
-            var range = entMan.SpawnEntity("KitchenElectricRangePOI", new EntityCoordinates(grid, new Vector2(1.5f, 0.5f)));
+            var range = entMan.SpawnAttachedTo("KitchenElectricRangePOI", new EntityCoordinates(grid, new Vector2(1.5f, 0.5f))); // SCM
             Assert.That(entMan.GetComponent<TransformComponent>(range).Anchored, Is.True);
             var roof = entMan.EnsureComponent<RoofComponent>(grid);
             roofGrid = (grid.Owner, grid.Comp, roof);
@@ -662,8 +662,10 @@ public sealed class ZLevelImpactTests
             var farTile = new Vector2i(2, 0);
             maps.SetTiles(grid, grid.Comp, [(removedTile, floor), (keptTile, floor), (farTile, floor)]);
 
-            var overHole = entMan.SpawnEntity("Crowbar", new EntityCoordinates(grid, new Vector2(0.5f)));
-            var onFloor = entMan.SpawnEntity("Crowbar", new EntityCoordinates(grid, new Vector2(1.5f, 0.5f)));
+            // SCM-start
+            var overHole = entMan.SpawnAttachedTo("Crowbar", new EntityCoordinates(grid, new Vector2(0.5f)));
+            var onFloor = entMan.SpawnAttachedTo("Crowbar", new EntityCoordinates(grid, new Vector2(1.5f, 0.5f)));
+            // SCM-end
             var removedBody = entMan.EnsureComponent<CEZPhysicsComponent>(overHole);
             var keptBody = entMan.EnsureComponent<CEZPhysicsComponent>(onFloor);
             levels.SleepBody((overHole, removedBody));
@@ -726,9 +728,9 @@ public sealed class ZLevelImpactTests
                 (1, upper.Owner, tiles, new HashSet<Vector2i>()),
             });
 
-            var wall = entMan.SpawnEntity("WallSolid", new EntityCoordinates(lower, new Vector2(0.5f)));
+            var wall = entMan.SpawnAttachedTo("WallSolid", new EntityCoordinates(lower, new Vector2(0.5f)));
             if (secondWall)
-                entMan.SpawnEntity("WallSolid", new EntityCoordinates(lower, new Vector2(1.5f, 0.5f)));
+                entMan.SpawnAttachedTo("WallSolid", new EntityCoordinates(lower, new Vector2(1.5f, 0.5f)));
             server.System<SharedTransformSystem>().Unanchor(wall);
             entMan.DeleteEntity(wall);
         });
@@ -768,7 +770,7 @@ public sealed class ZLevelImpactTests
             Assert.That(levels.TryAddMapsIntoNetwork(levels.CreateMapNetwork(), new() { [lower] = 0, [upper] = 1 }), Is.True);
             var grid = maps.CreateGridEntity(lowerId);
             maps.SetTile(grid, grid.Comp, Vector2i.Zero, new Tile(tileDefs[FloorTile].TileId));
-            body = server.EntMan.SpawnEntity(prototype, new EntityCoordinates(upper, new Vector2(0.5f)));
+            body = server.EntMan.SpawnAttachedTo(prototype, new EntityCoordinates(upper, new Vector2(0.5f)));
         });
 
         await server.WaitRunTicks(4);

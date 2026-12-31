@@ -151,9 +151,9 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
 
     private void OnReset(RoundRestartCleanupEvent ev)
     {
-        _microQueue.Clear(); // SCM
         _explosionQueue.Clear();
         _queuedExplosions.Clear();
+        _microQueue = new(); // SCM
         if (_activeExplosion != null)
             QueueDel(_activeExplosion.VisualEnt);
         _activeExplosion = null;

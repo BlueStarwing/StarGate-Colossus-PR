@@ -5,6 +5,13 @@
  */
 using System;
 using System.Numerics;
+// SCM-start
+using Content.Client._Mono.Radar;
+using Content.Server._Mono.Radar;
+using Content.Shared._Mono.Radar;
+using Content.Shared.Shuttles.Components;
+using Robust.Shared.Physics.Components;
+// SCM-end
 using Content.Server.Weapons.Ranged.Systems;
 using Content.Shared._RMC14.Weapons.Ranged.Prediction; // SCM
 using Content.Shared.Projectiles;
@@ -21,6 +28,66 @@ public sealed class ShuttleGunneryTest
 {
     // SCM-start
     [Test]
+    public async Task RadarFollowsMountedBlipAcrossMaps()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        var home = await pair.CreateTestMap();
+        var away = await pair.CreateTestMap();
+        var server = pair.Server;
+        var entities = server.EntMan;
+        var transform = server.System<SharedTransformSystem>();
+        var radar = pair.Client.System<RadarBlipsSystem>();
+        EntityUid target = default;
+        NetEntity netTarget = default;
+        NetEntity netConsole = default;
+
+        await server.WaitPost(() =>
+        {
+            var viewer = entities.SpawnAttachedTo("MobHuman", home.GridCoords);
+            server.PlayerMan.SetAttachedEntity(pair.Player!, viewer);
+            var console = entities.SpawnAttachedTo(null, home.GridCoords);
+            entities.AddComponent<RadarConsoleComponent>(console);
+            netConsole = entities.GetNetEntity(console);
+            target = entities.SpawnAttachedTo(null, home.GridCoords);
+            entities.AddComponent<PhysicsComponent>(target);
+            var signature = entities.AddComponent<RadarBlipComponent>(target);
+            signature.GridConfig = new BlipConfig { Shape = RadarBlipShape.Hexagon };
+            netTarget = entities.GetNetEntity(target);
+        });
+
+        await Check(true);
+        await server.WaitPost(() => transform.SetCoordinates(target, away.GridCoords));
+        await Check(false);
+        await server.WaitPost(() => transform.SetCoordinates(target, home.GridCoords));
+        await Check(true);
+        await server.WaitPost(() => entities.DeleteEntity(target));
+        await pair.RunTicksSync(5);
+        await pair.Client.WaitAssertion(() =>
+            Assert.That(radar.GetCurrentBlips().Exists(b => b.NetUid == netTarget), Is.False));
+
+        async Task Check(bool visible)
+        {
+            await pair.RunTicksSync(server.Timing.TickRate / 2 + 2);
+            await pair.Client.WaitPost(() => radar.RequestBlips(pair.Client.EntMan.GetEntity(netConsole)));
+            await pair.RunTicksSync(5);
+            await pair.Client.WaitAssertion(() =>
+            {
+                var blips = radar.GetCurrentBlips();
+                Assert.That(blips.Exists(b => b.NetUid == netTarget), Is.EqualTo(visible));
+                if (visible)
+                {
+                    var blip = blips.Find(b => b.NetUid == netTarget);
+                    Assert.That(blip.Config.Shape, Is.EqualTo(RadarBlipShape.Hexagon));
+                    Assert.That(blip.Position.Position, Is.EqualTo(home.GridCoords.Position));
+                }
+            });
+        }
+
+        await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, null));
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task PredictedProjectileOutlivesShooter()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
@@ -35,10 +102,10 @@ public sealed class ShuttleGunneryTest
 
         await server.WaitPost(() =>
         {
-            var viewer = entities.SpawnEntity("MobHuman", map.GridCoords);
+            var viewer = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
             server.PlayerMan.SetAttachedEntity(pair.Player!, viewer);
-            shooter = entities.SpawnEntity(null, map.GridCoords);
-            projectile = entities.SpawnEntity(null, map.GridCoords);
+            shooter = entities.SpawnAttachedTo(null, map.GridCoords);
+            projectile = entities.SpawnAttachedTo(null, map.GridCoords);
             var predicted = entities.AddComponent<PredictedProjectileServerComponent>(projectile);
             predicted.ClientId = projectile.Id;
             predicted.ClientEnt = shooter;
@@ -99,7 +166,7 @@ public sealed class ShuttleGunneryTest
 
             transform.SetWorldPosition(map.Grid, new Vector2(-100, 379));
             transform.SetWorldRotation(map.Grid, Angle.FromDegrees(167));
-            gun = entities.SpawnEntity("WeaponTurretFang", new EntityCoordinates(map.Grid, 0.5f, 13.5f));
+            gun = entities.SpawnAttachedTo("WeaponTurretFang", new EntityCoordinates(map.Grid, 0.5f, 13.5f)); // SCM
             physics.SetLinearVelocity(map.Grid, new Vector2(-23.7f, -14.3f));
             physics.SetAngularVelocity(map.Grid, -0.085f);
             server.System<GunSystem>().AttemptShots(gun, gun, entities.GetComponent<GunComponent>(gun),

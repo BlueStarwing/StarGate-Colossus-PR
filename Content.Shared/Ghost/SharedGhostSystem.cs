@@ -32,7 +32,7 @@ namespace Content.Shared.Ghost
                 args.Cancelled = true;
         }
 
-        private void OnAttempt(EntityUid uid, GhostComponent component, CancellableEntityEventArgs args)
+        private void OnAttempt(EntityUid uid, GhostComponent component, ICancellableEvent args) // SCM
         {
             if (!component.CanGhostInteract)
                 args.Cancel();

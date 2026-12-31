@@ -83,7 +83,7 @@ public sealed partial class DebrisFeaturePlacerSystem
             if (attemptEv.Cancelled)
                 continue;
 
-            var ent = Spawn(debrisFeatureEv.DebrisProto, coords);
+            var ent = SpawnAttachedTo(debrisFeatureEv.DebrisProto, coords); // SCM
             placer.OwnedDebris.Add(point, ent);
 
             var owned = EnsureComp<OwnedDebrisComponent>(ent);

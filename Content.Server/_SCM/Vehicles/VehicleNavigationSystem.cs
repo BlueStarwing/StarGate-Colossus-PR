@@ -3,6 +3,11 @@ using Content.Server.NPC.Pathfinding;
 using Content.Shared._SCM.Vehicles;
 using Content.Shared._SCM.Vehicles.Components;
 using Robust.Shared.Map.Components;
+// SCM-start
+using Robust.Shared.Physics;
+using Robust.Shared.Physics.Systems;
+using PhysicsTransform = Robust.Shared.Physics.Transform;
+// SCM-end
 using Robust.Shared.Timing;
 
 namespace Content.Server._SCM.Vehicles;
@@ -10,6 +15,8 @@ namespace Content.Server._SCM.Vehicles;
 public sealed partial class VehicleNavigationSystem : EntitySystem
 {
     [Dependency] private GridVehicleMoverSystem _mover = default!;
+    [Dependency] private HoverVehicleSystem _hover = default!; // SCM
+    [Dependency] private RayCastSystem _rays = default!; // SCM
     [Dependency] private PathfindingSystem _paths = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -43,19 +50,71 @@ public sealed partial class VehicleNavigationSystem : EntitySystem
 
     public void Stop(EntityUid uid) => _routes.Remove(uid);
 
-    /// <summary>Точка в координатах грида, курс носа в мировых координатах.</summary>
-    public (float Throttle, Angle? Heading) Drive(EntityUid uid, Vector2 destination, float stopRange)
+    // SCM-start
+    /// <summary>Короткий манёвр проверяется один раз перед выбором точки, без поиска маршрута.</summary>
+    public bool CanDriveDirect(EntityUid uid, Vector2 destination)
+    {
+        var xf = Transform(uid);
+        var delta = destination - xf.LocalPosition;
+        if (delta.LengthSquared() < 0.01f)
+            return false;
+
+        if (Comp<GridVehicleMoverComponent>(uid).Floating)
+        {
+            if (!TryComp<FixturesComponent>(uid, out var fixtures) || !fixtures.Fixtures.TryGetValue("hull", out var hull))
+                return false;
+
+            var travel = _transform.GetWorldRotation(xf.ParentUid).RotateVec(delta);
+            var pose = new PhysicsTransform(_transform.GetWorldPosition(xf), travel.ToWorldAngle());
+            return !_rays.CastShape(xf.MapID, hull.Shape, pose, travel, new QueryFilter
+            {
+                MaskBits = hull.CollisionMask,
+                IsIgnored = other => other == uid,
+            }, RayCastSystem.RayCastClosestCallback).Hit;
+        }
+
+        return TryComp<MapGridComponent>(xf.GridUid, out var map) &&
+               TryCourse(uid, map, xf, destination, delta.Length(), out _, out _);
+    }
+
+    /// <summary>Точка в координатах родителя, курс носа в мировых координатах.</summary>
+    public (float Throttle, Angle? Heading) Drive(EntityUid uid, Vector2 destination, float stopRange, bool direct = false)
     {
         var xf = Transform(uid);
         var position = xf.LocalPosition;
         var remaining = Vector2.Distance(position, destination) - stopRange;
-        if (remaining <= 0f || xf.GridUid is not { } grid || xf.ParentUid != grid ||
-            !TryComp<MapGridComponent>(grid, out var map) ||
-            !TryComp<GridVehicleMoverComponent>(uid, out var mover) || mover.Floating)
+        if (remaining <= 0f || !TryComp<GridVehicleMoverComponent>(uid, out var mover))
         {
             Stop(uid);
             return default;
         }
+
+        if (mover.Floating || direct)
+        {
+            Stop(uid);
+            var course = Course(xf, destination, out var sign);
+            var rotation = _transform.GetWorldRotation(xf.ParentUid);
+            if (!mover.Floating)
+                return Steer(mover, xf.LocalRotation, rotation, course, sign, remaining);
+
+            // На палубе без гравитации и в космосе разные пределы скорости. Замедляемся заранее.
+            if (!TryComp<HoverVehicleComponent>(uid, out var hover))
+                return default;
+
+            var limit = _hover.GetMaxSpeed(uid, hover, mover) * mover.SpeedLimit;
+            if (limit <= 0f)
+                return default;
+
+            var speed = MathF.Min(mover.EffectiveMaxSpeed, remaining * 2f);
+            return (sign * MathF.Min(speed / limit, 1f), rotation + course);
+        }
+
+        if (xf.GridUid is not { } grid || xf.ParentUid != grid || !TryComp<MapGridComponent>(grid, out var map))
+        {
+            Stop(uid);
+            return default;
+        }
+        // SCM-end
 
         var now = _timing.CurTime;
         if (!_routes.TryGetValue(uid, out var route) || route.Grid != grid)
@@ -172,14 +231,20 @@ public sealed partial class VehicleNavigationSystem : EntitySystem
     private bool TryCourse(EntityUid uid, MapGridComponent map, TransformComponent xf, Vector2 destination,
         float distance, out Angle heading, out float throttle)
     {
+        // SCM-start
         var direction = Vector2.Normalize(destination - xf.LocalPosition);
-        heading = direction.ToWorldAngle();
-        var reverse = Math.Abs(Angle.ShortestDistance(xf.LocalRotation, heading).Degrees) > 100;
-        if (reverse)
-            heading = heading.Opposite();
-        throttle = reverse ? -1f : 1f;
+        heading = Course(xf, destination, out throttle);
         return Clear(uid, map, xf, direction, heading, MathF.Min(distance, LookAhead));
     }
+
+    private static Angle Course(TransformComponent xf, Vector2 destination, out float throttle)
+    {
+        var heading = (destination - xf.LocalPosition).ToWorldAngle();
+        var reverse = Math.Abs(Angle.ShortestDistance(xf.LocalRotation, heading).Degrees) > 100;
+        throttle = reverse ? -1f : 1f;
+        return reverse ? heading.Opposite() : heading;
+    }
+    // SCM-end
 
     private bool Clear(EntityUid uid, MapGridComponent map, TransformComponent xf, Vector2 direction,
         Angle heading, float distance)

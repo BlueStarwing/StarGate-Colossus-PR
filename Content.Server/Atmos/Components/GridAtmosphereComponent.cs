@@ -116,6 +116,11 @@ namespace Content.Server.Atmos.Components
         [ViewVariables]
         public readonly HashSet<Vector2i> InvalidatedCoords = new(1000);
 
+        // SCM-start
+        // Only changes since the last slice need a seal check before rebuilding adjacency.
+        internal HashSet<Vector2i>? PendingRevalidationSeals;
+        // SCM-end
+
         [ViewVariables]
         public readonly Queue<TileAtmosphere> CurrentRunInvalidatedTiles = new();
 

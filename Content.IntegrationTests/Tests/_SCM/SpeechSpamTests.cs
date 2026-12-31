@@ -48,7 +48,7 @@ public sealed class SpeechSpamTests
         EntityUid mob = default;
         await server.WaitPost(() =>
         {
-            mob = server.EntMan.SpawnEntity("MobHuman", map.GridCoords);
+            mob = server.EntMan.SpawnAttachedTo("MobHuman", map.GridCoords); // SCM
             var minds = server.System<SharedMindSystem>();
             var mind = minds.CreateMind(player.UserId, "Chat test");
             minds.TransferTo(mind, mob);

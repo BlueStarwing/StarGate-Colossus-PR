@@ -1,4 +1,15 @@
 using System.Numerics;
+// SCM-start
+using Content.Server._WG.Planets;
+using Content.Server.Atmos.Components;
+using Content.Server.Atmos.EntitySystems;
+using Content.Shared._WG.Planets;
+using Content.Shared.Atmos;
+using Content.Shared.Atmos.Components;
+using Content.Shared.CCVar;
+using Robust.Shared.Configuration;
+using Robust.Shared.Map.Components;
+// SCM-end
 using Content.Server.Doors.Systems;
 using Content.Shared.Doors.Components;
 using Robust.Shared.GameObjects;
@@ -66,7 +77,7 @@ namespace Content.IntegrationTests.Tests.Doors
 
             await server.WaitAssertion(() =>
             {
-                airlock = entityManager.SpawnEntity("AirlockDummy", MapCoordinates.Nullspace);
+                airlock = entityManager.Spawn("AirlockDummy", MapCoordinates.Nullspace); // SCM
 
 #pragma warning disable NUnit2045 // Interdependent assertions.
                 Assert.That(entityManager.TryGetComponent(airlock, out doorComponent), Is.True);
@@ -197,6 +208,157 @@ namespace Content.IntegrationTests.Tests.Doors
         }
         // SCM-end
 
+        // SCM-start
+        [TestCase("N14DoorWoodRoom", false, false, false, false, TestName = "PlanetDoorPressure_Verdansk")]
+        [TestCase("WoodDoor", true, false, false, false, TestName = "PlanetDoorPressure_NerisTerrain")]
+        [TestCase("Airlock", false, false, false, false, TestName = "PlanetDoorPressure_RetainedVolume")]
+        [TestCase("WoodDoor", false, true, false, false, TestName = "PlanetDoorPressure_StackedDoorsInVacuum")]
+        [TestCase("WoodDoor", false, false, true, false, TestName = "PlanetDoorPressure_AdjacentDoors")]
+        [TestCase("WoodDoor", false, false, false, true, TestName = "PlanetDoorPressure_CloseDuringRevalidation")]
+        public async Task PlanetDoorPressureAtPartialOpen(string prototype, bool terrain, bool vacuum, bool adjacentDoors, bool pause)
+        {
+            await using var pair = await PoolManager.GetServerClient();
+            var server = pair.Server;
+            var map = await pair.CreateTestMap();
+            var entities = server.EntMan;
+            var atmos = server.System<AtmosphereSystem>();
+            var doors = server.System<DoorSystem>();
+            var maps = server.System<SharedMapSystem>();
+            var grid = map.Grid.Owner;
+            var center = new EntityCoordinates(grid, 0.5f, 0.5f);
+            EntityUid door = default;
+            EntityUid second = default;
+            var rightRoom = new Vector2i(adjacentDoors ? 2 : 1, 0);
+            GasMixture Air(Vector2i at) => atmos.GetTileMixture(grid, map.MapUid, at);
+
+            await server.WaitPost(() =>
+            {
+                entities.EnsureComponent<WGPlanetLayerComponent>(map.MapUid);
+                atmos.SetMapAtmosphere(map.MapUid, false, WGPlanetNetworkSystem.SCMStandardAir());
+
+                // Two sealed rooms separated by the doorway, with no outside gas supply.
+                for (var x = -2; x <= rightRoom.X + 1; x++)
+                for (var y = -1; y <= 1; y++)
+                {
+                    maps.SetTile(map.Grid, new Vector2i(x, y), map.Tile.Tile);
+                    if (y != 0 || x == -2 || x == rightRoom.X + 1)
+                        entities.SpawnAttachedTo("WallSolid", center.Offset(new Vector2(x, y)));
+                }
+
+                door = entities.SpawnAttachedTo(prototype, center);
+                if (vacuum)
+                    second = entities.SpawnAttachedTo("Airlock", center);
+                else if (adjacentDoors)
+                    second = entities.SpawnAttachedTo("WoodDoor", center.Offset(Vector2.UnitX));
+
+                if (terrain)
+                    atmos.WgAddTerrainAtmosphere(map.Grid, new());
+                else
+                    entities.EnsureComponent<GridAtmosphereComponent>(grid);
+            });
+
+            await server.WaitRunTicks(45);
+            var total = 0f;
+            await server.WaitAssertion(() =>
+            {
+                var left = Air(Vector2i.Left);
+                var right = Air(rightRoom);
+                if (vacuum)
+                {
+                    left.Clear();
+                    right.Clear();
+                }
+
+                var retained = Air(Vector2i.Zero);
+                if (prototype == "Airlock")
+                    Assert.That(retained.Pressure, Is.GreaterThan(90f));
+                else
+                    Assert.That(retained, Is.Null);
+
+                total = left.TotalMoles + right.TotalMoles + (retained?.TotalMoles ?? 0f);
+                doors.StartOpening(door);
+                doors.OnPartialOpen(door);
+                if (vacuum)
+                    Assert.That(Air(Vector2i.Zero), Is.Null);
+
+                if (vacuum || adjacentDoors)
+                {
+                    doors.StartOpening(second);
+                    doors.OnPartialOpen(second);
+                }
+
+                // No simulation tick between losing collision and sampling the pressure.
+                var passage = Air(Vector2i.Zero);
+                if (vacuum)
+                    Assert.That(passage.Pressure, Is.Zero);
+                else
+                    Assert.That(passage.Pressure, Is.GreaterThan(Atmospherics.WarningLowPressure));
+
+                if (adjacentDoors)
+                    Assert.That(Air(Vector2i.Right).Pressure, Is.GreaterThan(Atmospherics.WarningLowPressure));
+
+                var other = adjacentDoors ? Air(Vector2i.Right).TotalMoles : 0f;
+                Assert.That(left.TotalMoles + right.TotalMoles + passage.TotalMoles + other, Is.EqualTo(total).Within(0.001f));
+            });
+
+            if (!vacuum && prototype != "Airlock")
+            {
+                await server.WaitAssertion(() =>
+                {
+                    Entity<GridAtmosphereComponent, GasTileOverlayComponent, MapGridComponent, TransformComponent> gridAtmos = default;
+                    if (pause)
+                    {
+                        gridAtmos = new(grid,
+                            entities.GetComponent<GridAtmosphereComponent>(grid),
+                            entities.GetComponent<GasTileOverlayComponent>(grid),
+                            map.Grid.Comp,
+                            entities.GetComponent<TransformComponent>(grid));
+
+                        // Pause deterministically between the data and adjacency passes.
+                        var cfg = server.ResolveDependency<IConfigurationManager>();
+                        var budget = cfg.GetCVar(CCVars.AtmosMaxProcessTime);
+                        try
+                        {
+                            atmos.InvalidateTile(grid, Vector2i.Zero);
+                            cfg.SetCVar(CCVars.AtmosMaxProcessTime, 0f);
+                            Assert.That(atmos.RunProcessingStage(gridAtmos, AtmosphereProcessingState.Revalidate), Is.False);
+                        }
+                        finally
+                        {
+                            cfg.SetCVar(CCVars.AtmosMaxProcessTime, budget);
+                        }
+                    }
+
+                    doors.StartClosing(door);
+                    Assert.That(doors.OnPartialClose(door), Is.True);
+                    if (pause)
+                    {
+                        Assert.That(atmos.RunProcessingStage(gridAtmos, AtmosphereProcessingState.Revalidate), Is.True);
+                        Assert.That(Air(Vector2i.Zero), Is.Null);
+                        Assert.That(Air(Vector2i.Left).TotalMoles + Air(rightRoom).TotalMoles, Is.EqualTo(total).Within(0.001f));
+                    }
+
+                    if (adjacentDoors)
+                    {
+                        doors.StartClosing(second);
+                        Assert.That(doors.OnPartialClose(second), Is.True);
+                    }
+                });
+                await server.WaitRunTicks(45);
+                await server.WaitAssertion(() =>
+                {
+                    Assert.That(Air(Vector2i.Zero), Is.Null);
+                    if (adjacentDoors)
+                        Assert.That(Air(Vector2i.Right), Is.Null);
+                    Assert.That(Air(Vector2i.Left).TotalMoles + Air(rightRoom).TotalMoles,
+                        Is.EqualTo(total).Within(0.001f));
+                });
+            }
+
+            await pair.CleanReturnAsync();
+        }
+        // SCM-end
+
         [Test]
         public async Task AirlockBlockTest()
         {
@@ -222,9 +384,9 @@ namespace Content.IntegrationTests.Tests.Doors
             await server.WaitAssertion(() =>
             {
                 var humanCoordinates = new MapCoordinates(new Vector2(airlockPhysicsDummyStartingX, 0), map.MapId);
-                airlockPhysicsDummy = entityManager.SpawnEntity("AirlockPhysicsDummy", humanCoordinates);
+                airlockPhysicsDummy = entityManager.Spawn("AirlockPhysicsDummy", humanCoordinates); // SCM
 
-                airlock = entityManager.SpawnEntity("AirlockDummy", new MapCoordinates(new Vector2(0, 0), map.MapId));
+                airlock = entityManager.Spawn("AirlockDummy", new MapCoordinates(new Vector2(0, 0), map.MapId)); // SCM
 
                 Assert.Multiple(() =>
                 {

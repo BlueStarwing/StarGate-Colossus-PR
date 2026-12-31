@@ -42,7 +42,7 @@ public partial class SharedInteractionSystem
         args.Cancel(); // no more scurrying around
     }
 
-    private void CancelEvent(EntityUid uid, BlockMovementComponent component, CancellableEntityEventArgs args)
+    private void CancelEvent(EntityUid uid, BlockMovementComponent component, ICancellableEvent args) // SCM
     {
         args.Cancel();
     }

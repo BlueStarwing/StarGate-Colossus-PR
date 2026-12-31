@@ -193,7 +193,7 @@ public abstract partial class SharedMartialArtsSystem : EntitySystem
         QueueDel(ent);
 
         if (ent.Comp.SpawnedProto is { } spawned)
-            Spawn(spawned, coords);
+            SpawnAttachedTo(spawned, coords); // SCM
     }
 
     private void OnGrantMapInit(Entity<GrantMartialArtKnowledgeComponent> ent, ref MapInitEvent args)

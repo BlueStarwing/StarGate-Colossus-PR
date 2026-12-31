@@ -20,8 +20,14 @@ public sealed class ListenEvent : EntityEventArgs
     }
 }
 
-public sealed class ListenAttemptEvent : CancellableEntityEventArgs
+public sealed class ListenAttemptEvent : EntityEventArgs, ICancellableEvent // SCM
 {
+    // SCM-start
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     public readonly EntityUid Source;
 
     public ListenAttemptEvent(EntityUid source)

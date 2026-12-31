@@ -24,11 +24,11 @@ namespace Content.IntegrationTests.Tests.Atmos
             EntityUid analyzer = default;
             await pair.Server.WaitPost(() =>
             {
-                analyzer = entities.SpawnEntity("GasAnalyzer", map.GridCoords);
+                analyzer = entities.SpawnAttachedTo("GasAnalyzer", map.GridCoords);
                 var gas = entities.GetComponent<GasAnalyzerComponent>(analyzer);
                 gas.Enabled = true;
-                gas.User = entities.SpawnEntity(null, map.GridCoords);
-                var target = entities.SpawnEntity(null, map.GridCoords);
+                gas.User = entities.SpawnAttachedTo(null, map.GridCoords);
+                var target = entities.SpawnAttachedTo(null, map.GridCoords);
                 gas.Target = target;
                 entities.EnsureComponent<ActiveGasAnalyzerComponent>(analyzer);
                 entities.DeleteEntity(deleteUser ? gas.User : target);

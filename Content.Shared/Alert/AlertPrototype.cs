@@ -116,8 +116,12 @@ public sealed partial class AlertPrototype : IPrototype
 }
 
 [ImplicitDataDefinitionForInheritors]
-public abstract partial class BaseAlertEvent : HandledEntityEventArgs
+// SCM-start
+public abstract partial class BaseAlertEvent : EntityEventArgs, IHandleableEvent
 {
+    public bool Handled { get; set; }
+    // SCM-end
+
     public EntityUid User;
 
     public ProtoId<AlertPrototype> AlertId;

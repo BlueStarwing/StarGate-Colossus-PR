@@ -25,7 +25,7 @@ public sealed class ThermalEyesTraitTest
 
         await server.WaitAssertion(() =>
         {
-            human = entities.SpawnEntity("MobHuman", map.GridCoords);
+            human = entities.SpawnAttachedTo("MobHuman", map.GridCoords); // SCM
             entities.AddComponent(human, new TraitOrganForEachPartComponent
             {
                 Organ = "ThermalCyberneticEyesBlackMarket",
@@ -65,7 +65,7 @@ public sealed class ThermalEyesTraitTest
 
         await server.WaitPost(() =>
         {
-            human = entities.SpawnEntity("MobHuman", map.GridCoords);
+            human = entities.SpawnAttachedTo("MobHuman", map.GridCoords); // SCM
             server.PlayerMan.SetAttachedEntity(session, human);
         });
 

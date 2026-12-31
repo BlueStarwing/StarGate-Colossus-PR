@@ -45,8 +45,10 @@ public sealed class AirAlarmModeSyncTests
 
         await server.WaitAssertion(() =>
         {
-            source = entities.SpawnEntity("SCMTestModeSyncAlarm", map.GridCoords);
-            peer = entities.SpawnEntity("SCMTestModeSyncAlarm", map.GridCoords);
+            // SCM-start
+            source = entities.SpawnAttachedTo("SCMTestModeSyncAlarm", map.GridCoords);
+            peer = entities.SpawnAttachedTo("SCMTestModeSyncAlarm", map.GridCoords);
+            // SCM-end
             var address = entities.GetComponent<DeviceNetworkComponent>(source).Address;
             alarms.SetMode(source, address, AirAlarmMode.WideFiltering, uiOnly: false);
             if (changeTwiceInSameTick)

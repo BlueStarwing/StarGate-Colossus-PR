@@ -7,8 +7,12 @@ namespace Content.Shared.Interaction.Events;
 /// <summary>
 ///     Raised Directed at an entity to check whether they will handle the suicide.
 /// </summary>
-public sealed class SuicideEvent : HandledEntityEventArgs
+// SCM-start
+public sealed class SuicideEvent : EntityEventArgs, IHandleableEvent
 {
+    public bool Handled { get; set; }
+    // SCM-end
+
     public SuicideEvent(EntityUid victim)
     {
         Victim = victim;
@@ -19,8 +23,12 @@ public sealed class SuicideEvent : HandledEntityEventArgs
     public EntityUid Victim { get; private set; }
 }
 
-public sealed class SuicideByEnvironmentEvent : HandledEntityEventArgs
+// SCM-start
+public sealed class SuicideByEnvironmentEvent : EntityEventArgs, IHandleableEvent
 {
+    public bool Handled { get; set; }
+    // SCM-end
+
     public SuicideByEnvironmentEvent(EntityUid victim)
     {
         Victim = victim;
@@ -29,8 +37,12 @@ public sealed class SuicideByEnvironmentEvent : HandledEntityEventArgs
     public EntityUid Victim { get; set; }
 }
 
-public sealed class SuicideGhostEvent : HandledEntityEventArgs
+// SCM-start
+public sealed class SuicideGhostEvent : EntityEventArgs, IHandleableEvent
 {
+    public bool Handled { get; set; }
+    // SCM-end
+
     public SuicideGhostEvent(EntityUid victim)
     {
         Victim = victim;

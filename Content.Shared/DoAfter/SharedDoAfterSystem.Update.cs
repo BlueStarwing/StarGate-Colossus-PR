@@ -131,7 +131,7 @@ public abstract partial class SharedDoAfterSystem : EntitySystem
         else
             RaiseLocalEvent(doAfter.AttemptEvent);
 
-        var ev = (CancellableEntityEventArgs) doAfter.AttemptEvent;
+        var ev = (ICancellableEvent) doAfter.AttemptEvent; // SCM
         if (!ev.Cancelled)
             return true;
 

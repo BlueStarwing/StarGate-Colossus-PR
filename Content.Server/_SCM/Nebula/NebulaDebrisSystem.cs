@@ -93,7 +93,7 @@ public sealed partial class NebulaDebrisSystem : EntitySystem
             if (!TryPickPoint(field, debris, map, center, out var point))
                 continue;
 
-            var piece = Spawn(PickDebris(debris), new EntityCoordinates(mapUid, point));
+            var piece = SpawnAttachedTo(PickDebris(debris), new EntityCoordinates(mapUid, point)); // SCM
             EnsureComp<SpaceDebrisComponent>(piece);
             EnsureComp<NebulaDebrisPieceComponent>(piece).Nebula = ent;
             debris.Spawned.Add(piece);

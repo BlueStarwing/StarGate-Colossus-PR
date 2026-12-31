@@ -51,7 +51,7 @@ public sealed partial class InteractionPopupSystem : EntitySystem
     private void SharedInteract(
         EntityUid uid,
         InteractionPopupComponent component,
-        HandledEntityEventArgs args,
+        IHandleableEvent args, // SCM
         EntityUid target,
         EntityUid user)
     {

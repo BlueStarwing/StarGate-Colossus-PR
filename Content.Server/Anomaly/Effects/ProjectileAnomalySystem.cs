@@ -92,7 +92,7 @@ public sealed partial class ProjectileAnomalySystem : EntitySystem
                 ? _xform.WithEntityId(coords, gridUid)
                 : new(_mapManager.GetMapOrInvalid(mapPos.MapId), mapPos.Position);
 
-        var ent = Spawn(component.ProjectilePrototype, spawnCoords);
+        var ent = SpawnAttachedTo(component.ProjectilePrototype, spawnCoords); // SCM
         var direction = _xform.ToMapCoordinates(targetCoords).Position - mapPos.Position;
 
         if (!TryComp<ProjectileComponent>(ent, out var comp))

@@ -60,7 +60,7 @@ public sealed partial class TraitSystem : EntitySystem
                 var body = EntityManager.System<SharedBodySystem>();
                 if (body.GetRootPartOrNull(args.Mob) is { } root)
                 {
-                    var organ = Spawn(proto, Transform(args.Mob).Coordinates);
+                    var organ = SpawnAttachedTo(proto, Transform(args.Mob).Coordinates);
                     var slot = Comp<OrganComponent>(organ).SlotFor(root.BodyPart);
                     useComponents = !body.CanInsertOrgan(root.Entity, slot);
                     if (useComponents || !body.InsertOrgan(root.Entity, organ, slot))
@@ -104,7 +104,7 @@ public sealed partial class TraitSystem : EntitySystem
                 continue;
 
             var coords = Transform(args.Mob).Coordinates;
-            var inhandEntity = Spawn(traitPrototype.TraitGear, coords);
+            var inhandEntity = SpawnAttachedTo(traitPrototype.TraitGear, coords); // SCM
             _sharedHandsSystem.TryPickup(args.Mob,
                 inhandEntity,
                 checkActionBlocker: false,

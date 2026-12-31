@@ -6,8 +6,14 @@ namespace Content.Shared.DeviceNetwork.Events;
 /// Event raised before a device network packet is send.
 /// Subscribed to by other systems to prevent the packet from being sent.
 /// </summary>
-public sealed class BeforePacketSentEvent : CancellableEntityEventArgs
+// SCM-start
+public sealed class BeforePacketSentEvent : EntityEventArgs, ICancellableEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     /// <summary>
     /// The EntityUid of the entity the packet was sent from.
     /// </summary>

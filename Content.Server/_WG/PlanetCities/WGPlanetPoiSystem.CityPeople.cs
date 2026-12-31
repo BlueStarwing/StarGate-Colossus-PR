@@ -71,7 +71,7 @@ public sealed partial class WGPlanetPoiSystem
                 continue;
             foreach (var id in _entityTables.GetSpawns(residents.Spawns)) // SCM: IRobustRandom overload
             {
-                created.Add(Spawn(id, new EntityCoordinates(pool.Floor.Grid.Owner, (Vector2) tile + new Vector2(0.5f))));
+                created.Add(SpawnAttachedTo(id, new EntityCoordinates(pool.Floor.Grid.Owner, (Vector2) tile + new Vector2(0.5f)))); // SCM
                 placed++;
             }
         }

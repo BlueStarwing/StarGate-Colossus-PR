@@ -223,7 +223,7 @@ public sealed partial class BoomboxSystem : EntitySystem
     private void CreateStream(Entity<BoomboxComponent> ent)
     {
         var box = ent.Comp;
-        var stream = Spawn(null, new EntityCoordinates(Anchor(ent.Owner), Vector2.Zero));
+        var stream = SpawnAttachedTo(null, new EntityCoordinates(Anchor(ent.Owner), Vector2.Zero));
         box.Stream = stream;
         var playback = AddComp<BoomboxPlaybackComponent>(stream);
         playback.Path = box.Tracks[box.Index].Sound.Path.ToString();

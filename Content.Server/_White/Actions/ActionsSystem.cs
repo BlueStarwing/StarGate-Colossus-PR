@@ -104,7 +104,7 @@ public sealed partial class ActionsSystem : EntitySystem
         if (entProtoId == null || CheckTileBlocked(coordinates, collisionLayer, collisionMask))
             return false;
 
-        Spawn(entProtoId, coordinates);
+        SpawnAttachedTo(entProtoId, coordinates); // SCM
 
         return true;
     }
