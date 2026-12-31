@@ -155,6 +155,7 @@ public sealed partial class AutonomousTankSystem : EntitySystem
             return;
         }
 
+        var pilot = EnsureComp<VehicleAutopilotComponent>(tank);
         if (ai.Frame != frame)
         {
             // На границе палубы не переносим точку охраны вслед за преследуемым игроком.
@@ -166,12 +167,13 @@ public sealed partial class AutonomousTankSystem : EntitySystem
             ai.Waypoint = null;
             ai.Target = null;
             ai.SearchUntil = default;
-            _navigation.Stop(tank);
+            // Направление и срок предыдущего маршрута относятся к старой палубе.
+            ai.PatrolAt = default;
+            Halt(tank, pilot);
         }
         // SCM-end
 
         var origin = _transform.GetMapCoordinates(tank.Owner);
-        var pilot = EnsureComp<VehicleAutopilotComponent>(tank);
         var engine = Comp<VehicleEngineComponent>(tank);
         if (!engine.EngineOn)
             _engine.TryStart(tank);
