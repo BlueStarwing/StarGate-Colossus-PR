@@ -143,7 +143,7 @@ namespace Content.IntegrationTests.Tests.Fluids
 
             await server.WaitAssertion(() =>
             {
-                shadowstone = entities.SpawnEntity("ShadowBasaltRandom", map.GridCoords);
+                shadowstone = entities.SpawnAttachedTo("ShadowBasaltRandom", map.GridCoords);
                 Assert.That(puddles.TrySpillAt(map.Tile, new Solution("SCMAzurim", 5), out var puddle), Is.True);
                 entities.DeleteEntity(puddle);
                 var maps = server.System<SharedMapSystem>();

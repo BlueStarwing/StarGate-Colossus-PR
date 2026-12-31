@@ -323,7 +323,7 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
                 continue;
 
             if (!HasAzurimCrystal(tile, grid))
-                Spawn(amount >= MediumCrystalAmount ? "CrystalMonolithicBlueMedium" : "CrystalMonolithicBlue", _turf.GetTileCenter(tile));
+                SpawnAttachedTo(amount >= MediumCrystalAmount ? "CrystalMonolithicBlueMedium" : "CrystalMonolithicBlue", _turf.GetTileCenter(tile));
         }
     }
 

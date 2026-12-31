@@ -29,12 +29,12 @@ public sealed class ClothingFitTest
         EntityUid mob = default;
         await server.WaitAssertion(() =>
         {
-            mob = server.EntMan.SpawnEntity("SCMMobKristallik", map.GridCoords);
+            mob = server.EntMan.SpawnAttachedTo("SCMMobKristallik", map.GridCoords); // SCM
             server.PlayerMan.SetAttachedEntity(pair.Player!, mob);
             var inventory = server.System<InventorySystem>();
-            var shirt = server.EntMan.SpawnEntity("ClothingUniformJumpsuitSecBlue", map.GridCoords);
-            var suit = server.EntMan.SpawnEntity("ClothingOuterHardsuitEngineering", map.GridCoords);
-            var boots = server.EntMan.SpawnEntity("ClothingShoesBootsWork", map.GridCoords);
+            var shirt = server.EntMan.SpawnAttachedTo("ClothingUniformJumpsuitSecBlue", map.GridCoords); // SCM
+            var suit = server.EntMan.SpawnAttachedTo("ClothingOuterHardsuitEngineering", map.GridCoords); // SCM
+            var boots = server.EntMan.SpawnAttachedTo("ClothingShoesBootsWork", map.GridCoords); // SCM
             Assert.That(inventory.TryEquip(mob, boots, "shoes", force: true));
             Assert.That(inventory.TryEquip(mob, shirt, "jumpsuit", force: true));
             Assert.That(inventory.TryEquip(mob, suit, "outerClothing", force: true));

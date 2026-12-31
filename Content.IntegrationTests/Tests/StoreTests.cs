@@ -51,11 +51,11 @@ public sealed class StoreTests
         EntityUid shard = default;
         await server.WaitAssertion(() =>
         {
-            shard = em.SpawnEntity("CrystalBlueLittle", map.GridCoords);
+            shard = em.SpawnAttachedTo("CrystalBlueLittle", map.GridCoords);
             var rewards = em.GetComponent<ContrabandComponent>(shard).TurnInValues;
             Assert.That(rewards["Doubloon"], Is.EqualTo(15));
             Assert.That(rewards["FederationMilitaryCredit"], Is.EqualTo(15));
-            var uplink = em.SpawnEntity("VendingMachineColossusUplink", map.GridCoords);
+            var uplink = em.SpawnAttachedTo("VendingMachineColossusUplink", map.GridCoords);
             var store = em.GetComponent<StoreComponent>(uplink);
             Assert.That(server.System<StoreSystem>().TryAddCurrency((shard, null), (uplink, store)));
             Assert.That(store.Balance["MonolithicCrystal"], Is.EqualTo(FixedPoint2.New(1)));

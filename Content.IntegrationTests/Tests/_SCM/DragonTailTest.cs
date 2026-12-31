@@ -27,7 +27,7 @@ public sealed class DragonTailTest
         EntityUid dragon = default;
         await server.WaitAssertion(() =>
         {
-            dragon = server.EntMan.SpawnEntity("SCMMobKristallik", map.GridCoords);
+            dragon = server.EntMan.SpawnAttachedTo("SCMMobKristallik", map.GridCoords); // SCM
             server.PlayerMan.SetAttachedEntity(pair.Player!, dragon);
             Assert.That(server.EntMan.GetComponent<WaggingComponent>(dragon).ActionEntity, Is.Not.Null);
         });
@@ -72,15 +72,15 @@ public sealed class DragonTailTest
             var body = server.System<SharedBodySystem>();
             var hands = server.System<SharedHandsSystem>();
             var surgery = server.System<SurgerySystem>();
-            var dragon = em.SpawnEntity("SCMMobKristallik", map.GridCoords);
-            var surgeon = em.SpawnEntity("MobHuman", map.GridCoords);
+            var dragon = em.SpawnAttachedTo("SCMMobKristallik", map.GridCoords); // SCM
+            var surgeon = em.SpawnAttachedTo("MobHuman", map.GridCoords); // SCM
             em.EnsureComponent<SanitizedComponent>(surgeon);
             var torso = body.GetRootPartOrNull(dragon)!.Value.Entity;
             var tail = body.GetPartOrgans(torso).Single(o => em.HasComponent<SCMPrehensileTailComponent>(o.Id)).Id;
             var appearance = em.GetComponent<HumanoidAppearanceComponent>(dragon);
             var pulling = server.System<PullingSystem>();
-            var target = em.SpawnEntity("MobHuman", map.GridCoords.Offset(Vector2.UnitX));
-            var items = new[] { em.SpawnEntity("Crowbar", map.GridCoords), em.SpawnEntity("Wrench", map.GridCoords) };
+            var target = em.SpawnAttachedTo("MobHuman", map.GridCoords.Offset(Vector2.UnitX)); // SCM
+            var items = new[] { em.SpawnAttachedTo("Crowbar", map.GridCoords), em.SpawnAttachedTo("Wrench", map.GridCoords) }; // SCM
             var remove = surgery.GetSingleton("SCMRemoveDragonTail")!.Value;
             var attach = surgery.GetSingleton("SCMAttachDragonTail")!.Value;
 
@@ -98,7 +98,7 @@ public sealed class DragonTailTest
                     Assert.That(Available(dragon, operation), Is.True, tool);
                     var next = surgery.GetNextStep(dragon, torso, operation)!.Value;
                     var step = surgery.GetSingleton(next.Surgery.Comp.Steps[next.Step])!.Value;
-                    var used = tool == "tail" ? tail : em.SpawnEntity(tool, map.GridCoords);
+                    var used = tool == "tail" ? tail : em.SpawnAttachedTo(tool, map.GridCoords); // SCM
                     var ev = new SurgeryStepEvent(surgeon, dragon, torso, [used], next.Surgery.Owner);
                     em.EventBus.RaiseLocalEvent(step, ref ev);
                 }
