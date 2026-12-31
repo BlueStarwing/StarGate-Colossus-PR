@@ -224,7 +224,7 @@ public sealed partial class ExecutionSystem : EntitySystem
         RaiseLocalEvent(weapon, ev);
 
         // Check if there's any ammo left
-        if (ev.Ammo.Count <= 0)
+        if (ev.Ammo.Count == 0 || ev.Ammo[0].Shootable is CartridgeAmmoComponent { Spent: true }) // SCM
         {
             _audioSystem.PlayEntity(component.SoundEmpty, Filter.Pvs(weapon), weapon, true, AudioParams.Default);
             ShowExecutionPopup("execution-popup-gun-empty", Filter.Pvs(weapon), PopupType.Medium, attacker, victim, weapon);

@@ -3,6 +3,7 @@ using Content.Shared.Database;
 using Content.Shared.Examine;
 using Content.Shared.Interaction;
 using Content.Shared.Tools.Components;
+using Content.Shared.Verbs; // SCM
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Systems;
 using LayerChangeOnWeldComponent = Content.Shared.Tools.Components.LayerChangeOnWeldComponent;
@@ -21,6 +22,7 @@ public sealed partial class WeldableSystem : EntitySystem
     {
         base.Initialize();
         SubscribeLocalEvent<WeldableComponent, InteractUsingEvent>(OnInteractUsing);
+        SubscribeLocalEvent<WeldableComponent, GetVerbsEvent<Verb>>(OnWeldVerbs); // SCM
         SubscribeLocalEvent<WeldableComponent, WeldFinishedEvent>(OnWeldFinished);
         SubscribeLocalEvent<LayerChangeOnWeldComponent, WeldableChangedEvent>(OnWeldChanged);
         SubscribeLocalEvent<WeldableComponent, ExaminedEvent>(OnExamine);
@@ -41,36 +43,45 @@ public sealed partial class WeldableSystem : EntitySystem
 
     private void OnInteractUsing(EntityUid uid, WeldableComponent component, InteractUsingEvent args)
     {
-        if (args.Handled)
+        if (args.Handled || component.WeldByVerb) // SCM
             return;
 
-        args.Handled = TryWeld(uid, args.Used, args.User, component);
+        args.Handled = TryWeld(uid, args.Used, args.User, component, !component.IsWelded); // SCM
     }
 
-    private bool CanWeld(EntityUid uid, EntityUid tool, EntityUid user, WeldableComponent? component = null)
+    // SCM-start
+    // Keep the normal tool click available for repairs.
+    private void OnWeldVerbs(Entity<WeldableComponent> ent, ref GetVerbsEvent<Verb> args)
     {
-        if (!_query.Resolve(uid, ref component))
-            return false;
+        if (!ent.Comp.WeldByVerb || !args.CanAccess || !args.CanInteract || args.Using is not { } tool ||
+            !_toolSystem.HasQuality(tool, ent.Comp.WeldingQuality) || !CanWeld(ent, tool, args.User))
+            return;
 
-        // Other component systems
+        var user = args.User;
+        var weld = !ent.Comp.IsWelded;
+        args.Verbs.Add(new Verb
+        {
+            Text = Loc.GetString(weld ? "scm-weld-verb" : "scm-unweld-verb"),
+            Act = () => TryWeld(ent, tool, user, ent.Comp, weld),
+        });
+    }
+
+    private bool CanWeld(EntityUid uid, EntityUid tool, EntityUid user)
+    {
         var attempt = new WeldableAttemptEvent(user, tool);
         RaiseLocalEvent(uid, attempt);
-        if (attempt.Cancelled)
-            return false;
-
-        return true;
+        return !attempt.Cancelled;
     }
 
-    private bool TryWeld(EntityUid uid, EntityUid tool, EntityUid user, WeldableComponent? component = null)
+    private bool TryWeld(EntityUid uid, EntityUid tool, EntityUid user, WeldableComponent component, bool weld)
     {
-        if (!_query.Resolve(uid, ref component))
+        if (component.IsWelded == weld || !CanWeld(uid, tool, user))
             return false;
 
-        if (!CanWeld(uid, tool, user, component))
+        var finished = new WeldFinishedEvent { Welded = weld };
+        if (!_toolSystem.UseTool(tool, user, uid, component.Time.Seconds, component.WeldingQuality, finished, component.Fuel))
             return false;
-
-        if (!_toolSystem.UseTool(tool, user, uid, component.Time.Seconds, component.WeldingQuality, new WeldFinishedEvent(), component.Fuel))
-            return false;
+        // SCM-end
 
         // Log attempt
         _adminLogger.Add(LogType.Action, LogImpact.Low, $"{ToPrettyString(user):user} is {(component.IsWelded ? "un" : "")}welding {ToPrettyString(uid):target} at {Transform(uid).Coordinates:targetlocation}");
@@ -80,14 +91,14 @@ public sealed partial class WeldableSystem : EntitySystem
 
     private void OnWeldFinished(EntityUid uid, WeldableComponent component, WeldFinishedEvent args)
     {
-        if (args.Cancelled || args.Used == null)
+        if (args.Cancelled || args.Used == null || component.IsWelded == args.Welded) // SCM
             return;
 
         // Check if target is still valid
-        if (!CanWeld(uid, args.Used.Value, args.User, component))
+        if (!CanWeld(uid, args.Used.Value, args.User)) // SCM
             return;
 
-        SetWeldedState(uid, !component.IsWelded, component);
+        SetWeldedState(uid, args.Welded, component); // SCM
 
         // Log success
         _adminLogger.Add(LogType.Action, LogImpact.Low, $"{ToPrettyString(args.User):user} {(!component.IsWelded ? "un" : "")}welded {ToPrettyString(uid):target}");

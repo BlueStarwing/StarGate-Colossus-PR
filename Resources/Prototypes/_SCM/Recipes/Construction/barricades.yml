@@ -1,0 +1,94 @@
+- type: construction
+  id: SCMBarricadeSteel
+  graph: SCMBarricade
+  startNode: start
+  targetNode: steel
+  category: construction-category-structures
+  canBuildInImpassable: true
+  conditions:
+  - !type:BarricadeEdgeFree
+  icon:
+    sprite: _SCM/Structures/Barricades/barricades.rsi
+    state: steel
+  objectType: Structure
+  placementMode: AlignBarricadeEdge
+
+- type: construction
+  id: SCMBarricadeSteelFolding
+  graph: SCMBarricade
+  startNode: start
+  targetNode: steelFolding
+  category: construction-category-structures
+  canBuildInImpassable: true
+  conditions:
+  - !type:BarricadeEdgeFree
+  icon:
+    sprite: _SCM/Structures/Barricades/barricades.rsi
+    state: steel-folding
+  objectType: Structure
+  placementMode: AlignBarricadeEdge
+
+- type: construction
+  id: SCMBarricadePlastitanium
+  graph: SCMBarricade
+  startNode: start
+  targetNode: plastitanium
+  category: construction-category-structures
+  canBuildInImpassable: true
+  conditions:
+  - !type:BarricadeEdgeFree
+  icon:
+    sprite: _SCM/Structures/Barricades/barricades.rsi
+    state: plastitanium
+  objectType: Structure
+  placementMode: AlignBarricadeEdge
+
+- type: construction
+  id: SCMBarricadePlastitaniumFolding
+  graph: SCMBarricade
+  startNode: start
+  targetNode: plastitaniumFolding
+  category: construction-category-structures
+  canBuildInImpassable: true
+  conditions:
+  - !type:BarricadeEdgeFree
+  icon:
+    sprite: _SCM/Structures/Barricades/barricades.rsi
+    state: plastitanium-folding
+  objectType: Structure
+  placementMode: AlignBarricadeEdge
+
+- type: constructionGraph
+  id: SCMBarricade
+  start: start
+  graph:
+  - node: start
+    edges:
+    - to: steel
+      steps:
+      - material: Steel
+        amount: 8
+        doAfter: 3
+    - to: steelFolding
+      steps:
+      - material: Steel
+        amount: 10
+        doAfter: 4
+    - to: plastitanium
+      steps:
+      - material: Plasteel
+        amount: 10
+        doAfter: 3
+    - to: plastitaniumFolding
+      steps:
+      - material: Plasteel
+        amount: 15
+        doAfter: 4
+  - node: steel
+    entity: SCMBarricadeSteel
+  - node: steelFolding
+    entity: SCMBarricadeSteelFolding
+  - node: plastitanium
+    entity: SCMBarricadePlastitanium
+  - node: plastitaniumFolding
+    entity: SCMBarricadePlastitaniumFolding

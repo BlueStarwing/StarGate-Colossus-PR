@@ -17,6 +17,7 @@
     CombatKnife: 1 # Frontier 3<1
     Zipties: 8 # Frontier 12<4
     RiotShield: 2 # Frontier 2<1
+    SCMBarricadeKit: 4 # SCM
     RiotLaserShield: 2 # Frontier 2<1
     RiotBulletShield: 2 # Frontier 2<1
     LogProbeCartridge: 1 # Frontier

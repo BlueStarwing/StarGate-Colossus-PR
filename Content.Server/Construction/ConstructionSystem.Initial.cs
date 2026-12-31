@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Content.Server._SCM.Stacks; // SCM
 using Content.Server.Construction.Components;
 using Content.Shared._Goobstation.Construction;
+using Content.Shared.Construction.Conditions; // SCM
 using Content.Shared.ActionBlocker;
 using Content.Shared.Construction;
 using Content.Shared.Construction.Prototypes;
@@ -107,6 +108,25 @@ namespace Content.Server.Construction
             }
         }
 
+        // SCM-start
+        private bool CheckPlacement(IConstructionCondition condition, EntityUid user, EntityCoordinates location,
+            Angle angle, ICommonSession? session, int ack)
+        {
+            if (condition.Condition(user, location, angle.GetCardinalDir()))
+                return true;
+
+            // Losing an edge invalidates the ghost, unlike a missing tool or material.
+            if (condition is ITileEdgeCondition && session != null)
+            {
+                RaiseNetworkEvent(new AckStructureConstructionMessage(ack), session);
+                if (condition.GenerateGuideEntry() is { } guide)
+                    _popup.PopupEntity(Loc.GetString(guide.Localization), user, user);
+            }
+
+            return false;
+        }
+        // SCM-end
+
         // LEGACY CODE. See warning at the top of the file!
         private async Task<EntityUid?> Construct(
             EntityUid user,
@@ -115,7 +135,8 @@ namespace Content.Server.Construction
             ConstructionGraphEdge edge,
             ConstructionGraphNode targetNode,
             EntityCoordinates coords,
-            Angle angle = default)
+            Angle angle = default, // SCM
+            (ITileEdgeCondition Condition, ICommonSession? Session, int Ack)? edgeCheck = null) // SCM
         {
             // We need a place to hold our construction items!
             var container = _container.EnsureContainer<Container>(user, materialContainer, out var existed);
@@ -289,6 +310,15 @@ namespace Content.Server.Construction
                 FailCleanup();
                 return null;
             }
+
+            // SCM-start
+            // Another player may have built on the same edge during the do-after.
+            if (edgeCheck is { } check && !CheckPlacement(check.Condition, user, coords, angle, check.Session, check.Ack))
+            {
+                FailCleanup();
+                return null;
+            }
+            // SCM-end
 
             var newEntityProto = graph.Nodes[edge.Target].Entity.GetId(null, user, new(EntityManager));
             var newEntity = SpawnAttachedTo(newEntityProto, coords, rotation: angle);
@@ -506,9 +536,18 @@ namespace Content.Server.Construction
             if (senderSession != null && !TryComp<HandsComponent>(user, out hands))
                 return false;
 
+            ITileEdgeCondition? tileEdge = null; // SCM
             foreach (var condition in constructionPrototype.Conditions)
             {
-                if (!condition.Condition(user, location, angle.GetCardinalDir()))
+                // SCM-start
+                if (condition is ITileEdgeCondition edgeCondition)
+                {
+                    tileEdge = edgeCondition;
+                    angle = angle.GetCardinalDir().ToAngle();
+                }
+
+                if (!CheckPlacement(condition, user, location, angle, senderSession, ack))
+                // SCM-end
                 {
                     Cleanup();
                     return false;
@@ -605,7 +644,8 @@ namespace Content.Server.Construction
                     edge,
                     targetNode,
                     location,
-                    constructionPrototype.CanRotate ? angle : Angle.Zero) is not {Valid: true} structure)
+                    constructionPrototype.CanRotate ? angle : Angle.Zero, // SCM
+                    tileEdge == null ? null : (tileEdge, senderSession, ack)) is not {Valid: true} structure) // SCM
             {
                 Cleanup();
                 return false;

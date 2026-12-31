@@ -124,7 +124,7 @@ public sealed partial class ProjectileSystem : SharedProjectileSystem
         // SCM-end
 
         // Server-specific logic: penetration
-        if (component.PenetrationThreshold != 0)
+        if (component.PenetrationThreshold != 0 && !Barricades.HasComp(target)) // SCM
         {
             // If a damage type is required, stop the bullet if the hit entity doesn't have that type.
             if (component.PenetrationDamageTypeRequirement != null)

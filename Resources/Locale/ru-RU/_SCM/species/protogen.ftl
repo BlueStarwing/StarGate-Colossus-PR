@@ -1,0 +1,22 @@
+marking-ProtogenEarsBlueMoon = уши протогена (BlueMoon)
+marking-ProtogenEarsBlueMoon-shell = корпус
+marking-ProtogenEarsBlueMoon-tips = кончики
+marking-ProtogenEarsBlueMoon-inserts = вставки
+marking-ProtogenEarsBlueMoon-edge = окантовка
+
+marking-ProtogenPanelChest = панель корпуса
+marking-ProtogenPanelChest-panel_torso_m = корпус
+marking-ProtogenPanelChestFemale = панель корпуса
+marking-ProtogenPanelChestFemale-panel_torso_f = корпус
+marking-ProtogenPanelLShoulder = панель левого плеча
+marking-ProtogenPanelLShoulder-panel_l_arm = плечо
+marking-ProtogenPanelLHand = индикатор левой кисти
+marking-ProtogenPanelLHand-panel_l_hand = кисть
+marking-ProtogenPanelLLeg = панель левой ноги и индикатор
+marking-ProtogenPanelLLeg-panel_l_leg = панель и индикатор на стопе
+marking-ProtogenPanelRShoulder = панель правого плеча
+marking-ProtogenPanelRShoulder-panel_r_arm = плечо
+marking-ProtogenPanelRHand = индикатор правой кисти
+marking-ProtogenPanelRHand-panel_r_hand = кисть
+marking-ProtogenPanelRLeg = панель правой ноги и индикатор
+marking-ProtogenPanelRLeg-panel_r_leg = панель и индикатор на стопе

@@ -4,6 +4,7 @@ using Content.Shared._SCM.Mibosi; // SCM
 using Content.Shared.Administration.Logs;
 using Content.Shared.Damage.Components;
 using Content.Shared.Database;
+using Content.Shared.Projectiles; // SCM
 using Content.Shared.Weapons.Hitscan.Components;
 using Content.Shared.Weapons.Hitscan.Events;
 using Robust.Shared.Containers;
@@ -19,6 +20,7 @@ public sealed partial class HitscanMultiRaycastSystem : EntitySystem
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private ISharedAdminLogManager _log = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SharedProjectileSystem _projectiles = default!; // SCM
     [Dependency] private MibosiParrySystem _parry = default!; // SCM
 
     [Dependency] private EntityQuery<PhysicsComponent> _physicQuery = default!;
@@ -47,7 +49,8 @@ public sealed partial class HitscanMultiRaycastSystem : EntitySystem
 
         foreach (var result in rayCastResults)
         {
-            if (!_physicQuery.TryComp(result.HitEntity, out var phys))
+            if (_projectiles.CanShootOverBarricade(result.HitEntity, shooter) || // SCM
+                !_physicQuery.TryComp(result.HitEntity, out var phys))
                 continue;
 
             // SCM-start

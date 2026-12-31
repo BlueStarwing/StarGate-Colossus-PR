@@ -51,6 +51,10 @@
     sound: { path: /Audio/_SCM/Boombox/ussp/mikhail_shufutinskiy_trete_sentyabrya.ogg }
   - name: "Наутилус Помпилиус - Я хочу быть с тобой"
     sound: { path: /Audio/_SCM/Boombox/ussp/nautilus_pompilius_ya_khochu_byt_s_toboy.ogg }
+  - name: "Песняры - Беловежская пуща"
+    sound: { path: /Audio/_SCM/Boombox/ussp/pesnyary_belovezhskaya_pushcha.ogg }
+  - name: "Рок Привет - Позови меня с собой"
+    sound: { path: /Audio/_SCM/Boombox/ussp/rock_privet_pozovi_menya_s_soboy.ogg }
   - name: "Форум - Белая ночь"
     sound: { path: /Audio/_SCM/Boombox/ussp/forum_belaya_noch.ogg }
   - name: "Цветы - Богатырская сила"

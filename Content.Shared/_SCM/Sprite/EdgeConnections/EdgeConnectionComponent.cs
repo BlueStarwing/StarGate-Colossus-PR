@@ -20,4 +20,6 @@ public sealed partial class EdgeConnectionComponent : Component
     /// </summary>
     [DataField]
     public EdgeConnectionDirections AllowedDirections = EdgeConnectionDirections.None;
+
+    [DataField] public bool SameTile; // SCM
 }

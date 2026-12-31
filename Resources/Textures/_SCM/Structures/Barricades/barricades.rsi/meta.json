@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "license": "CC-BY-NC-SA-3.0",
+  "copyright": "Original barricade variants for StarGate-Colossus, based on the N14 reference by INFRARED_BARON for MS13. Palette references: MS13, CM-SS13 handrails, and the build's plastitanium wall, blast door and canister.",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "portable",
+      "directions": 4
+    },
+    {
+      "name": "portable-left",
+      "directions": 4
+    },
+    {
+      "name": "portable-right",
+      "directions": 4
+    },
+    {
+      "name": "portable-both",
+      "directions": 4
+    },
+    {
+      "name": "portable-parallel",
+      "directions": 4
+    },
+    {
+      "name": "steel",
+      "directions": 4
+    },
+    {
+      "name": "steel-left",
+      "directions": 4
+    },
+    {
+      "name": "steel-right",
+      "directions": 4
+    },
+    {
+      "name": "steel-both",
+      "directions": 4
+    },
+    {
+      "name": "steel-parallel",
+      "directions": 4
+    },
+    {
+      "name": "steel-folding",
+      "directions": 4
+    },
+    {
+      "name": "steel-folding-left",
+      "directions": 4
+    },
+    {
+      "name": "steel-folding-right",
+      "directions": 4
+    },
+    {
+      "name": "steel-folding-both",
+      "directions": 4
+    },
+    {
+      "name": "steel-folding-parallel",
+      "directions": 4
+    },
+    {
+      "name": "plastitanium",
+      "directions": 4
+    },
+    {
+      "name": "plastitanium-left",
+      "directions": 4
+    },
+    {
+      "name": "plastitanium-right",
+      "directions": 4
+    },
+    {
+      "name": "plastitanium-both",
+      "directions": 4
+    },
+    {
+      "name": "plastitanium-parallel",
+      "directions": 4
+    },
+    {
+      "name": "plastitanium-folding",
+      "directions": 4
+    },
+    {
+      "name": "plastitanium-folding-left",
+      "directions": 4
+    },
+    {
+      "name": "plastitanium-folding-right",
+      "directions": 4
+    },
+    {
+      "name": "plastitanium-folding-both",
+      "directions": 4
+    },
+    {
+      "name": "plastitanium-folding-parallel",
+      "directions": 4
+    },
+    {
+      "name": "steel-folding-down",
+      "directions": 4
+    },
+    {
+      "name": "steel-folding-down-left",
+      "directions": 4
+    },
+    {
+      "name": "steel-folding-down-right",
+      "directions": 4
+    },
+    {
+      "name": "steel-folding-down-both",
+      "directions": 4
+    },
+    {
+      "name": "plastitanium-folding-down",
+      "directions": 4
+    },
+    {
+      "name": "plastitanium-folding-down-left",
+      "directions": 4
+    },
+    {
+      "name": "plastitanium-folding-down-right",
+      "directions": 4
+    },
+    {
+      "name": "plastitanium-folding-down-both",
+      "directions": 4
+    },
+    {
+      "name": "welded",
+      "directions": 4
+    },
+    {
+      "name": "kit"
+    },
+    {
+      "name": "inhand-left",
+      "directions": 4
+    },
+    {
+      "name": "inhand-right",
+      "directions": 4
+    }
+  ]
+}

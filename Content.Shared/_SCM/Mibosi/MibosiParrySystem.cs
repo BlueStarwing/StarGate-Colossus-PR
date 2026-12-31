@@ -57,6 +57,7 @@ public sealed partial class MibosiParrySystem : EntitySystem
     [Dependency] private INetManager _net = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private SharedProjectileSystem _projectiles = default!; // SCM
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedItemSystem _items = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -187,7 +188,7 @@ public sealed partial class MibosiParrySystem : EntitySystem
         var outgoing = AimAtSource(uid, shot.Shooter ?? shot.Weapon, incoming) * incoming.Length();
         _physics.SetLinearVelocity(uid, body.LinearVelocity + outgoing + defenderVelocity - velocity, body: body);
         _transform.SetWorldRotation(uid, outgoing.ToWorldAngle() + shot.Angle);
-        shot.Shooter = user;
+        _projectiles.SetShooter(uid, shot, user); // SCM
         shot.Weapon = user;
         shot.IgnoreShooter = true;
         Dirty(uid, shot);

@@ -7,6 +7,9 @@ using System;
 using System.Numerics;
 // SCM-start
 using Content.Client._Mono.Radar;
+using Content.Shared._Crescent.ShipShields;
+using Content.Shared._Mono.FireControl;
+using Robust.Shared.Physics;
 using Content.Server._Mono.Radar;
 using Content.Shared._Mono.Radar;
 using Content.Shared.Shuttles.Components;
@@ -26,6 +29,83 @@ namespace Content.IntegrationTests.Tests._SCM;
 [TestFixture]
 public sealed class ShuttleGunneryTest
 {
+    // SCM-start
+    [Test]
+    public async Task ShipGunsBlockFireAcrossTheirMount()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        var map = await pair.CreateTestMap();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var transform = server.System<SharedTransformSystem>();
+        var fire = server.System<Content.Server._Mono.FireControl.FireControlSystem>();
+        EntityUid rear = default;
+        EntityUid front = default;
+        NetEntity netRear = default;
+        NetEntity netFront = default;
+
+        EntityUid Mount(int y)
+        {
+            var coords = new EntityCoordinates(map.Grid, 0.5f, y + 0.5f);
+            em.SpawnAttachedTo("HardpointUniversalSuperheavy", coords);
+            return em.SpawnAttachedTo("WeaponTurretBofors", coords);
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            var maps = server.System<SharedMapSystem>();
+            for (var y = 0; y <= 4; y++)
+                maps.SetTile(map.Grid, map.Grid.Comp, new Vector2i(0, y), map.Tile.Tile);
+
+            rear = Mount(0);
+            front = Mount(4);
+            netRear = em.GetNetEntity(rear);
+            netFront = em.GetNetEntity(front);
+            var origin = transform.GetWorldPosition(rear);
+            var target = origin + new Vector2(4, 20);
+            Assert.That(fire.HasLineOfSight(front, transform.GetWorldPosition(front), target, map.MapId), Is.True);
+            Assert.That(fire.HasLineOfSight(rear, origin, origin + new Vector2(0, 20), map.MapId), Is.False, "Straight through another gun");
+            Assert.That(fire.HasLineOfSight(rear, origin, origin + new Vector2(16, 20), map.MapId), Is.True);
+            Assert.That(fire.HasLineOfSight(rear, origin, target, map.MapId), Is.False, "Through the side of another gun");
+            Assert.That(fire.AttemptFire(rear, rear, new EntityCoordinates(map.Grid, target), noServer: true), Is.False);
+            var viewer = em.SpawnAttachedTo("MobHuman", new EntityCoordinates(map.Grid, -3f, 2f));
+            server.PlayerMan.SetAttachedEntity(pair.Player!, viewer);
+        });
+        await pair.RunTicksSync(10);
+        await pair.Client.WaitAssertion(() =>
+        {
+            var client = pair.Client.EntMan;
+            var grid = client.GetComponent<TransformComponent>(client.GetEntity(netRear)).GridUid!.Value;
+            var tree = client.GetComponent<BroadphaseComponent>(grid);
+            var transforms = client.GetEntityQuery<TransformComponent>();
+            var shields = client.GetEntityQuery<ShipShieldVisualsComponent>();
+            var target = new Vector2(4.5f, 20.5f);
+            float? Trace(NetEntity gun)
+            {
+                var uid = client.GetEntity(gun);
+                var pos = transforms.GetComponent(uid).LocalPosition;
+                var ray = new Ray(pos, Vector2.Normalize(target - pos));
+                return FireControlLine.Trace(uid, grid, tree, ray, (target - pos).Length(), transforms, shields, firstHit: false);
+            }
+
+            Assert.That(Trace(netFront), Is.Null);
+            Assert.That(Trace(netRear), Is.InRange(2.5f, 2.6f));
+        });
+        await server.WaitAssertion(() =>
+        {
+            server.PlayerMan.SetAttachedEntity(pair.Player!, null);
+            var origin = transform.GetWorldPosition(rear);
+            var target = origin + new Vector2(4, 20);
+            em.DeleteEntity(front);
+            Assert.That(fire.HasLineOfSight(rear, origin, target, map.MapId), Is.True);
+            var neighbour = Mount(1);
+            Assert.That(fire.HasLineOfSight(neighbour, transform.GetWorldPosition(neighbour), target, map.MapId), Is.True);
+            Assert.That(fire.HasLineOfSight(rear, origin, target, map.MapId), Is.False);
+        });
+        await pair.CleanReturnAsync();
+    }
+    // SCM-end
+
     // SCM-start
     [Test]
     public async Task RadarFollowsMountedBlipAcrossMaps()

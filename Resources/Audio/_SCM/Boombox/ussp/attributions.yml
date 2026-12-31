@@ -113,6 +113,16 @@
   copyright: "Наутилус Помпилиус - Я хочу быть с тобой (rights retained by the respective owners)"
   source: "https://livemuz.com/song/nautilus-pompilius-ia-khochu-byt-s-toboi/"
 
+- files: ["pesnyary_belovezhskaya_pushcha.ogg"]
+  license: Custom
+  copyright: "Песняры - Беловежская пуща"
+  source: "https://livemuz.com/song/via-pesniary-belovezhskaia-pushcha/"
+
+- files: ["rock_privet_pozovi_menya_s_soboy.ogg"]
+  license: Custom
+  copyright: "Рок Привет - Позови меня с собой"
+  source: "https://www.youtube.com/watch?v=e0iJgNjV4eY"
+
 - files: ["forum_belaya_noch.ogg"]
   license: Custom
   copyright: "Форум - Белая ночь (rights retained by the respective owners)"

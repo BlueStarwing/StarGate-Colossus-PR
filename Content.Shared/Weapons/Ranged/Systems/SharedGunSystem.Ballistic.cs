@@ -69,8 +69,15 @@ public abstract partial class SharedGunSystem
         if (GetBallisticShots(component) >= component.Capacity)
             return;
 
+        // SCM-start
+        if (TryComp<CartridgeAmmoComponent>(args.Used, out var cartridge) && cartridge.Spent)
+            return;
+
+        if (!Containers.Insert(args.Used, component.Container))
+            return;
+
         component.Entities.Add(args.Used);
-        Containers.Insert(args.Used, component.Container);
+        // SCM-end
         // Not predicted so
         Audio.PlayPredicted(component.SoundInsert, uid, args.User);
         args.Handled = true;

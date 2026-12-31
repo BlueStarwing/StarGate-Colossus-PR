@@ -2,6 +2,7 @@ using Content.Shared.Damage;
 using Content.Shared.FixedPoint;
 using Robust.Shared.Audio;
 using Robust.Shared.GameStates;
+using Robust.Shared.Map; // SCM
 using Robust.Shared.Prototypes;
 using System.Numerics;
 
@@ -40,6 +41,11 @@ public sealed partial class ProjectileComponent : Component
     /// </summary>
     [DataField] // SCM
     public EntityUid? Shooter;
+
+    // SCM-start
+    // Keep the firing tile stable while the shooter moves. Deflections can reassign the shooter.
+    internal (EntityUid Shooter, EntityCoordinates Coordinates) ShotOrigin;
+    // SCM-end
 
     /// <summary>
     ///     Weapon used to shoot.

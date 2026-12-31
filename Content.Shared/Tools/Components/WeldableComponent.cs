@@ -25,6 +25,8 @@ public sealed partial class WeldableComponent : Component
     [DataField]
     public float Fuel = 3f;
 
+    [DataField] public bool WeldByVerb; // SCM
+
     /// <summary>
     ///     Shown when welded entity is examined.
     /// </summary>

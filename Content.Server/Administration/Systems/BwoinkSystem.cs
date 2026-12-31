@@ -86,6 +86,14 @@ namespace Content.Server.Administration.Systems
         private int _maxAdditionalChars;
         private readonly Dictionary<NetUserId, DateTime> _activeConversations = new();
 
+        // SCM-start
+        private const int HistoryLimit = 500;
+        private const int HistoryCharLimit = 128 * 1024;
+        private readonly Queue<BwoinkTextMessage> _history = new();
+        private readonly HashSet<ICommonSession> _historySent = new();
+        private int _historyChars;
+        // SCM-end
+
         public override void Initialize()
         {
             base.Initialize();
@@ -112,7 +120,15 @@ namespace Content.Server.Administration.Systems
 
             SubscribeLocalEvent<GameRunLevelChangedEvent>(OnGameRunLevelChanged);
             SubscribeNetworkEvent<BwoinkClientTypingUpdated>(OnClientTypingUpdated);
-            SubscribeLocalEvent<RoundRestartCleanupEvent>(_ => _activeConversations.Clear());
+            // SCM-start
+            _adminManager.OnPermsChanged += OnAdminPermsChanged;
+            SubscribeLocalEvent<RoundRestartCleanupEvent>(_ =>
+            {
+                _activeConversations.Clear();
+                _history.Clear();
+                _historyChars = 0;
+            });
+            // SCM-end
 
         	_rateLimit.Register(
                 RateLimitKey,
@@ -121,6 +137,40 @@ namespace Content.Server.Administration.Systems
                     PlayerRateLimitedAction)
                 );
         }
+
+        // SCM-start
+        public override void Shutdown()
+        {
+            _adminManager.OnPermsChanged -= OnAdminPermsChanged;
+            _playerManager.PlayerStatusChanged -= OnPlayerStatusChanged;
+            base.Shutdown();
+        }
+
+        private void OnAdminPermsChanged(AdminPermsChangedEventArgs args)
+        {
+            var player = args.Player;
+            // Admin data loads asynchronously after InGame. Deadmin keeps the same live chat.
+            if (!_adminManager.HasAdminFlag(player, AdminFlags.Adminhelp, includeDeAdmin: true))
+            {
+                _historySent.Remove(player);
+                return;
+            }
+
+            if (_adminManager.HasAdminFlag(player, AdminFlags.Adminhelp) && _historySent.Add(player) && _history.Count > 0)
+                RaiseNetworkEvent(new BwoinkHistory(_history.ToArray()), player.Channel);
+        }
+
+        private void RememberMessage(BwoinkTextMessage message)
+        {
+            if (message.Text.Length > HistoryCharLimit)
+                return;
+
+            _history.Enqueue(message);
+            _historyChars += message.Text.Length;
+            while (_history.Count > HistoryLimit || _historyChars > HistoryCharLimit)
+                _historyChars -= _history.Dequeue().Text.Length;
+        }
+        // SCM-end
 
         private async void OnCallChanged(string url)
         {
@@ -165,6 +215,7 @@ namespace Content.Server.Administration.Systems
         {
             if (e.NewStatus == SessionStatus.Disconnected)
             {
+                _historySent.Remove(e.Session); // SCM
                 if (_activeConversations.TryGetValue(e.Session.UserId, out var lastMessageTime))
                 {
                     var timeSinceLastMessage = DateTime.Now - lastMessageTime;
@@ -258,6 +309,7 @@ namespace Content.Server.Administration.Systems
                 playSound: false
             );
 
+            RememberMessage(bwoinkMessage); // SCM
             var admins = GetTargetAdmins();
             foreach (var admin in admins)
             {
@@ -776,6 +828,7 @@ namespace Content.Server.Administration.Systems
             // Notify all admins
             if (!userOnly)
             {
+                RememberMessage(msg); // SCM
                 foreach (var channel in admins)
                 {
                     RaiseNetworkEvent(msg, channel);

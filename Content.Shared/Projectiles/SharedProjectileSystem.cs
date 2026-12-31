@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Shared._RMC14.Weapons.Ranged.Prediction;
+using Content.Shared._SCM.Barricades; // SCM
 using Content.Shared._SCM.Mibosi; // SCM
 using Content.Shared._SCM.Throwing; // SCM
 using Content.Shared.Administration.Logs;
@@ -21,6 +22,7 @@ using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components; // SCM
 using Robust.Shared.Network;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
@@ -56,6 +58,10 @@ public abstract partial class SharedProjectileSystem : EntitySystem
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedCameraRecoilSystem _sharedCameraRecoil = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
+    // SCM-start
+    [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] protected EntityQuery<EdgeBarricadeComponent> Barricades = default!;
+    // SCM-end
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private TagSystem _tag = default!;
     [Dependency] private IParallelManager _parallel = default!;
@@ -83,6 +89,7 @@ public abstract partial class SharedProjectileSystem : EntitySystem
 
         SubscribeLocalEvent<ProjectileComponent, StartCollideEvent>(OnStartCollide);
         SubscribeLocalEvent<ProjectileComponent, PreventCollideEvent>(PreventCollision);
+        SubscribeLocalEvent<EdgeBarricadeComponent, PreventCollideEvent>(OnBarricadeCollision); // SCM
         SubscribeLocalEvent<EmbeddableProjectileComponent, PreventCollideEvent>(EmbeddablePreventCollision); // Goobstation - Crawl Fix
         SubscribeLocalEvent<EmbeddableProjectileComponent, ProjectileHitEvent>(OnEmbedProjectileHit);
         SubscribeLocalEvent<EmbeddableProjectileComponent, ThrowDoHitEvent>(OnEmbedThrowDoHit);
@@ -386,6 +393,36 @@ public abstract partial class SharedProjectileSystem : EntitySystem
         _hands.TryPickupAnyHand(args.User, embeddable);
     }
 
+    // SCM-start
+    private void OnBarricadeCollision(Entity<EdgeBarricadeComponent> ent, ref PreventCollideEvent args)
+    {
+        if (args.Cancelled || !TryComp(args.OtherEntity, out ProjectileComponent? shot) || shot.Shooter is not { } shooter)
+            return;
+
+        if (shot.ShotOrigin.Shooter == shooter
+            ? IsNearBarricade(ent, shot.ShotOrigin.Coordinates)
+            : IsNearBarricade(ent, shooter))
+            args.Cancelled = true;
+    }
+
+    public bool CanShootOverBarricade(EntityUid target, EntityUid shooter)
+        => Barricades.HasComp(target) && IsNearBarricade(target, shooter);
+
+    private bool IsNearBarricade(EntityUid target, EntityUid shooter)
+        => TryComp(shooter, out TransformComponent? source) &&
+           IsNearBarricade(target, _transform.GetMoverCoordinates(shooter, source));
+
+    private bool IsNearBarricade(EntityUid target, EntityCoordinates origin)
+    {
+        var cover = Transform(target);
+        if (cover.GridUid is not { } grid || origin.EntityId != grid || !TryComp(grid, out MapGridComponent? map))
+            return false;
+
+        var delta = _map.TileIndicesFor(grid, map, origin) - _map.TileIndicesFor(grid, map, cover.Coordinates);
+        return Math.Abs(delta.X) <= 1 && Math.Abs(delta.Y) <= 1;
+    }
+    // SCM-end
+
     //ported from civ14
     private void PreventCollision(EntityUid uid, ProjectileComponent component, ref PreventCollideEvent args)
     {
@@ -616,6 +653,11 @@ public abstract partial class SharedProjectileSystem : EntitySystem
 
     public void SetShooter(EntityUid id, ProjectileComponent component, EntityUid shooterId)
     {
+        // SCM-start
+        if (TryComp(shooterId, out TransformComponent? source))
+            component.ShotOrigin = (shooterId, _transform.GetMoverCoordinates(shooterId, source));
+        // SCM-end
+
         if (component.Shooter == shooterId)
             return;
 

@@ -25,6 +25,14 @@ namespace Content.Shared.Administration
         {
         }
 
+        // SCM-start
+        [Serializable, NetSerializable]
+        public sealed class BwoinkHistory(BwoinkTextMessage[] messages) : EntityEventArgs
+        {
+            public readonly BwoinkTextMessage[] Messages = messages;
+        }
+        // SCM-end
+
         [Serializable, NetSerializable]
         public sealed class BwoinkTextMessage : EntityEventArgs
         {
