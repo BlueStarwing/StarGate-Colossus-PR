@@ -1,0 +1,294 @@
+- type: entity
+  id: SCMBarricadeKit
+  parent: BaseItem
+  name: folding barricade kit
+  description: Use in hand to deploy at the edge of your tile in the direction you face, or click toward the desired edge. Single use.
+  components:
+  - type: Sprite
+    sprite: _SCM/Structures/Barricades/barricades.rsi
+    state: kit
+  - type: Item
+    size: Normal
+    sprite: _SCM/Structures/Barricades/barricades.rsi
+  - type: BarricadeKit
+    barricade: SCMBarricadePortable
+  - type: StaticPrice
+    price: 15
+    vendPrice: 300
+
+- type: entity
+  abstract: true
+  id: BaseSCMBarricade
+  parent: BaseStructure
+  components:
+  - type: EdgeBarricade
+  - type: InteractionOutline
+  - type: Sprite
+    sprite: _SCM/Structures/Barricades/barricades.rsi
+    drawdepth: Objects
+  - type: Appearance
+  - type: EdgeConnection
+    connectionKey: scm-barricade
+    sameTile: true
+    allowedDirections: North, East, West
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.5,-0.5,0.5,-0.36"
+        density: 1000
+        mask:
+        - FullTileMask
+        layer:
+        - WallLayer
+  - type: Repairable
+    qualities: [Welding]
+    doAfterDelay: 2
+    fuelCost: 5
+  - type: Damageable
+    damageContainer: StructuralInorganic
+    damageModifierSet: Metallic
+
+- type: entity
+  abstract: true
+  parent: BaseSCMBarricade
+  id: BaseSCMBarricadeFolding
+  components:
+  - type: Foldable
+    foldVerbText: scm-barricade-lower
+    unfoldVerbText: scm-barricade-raise
+  - type: Weldable
+    weldByVerb: true
+    time: 2
+    fuel: 3
+
+- type: entity
+  id: SCMBarricadePortable
+  parent: BaseSCMBarricade
+  name: deployed barricade
+  description: A lightweight, single-use barricade. It can be repaired with a welder.
+  components:
+  - type: Sprite
+    layers:
+    - state: portable
+      map: [raised]
+  - type: GenericVisualizer
+    visuals:
+      enum.EdgeConnectionVisuals.ConnectionMask:
+        raised:
+          None: { state: portable }
+          North: { state: portable-parallel }
+          West: { state: portable-left }
+          East: { state: portable-right }
+          North, West: { state: portable-left }
+          North, East: { state: portable-right }
+          East, West: { state: portable-both }
+          North, East, West: { state: portable-both }
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 120
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+      - !type:DoActsBehavior
+        acts: [Destruction]
+
+- type: entity
+  id: SCMBarricadeSteel
+  parent: BaseSCMBarricade
+  name: steel barricade
+  description: A fixed steel barricade. Shoot over it from its tile or any adjacent tile.
+  components:
+  - type: Sprite
+    layers:
+    - state: steel
+      map: [raised]
+  - type: GenericVisualizer
+    visuals:
+      enum.EdgeConnectionVisuals.ConnectionMask:
+        raised:
+          None: { state: steel }
+          North: { state: steel-parallel }
+          West: { state: steel-left }
+          East: { state: steel-right }
+          North, West: { state: steel-left }
+          North, East: { state: steel-right }
+          East, West: { state: steel-both }
+          North, East, West: { state: steel-both }
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 200
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+      - !type:DoActsBehavior
+        acts: [Destruction]
+  - type: Construction
+    graph: SCMBarricade
+    node: steel
+    deconstructionTarget: null
+
+- type: entity
+  id: SCMBarricadeSteelFolding
+  parent: BaseSCMBarricadeFolding
+  name: folding steel barricade
+  description: Lower or raise it with an empty hand. Use the context menu with a welder to lock it shut.
+  components:
+  - type: Sprite
+    layers:
+    - state: steel-folding
+      map: [raised]
+    - state: steel-folding-down
+      map: [lowered]
+      visible: false
+    - state: welded
+      map: ["enum.WeldableLayers.BaseWelded"]
+      visible: false
+  - type: GenericVisualizer
+    visuals:
+      enum.EdgeConnectionVisuals.ConnectionMask:
+        raised:
+          None: { state: steel-folding }
+          North: { state: steel-folding-parallel }
+          West: { state: steel-folding-left }
+          East: { state: steel-folding-right }
+          North, West: { state: steel-folding-left }
+          North, East: { state: steel-folding-right }
+          East, West: { state: steel-folding-both }
+          North, East, West: { state: steel-folding-both }
+        lowered:
+          None: { state: steel-folding-down }
+          North: { state: steel-folding-down }
+          West: { state: steel-folding-down-left }
+          East: { state: steel-folding-down-right }
+          North, West: { state: steel-folding-down-left }
+          North, East: { state: steel-folding-down-right }
+          East, West: { state: steel-folding-down-both }
+          North, East, West: { state: steel-folding-down-both }
+      enum.FoldedVisuals.State:
+        raised:
+          True: { visible: false }
+          False: { visible: true }
+        lowered:
+          True: { visible: true }
+          False: { visible: false }
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 200
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+      - !type:DoActsBehavior
+        acts: [Destruction]
+  - type: Construction
+    graph: SCMBarricade
+    node: steelFolding
+    deconstructionTarget: null
+
+- type: entity
+  id: SCMBarricadePlastitanium
+  parent: BaseSCMBarricade
+  name: plastitanium barricade
+  description: A reinforced barricade. Shoot over it from its tile or any adjacent tile.
+  components:
+  - type: Sprite
+    layers:
+    - state: plastitanium
+      map: [raised]
+  - type: GenericVisualizer
+    visuals:
+      enum.EdgeConnectionVisuals.ConnectionMask:
+        raised:
+          None: { state: plastitanium }
+          North: { state: plastitanium-parallel }
+          West: { state: plastitanium-left }
+          East: { state: plastitanium-right }
+          North, West: { state: plastitanium-left }
+          North, East: { state: plastitanium-right }
+          East, West: { state: plastitanium-both }
+          North, East, West: { state: plastitanium-both }
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 350
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+      - !type:DoActsBehavior
+        acts: [Destruction]
+  - type: Construction
+    graph: SCMBarricade
+    node: plastitanium
+    deconstructionTarget: null
+
+- type: entity
+  id: SCMBarricadePlastitaniumFolding
+  parent: BaseSCMBarricadeFolding
+  name: folding plastitanium barricade
+  description: A reinforced hinged section. Lower it by hand or weld it shut via the context menu.
+  components:
+  - type: Sprite
+    layers:
+    - state: plastitanium-folding
+      map: [raised]
+    - state: plastitanium-folding-down
+      map: [lowered]
+      visible: false
+    - state: welded
+      map: ["enum.WeldableLayers.BaseWelded"]
+      visible: false
+  - type: GenericVisualizer
+    visuals:
+      enum.EdgeConnectionVisuals.ConnectionMask:
+        raised:
+          None: { state: plastitanium-folding }
+          North: { state: plastitanium-folding-parallel }
+          West: { state: plastitanium-folding-left }
+          East: { state: plastitanium-folding-right }
+          North, West: { state: plastitanium-folding-left }
+          North, East: { state: plastitanium-folding-right }
+          East, West: { state: plastitanium-folding-both }
+          North, East, West: { state: plastitanium-folding-both }
+        lowered:
+          None: { state: plastitanium-folding-down }
+          North: { state: plastitanium-folding-down }
+          West: { state: plastitanium-folding-down-left }
+          East: { state: plastitanium-folding-down-right }
+          North, West: { state: plastitanium-folding-down-left }
+          North, East: { state: plastitanium-folding-down-right }
+          East, West: { state: plastitanium-folding-down-both }
+          North, East, West: { state: plastitanium-folding-down-both }
+      enum.FoldedVisuals.State:
+        raised:
+          True: { visible: false }
+          False: { visible: true }
+        lowered:
+          True: { visible: true }
+          False: { visible: false }
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 350
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+      - !type:DoActsBehavior
+        acts: [Destruction]
+  - type: Construction
+    graph: SCMBarricade
+    node: plastitaniumFolding
+    deconstructionTarget: null

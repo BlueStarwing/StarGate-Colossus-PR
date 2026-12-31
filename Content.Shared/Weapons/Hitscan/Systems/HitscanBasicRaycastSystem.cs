@@ -4,6 +4,7 @@ using Content.Shared._SCM.Mibosi; // SCM
 using Content.Shared.Administration.Logs;
 using Content.Shared.Damage.Components;
 using Content.Shared.Database;
+using Content.Shared.Projectiles; // SCM
 using Content.Shared.Weapons.Hitscan.Components;
 using Content.Shared.Weapons.Hitscan.Events;
 using Robust.Shared.Containers;
@@ -19,6 +20,7 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private ISharedAdminLogManager _log = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SharedProjectileSystem _projectiles = default!; // SCM
     [Dependency] private MibosiParrySystem _parry = default!; // SCM
 
     public override void Initialize()
@@ -41,11 +43,15 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
         //  1.) Hit the first entity that you targeted.
         //  2.) Hit the first entity that doesn't require you to aim at it specifically to be hit.
         // Mono: 3.) The entity must not be a ship shield unless the hitscan specifically doesn't ignore them AND the shield isn't on the same grid as the laser gun
-        var result = _container.IsEntityOrParentInContainer(shooter)
-            ? rayCastResults.FirstOrNull()
-            : rayCastResults.FirstOrNull(hit => (hit.HitEntity == target
-                                                || CompOrNull<RequireProjectileTargetComponent>(hit.HitEntity)?.Active != true) // Mono: added parentheses
-                                                && (!HasComp<ShipShieldComponent>(hit.HitEntity) || !ent.Comp.IgnoreShields && Transform(shooter).GridUid != Transform(hit.HitEntity).GridUid)); // Mono
+        // SCM-start
+        var inContainer = _container.IsEntityOrParentInContainer(shooter);
+        var result = rayCastResults.FirstOrNull(hit =>
+            !_projectiles.CanShootOverBarricade(hit.HitEntity, shooter) &&
+            (inContainer ||
+             (hit.HitEntity == target || CompOrNull<RequireProjectileTargetComponent>(hit.HitEntity)?.Active != true) &&
+             (!HasComp<ShipShieldComponent>(hit.HitEntity) ||
+              !ent.Comp.IgnoreShields && Transform(shooter).GridUid != Transform(hit.HitEntity).GridUid)));
+        // SCM-end
 
         var trace = new HitscanRaycastFiredEvent
         {

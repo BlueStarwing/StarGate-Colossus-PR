@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Content.Server._SCM.Stacks; // SCM
 using Content.Server.Construction.Components;
 using Content.Shared._Goobstation.Construction;
+using Content.Shared._SCM.Construction.Conditions; // SCM
 using Content.Shared.ActionBlocker;
 using Content.Shared.Construction;
 using Content.Shared.Construction.Prototypes;
@@ -115,7 +116,8 @@ namespace Content.Server.Construction
             ConstructionGraphEdge edge,
             ConstructionGraphNode targetNode,
             EntityCoordinates coords,
-            Angle angle = default)
+            Angle angle = default, // SCM
+            BarricadeEdgeFree? barricadeEdge = null) // SCM
         {
             // We need a place to hold our construction items!
             var container = _container.EnsureContainer<Container>(user, materialContainer, out var existed);
@@ -289,6 +291,16 @@ namespace Content.Server.Construction
                 FailCleanup();
                 return null;
             }
+
+            // SCM-start
+            // Another player may have built on the same edge during the do-after.
+            if (barricadeEdge != null && !barricadeEdge.Condition(user, coords, angle.GetCardinalDir()))
+            {
+                _popup.PopupEntity(Loc.GetString("scm-barricade-blocked"), user, user);
+                FailCleanup();
+                return null;
+            }
+            // SCM-end
 
             var newEntityProto = graph.Nodes[edge.Target].Entity.GetId(null, user, new(EntityManager));
             var newEntity = SpawnAttachedTo(newEntityProto, coords, rotation: angle);
@@ -506,8 +518,17 @@ namespace Content.Server.Construction
             if (senderSession != null && !TryComp<HandsComponent>(user, out hands))
                 return false;
 
+            BarricadeEdgeFree? barricadeEdge = null; // SCM
             foreach (var condition in constructionPrototype.Conditions)
             {
+                // SCM-start
+                if (condition is BarricadeEdgeFree edgeFree)
+                {
+                    barricadeEdge = edgeFree;
+                    angle = angle.GetCardinalDir().ToAngle();
+                }
+                // SCM-end
+
                 if (!condition.Condition(user, location, angle.GetCardinalDir()))
                 {
                     Cleanup();
@@ -605,7 +626,8 @@ namespace Content.Server.Construction
                     edge,
                     targetNode,
                     location,
-                    constructionPrototype.CanRotate ? angle : Angle.Zero) is not {Valid: true} structure)
+                    constructionPrototype.CanRotate ? angle : Angle.Zero, // SCM
+                    barricadeEdge) is not {Valid: true} structure) // SCM
             {
                 Cleanup();
                 return false;

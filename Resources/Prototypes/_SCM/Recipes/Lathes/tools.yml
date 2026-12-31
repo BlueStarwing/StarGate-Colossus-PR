@@ -11,4 +11,13 @@
   id: WGJetpackAtmospheric
   parent: JetpackVoid
   result: WGJetpackAtmospheric
+
+- type: latheRecipe
+  id: SCMBarricadeKit
+  parent: BaseToolRecipe
+  result: SCMBarricadeKit
+  completetime: 4
+  materials:
+    Steel: 200
+    Plastic: 50
 # SCM-end

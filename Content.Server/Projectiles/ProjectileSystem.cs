@@ -12,6 +12,7 @@ using Content.Shared.FixedPoint;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Projectiles;
 using Content.Shared._Mono.ArmorPiercing; // SCM
+using Content.Shared._SCM.Barricades; // SCM
 using Robust.Shared.Map;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
@@ -124,7 +125,7 @@ public sealed partial class ProjectileSystem : SharedProjectileSystem
         // SCM-end
 
         // Server-specific logic: penetration
-        if (component.PenetrationThreshold != 0)
+        if (component.PenetrationThreshold != 0 && !HasComp<EdgeBarricadeComponent>(target)) // SCM
         {
             // If a damage type is required, stop the bullet if the hit entity doesn't have that type.
             if (component.PenetrationDamageTypeRequirement != null)

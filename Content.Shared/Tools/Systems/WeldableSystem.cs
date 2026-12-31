@@ -3,6 +3,7 @@ using Content.Shared.Database;
 using Content.Shared.Examine;
 using Content.Shared.Interaction;
 using Content.Shared.Tools.Components;
+using Content.Shared.Verbs; // SCM
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Systems;
 using LayerChangeOnWeldComponent = Content.Shared.Tools.Components.LayerChangeOnWeldComponent;
@@ -21,6 +22,7 @@ public sealed partial class WeldableSystem : EntitySystem
     {
         base.Initialize();
         SubscribeLocalEvent<WeldableComponent, InteractUsingEvent>(OnInteractUsing);
+        SubscribeLocalEvent<WeldableComponent, GetVerbsEvent<Verb>>(OnWeldVerbs); // SCM
         SubscribeLocalEvent<WeldableComponent, WeldFinishedEvent>(OnWeldFinished);
         SubscribeLocalEvent<LayerChangeOnWeldComponent, WeldableChangedEvent>(OnWeldChanged);
         SubscribeLocalEvent<WeldableComponent, ExaminedEvent>(OnExamine);
@@ -41,11 +43,28 @@ public sealed partial class WeldableSystem : EntitySystem
 
     private void OnInteractUsing(EntityUid uid, WeldableComponent component, InteractUsingEvent args)
     {
-        if (args.Handled)
+        if (args.Handled || component.WeldByVerb) // SCM
             return;
 
         args.Handled = TryWeld(uid, args.Used, args.User, component);
     }
+
+    // SCM-start
+    // Keep the normal tool click available for repairs.
+    private void OnWeldVerbs(Entity<WeldableComponent> ent, ref GetVerbsEvent<Verb> args)
+    {
+        if (!ent.Comp.WeldByVerb || !args.CanAccess || !args.CanInteract || args.Using is not { } tool ||
+            !_toolSystem.HasQuality(tool, ent.Comp.WeldingQuality) || !CanWeld(ent, tool, args.User, ent.Comp))
+            return;
+
+        var user = args.User;
+        args.Verbs.Add(new Verb
+        {
+            Text = Loc.GetString(ent.Comp.IsWelded ? "scm-unweld-verb" : "scm-weld-verb"),
+            Act = () => TryWeld(ent, tool, user, ent.Comp),
+        });
+    }
+    // SCM-end
 
     private bool CanWeld(EntityUid uid, EntityUid tool, EntityUid user, WeldableComponent? component = null)
     {

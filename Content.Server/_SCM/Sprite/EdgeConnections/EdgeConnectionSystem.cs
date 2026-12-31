@@ -43,7 +43,12 @@ public sealed partial class EdgeConnectionSystem : EntitySystem
         {
             if (ent.Comp.AllowedDirections != EdgeConnectionDirections.None)
                 _appearance.SetData(ent, EdgeConnectionVisuals.ConnectionMask, EdgeConnectionDirections.None);
-            RecalculateNeighborsAtCoordinates(args.Transform);
+            // SCM-start
+            if (ent.Comp.SameTile)
+                RecalculateNeighbors(ent);
+            else
+                RecalculateNeighborsAtCoordinates(args.Transform);
+            // SCM-end
             return;
         }
 
@@ -83,6 +88,32 @@ public sealed partial class EdgeConnectionSystem : EntitySystem
             _appearance.SetData(ent, EdgeConnectionVisuals.ConnectionMask, EdgeConnectionDirections.None);
             return;
         }
+
+        // SCM-start
+        if (ent.Comp.SameTile)
+        {
+            var connections = EdgeConnectionDirections.None;
+            var peers = _map.GetAnchoredEntities(gridUid, grid, tile);
+            while (peers.MoveNext(out var uid))
+            {
+                if (uid == ent.Owner || !_edgeQuery.TryComp(uid, out var peer) || !peer.SameTile ||
+                    peer.ConnectionKey != ent.Comp.ConnectionKey || peer.LifeStage >= ComponentLifeStage.Stopping)
+                    continue;
+
+                // Sprite artwork faces south. Express each other edge in this section's local frame.
+                connections |= (Transform(uid.Value).LocalRotation - xform.LocalRotation).GetCardinalDir() switch
+                {
+                    Direction.East => EdgeConnectionDirections.East,
+                    Direction.West => EdgeConnectionDirections.West,
+                    Direction.North => EdgeConnectionDirections.North,
+                    _ => EdgeConnectionDirections.None,
+                };
+            }
+
+            _appearance.SetData(ent, EdgeConnectionVisuals.ConnectionMask, connections & ent.Comp.AllowedDirections);
+            return;
+        }
+        // SCM-end
 
         var worldAllowed = RotateDirections(ent.Comp.AllowedDirections, xform.LocalRotation, clockwise: true);
         var mask = EdgeConnectionDirections.None;
@@ -139,6 +170,23 @@ public sealed partial class EdgeConnectionSystem : EntitySystem
     private void RecalculateNeighbors(Entity<EdgeConnectionComponent> ent)
     {
         var xform = Transform(ent);
+        // SCM-start
+        if (ent.Comp.SameTile)
+        {
+            if (xform.GridUid is not { } parent || !TryComp<MapGridComponent>(parent, out var map))
+                return;
+
+            var peers = _map.GetAnchoredEntities(parent, map, _map.TileIndicesFor(parent, map, xform.Coordinates));
+            while (peers.MoveNext(out var uid))
+            {
+                if (uid != ent.Owner && _edgeQuery.TryComp(uid, out var peer) && peer.SameTile &&
+                    peer.LifeStage < ComponentLifeStage.Stopping)
+                    RecalculateEntity((uid.Value, peer));
+            }
+            return;
+        }
+        // SCM-end
+
         if (!TryGetGridTile(xform, out var gridUid, out var grid, out var tile))
             return;
 
