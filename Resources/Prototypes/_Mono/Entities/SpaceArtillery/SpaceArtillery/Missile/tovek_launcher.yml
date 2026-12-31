@@ -2,10 +2,15 @@
   id: WeaponTurretTovek
   name: ADMX-250 TOVEK Missile Pod
   parent: [BallisticArtilleryCartridge, BallisticArtilleryTier3HP] # SCM: added BallisticArtilleryTier3HP # SCM: BallisticArtilleryUnanchorableCartridge > BallisticArtilleryCartridge
-  description: A 250mm missile pod created by Aetherion Dynamics. Fires 250mm warheads to devastate enemy ships at long range. Can be remotely activated or linked to a GCS.
+  description: A 250mm missile pod created by Aetherion Dynamics. Fires 250mm warheads to devastate enemy ships at long range. Fired from a console. # SCM
   components:
   - type: StaticPrice
     price: 10000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/tovek.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/tovek.rsi
     layers:
@@ -15,7 +20,7 @@
   - type: AmmoCounter
   - type: WirelessNetworkConnection
     range: 500
-  - type: GunSignalControl
+  # SCM: No signal trigger.
   - type: Gun
     muzzleFlash: SCMMuzzleFlashTovek # SCM
     fireRate: 0.2

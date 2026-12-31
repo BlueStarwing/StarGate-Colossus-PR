@@ -16,3 +16,6 @@ ent-SCMOrganDragonStomach = желудок дракона
 ent-SCMOrganDragonLiver = печень дракона
 
 ent-SCMOrganDragonKidneys = почки дракона
+
+ent-SCMOrganDragonTail = цепкий хвост дракона
+    .desc = Этим хвостом можно перетаскивать предметы, даже когда обе руки заняты.

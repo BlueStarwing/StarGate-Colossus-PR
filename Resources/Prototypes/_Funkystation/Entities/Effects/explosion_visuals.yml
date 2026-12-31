@@ -52,6 +52,7 @@
           !type:PhysShapeAabb
           bounds: "-0.25,-0.25,0.25,0.25"
         density: 20
+        hard: false # SCM
         mask:
         - ItemMask
         restitution: 0.3
@@ -62,7 +63,7 @@
   - type: TimedDespawn
     lifetime: 0.5
   - type: DeleteOnCollide
-  # SCM: ParticleOnThrown > ParticleEmitter, shrapnel is thrown by the server and the client never gets the thrown event.
+  # SCM: Local shrapnel emits trails without a gameplay throw.
   # The emitter follows the shrapnel and stops when it is deleted.
   - type: ParticleEmitter
     effect: ExplosionShrapnelTrail

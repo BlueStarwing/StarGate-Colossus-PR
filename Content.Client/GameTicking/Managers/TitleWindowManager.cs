@@ -33,7 +33,7 @@ public sealed partial class TitleWindowManager
 
         // Since the game assumes the server name is MyServer and that GameHostnameInTitlebar CCVar is true by default
         // Lets just... not show anything. This also is used to revert back to just the game title on disconnect.
-        if (_client.RunLevel == ClientRunLevel.Initialize)
+        if (_client.RunLevel == ClientRunLevel.Initialize || hostname == defaultWindowTitle) // SCM
         {
             _clyde.SetWindowTitle(defaultWindowTitle);
             return;

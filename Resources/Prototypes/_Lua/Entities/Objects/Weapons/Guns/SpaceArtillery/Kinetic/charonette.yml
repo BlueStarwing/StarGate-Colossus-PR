@@ -8,13 +8,18 @@
   name: M194 CHARONETTE mass driver
   parent: [BallisticArtilleryTier3HP, BallisticArtillery] # can be unanchored, unlike the CHARON
   suffix: Medium, T3
-  description: A smaller, more compact railgun that fires a large slug at rapid velocity, capable of big damage to enemy ships. Medium linear accelerator, can be remotely activated or linked up to a GCS.
+  description: A smaller, more compact railgun that fires a large slug at rapid velocity, capable of big damage to enemy ships. Medium linear accelerator. Fired from a console. # SCM
   components:
   - type: GuideHelp
     guides:
     - ColossusCatalogueShipWeapons
   - type: StaticPrice
     price: 17500
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/charonette.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/charonette.rsi
     layers:
@@ -24,7 +29,7 @@
   - type: AmmoCounter
   - type: WirelessNetworkConnection
     range: 500
-  - type: GunSignalControl
+  # SCM: No signal trigger.
   - type: Gun
     muzzleFlash: SCMMuzzleFlashCharonette # SCM
     fireRate: 0.05

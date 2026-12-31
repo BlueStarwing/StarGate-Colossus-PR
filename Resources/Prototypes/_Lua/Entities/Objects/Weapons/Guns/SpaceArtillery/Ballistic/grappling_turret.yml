@@ -13,6 +13,11 @@
     - ColossusCatalogueShipWeapons
   - type: StaticPrice
     price: 1500
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/turrets20mm.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Lua/Objects/Weapons/Guns/Turrets/turrets20mm.rsi
     drawdepth: Mobs
@@ -27,7 +32,7 @@
     startingCharge: 5000
   - type: ExaminableBattery
   - type: AutoShootGun
-  - type: GunSignalControl
+  # SCM: No signal trigger.
   - type: WirelessNetworkConnection
     range: 700
   - type: Gun

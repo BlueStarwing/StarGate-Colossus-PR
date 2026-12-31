@@ -1,6 +1,7 @@
 - type: entity
   id: SCMMobKristallik
-  parent: BaseMobSpeciesOrganic
+  categories: [ HideSpawnMenu ] # SCM
+  parent: [ BaseMobSpeciesOrganic, ReptilianClaws ] # SCM
   save: false
   name: Kristallik
   description: A little white and light blue dragon with a blue crystal for a heart.
@@ -8,12 +9,55 @@
   - type: HumanoidAppearance
     species: SCMDragon
     initial: SCMKristallikProfile # SCM
+    hideLayersOnEquip: [Hair, Snout] # SCM
   - type: Icon
     sprite: _SCM/Mobs/Animals/kristallik_body.rsi # SCM
     state: full # SCM
+  # SCM-start
+  - type: Inventory
+    displacements:
+      jumpsuit:
+        sizeMaps:
+          32:
+            sprite: _SCM/Mobs/Species/Kristallik/displacement.rsi
+            state: legs
+      shoes:
+        sizeMaps:
+          32:
+            sprite: _SCM/Mobs/Species/Kristallik/displacement.rsi
+            state: legs
+      outerClothing:
+        sizeMaps:
+          32:
+            sprite: _SCM/Mobs/Species/Kristallik/displacement.rsi
+            state: legs
+  # SCM-end
   - type: Body
     prototype: SCMDragon
     requiredLegs: 2
+  # SCM-start
+  - type: ActionsContainer
+  - type: Wagging
+  - type: DashAction
+    actionProto: SCMActionKristallikDash
+  - type: Bloodstream
+    bloodReagent: SCMAzurim
+  - type: DamageVisuals
+    damageOverlayGroups:
+      Brute:
+        sprite: Mobs/Effects/brute_damage.rsi
+        color: "#0090F0"
+      Burn:
+        sprite: Mobs/Effects/burn_damage.rsi
+  - type: MeleeWeapon
+    soundHit:
+      collection: AlienClaw
+    animation: WeaponArcClaw
+    attackRate: 1.5
+    damage:
+      types:
+        Blunt: 3
+  # SCM-end
   - type: Hunger
   - type: Thirst
   - type: Carriable
@@ -35,7 +79,7 @@
     proto: lizard
   - type: LizardAccent
   - type: TTS
-    voice: Mita
+    voice: Nalo
   - type: LanguageSpeaker
     currentLanguage: TauCetiBasic
   - type: LanguageKnowledge
@@ -54,18 +98,48 @@
   - type: HumanoidAppearance
     species: SCMDragon
     initial: SCMKristallikProfile # SCM
+    hideLayersOnEquip: [Hair, Snout] # SCM
   - type: Icon
     sprite: _SCM/Mobs/Animals/kristallik_body.rsi # SCM
     state: full # SCM
+  # SCM-start
+  - type: Inventory
+    displacements:
+      jumpsuit:
+        sizeMaps:
+          32:
+            sprite: _SCM/Mobs/Species/Kristallik/displacement.rsi
+            state: legs
+      shoes:
+        sizeMaps:
+          32:
+            sprite: _SCM/Mobs/Species/Kristallik/displacement.rsi
+            state: legs
+      outerClothing:
+        sizeMaps:
+          32:
+            sprite: _SCM/Mobs/Species/Kristallik/displacement.rsi
+            state: legs
+  # SCM-end
   - type: Body
     prototype: SCMDragon
 
 # SCM-start
+- type: entity
+  id: SCMActionKristallikDash
+  parent: ActionDashMoth
+  name: Dash
+  description: Flap your wings to dash in the selected direction.
+  components:
+  - type: WorldTargetAction
+    event: !type:DashActionEvent
+      doSpin: false
+
 - type: humanoidProfile
   id: SCMKristallikProfile
   profile:
     species: SCMDragon
-    voice: Mita
+    voice: Nalo
     appearance:
       skinColor: "#ffffff"
       eyeColor: "#ffffff"

@@ -146,7 +146,8 @@ public sealed partial class FireControlSystem : EntitySystem
 
         // Fire the actual weapons
         SCMWarnGroundFire(grid.Value, args.Actor); // SCM
-        ForgetShuttleConsoleWeapons(args.Selected); // Lua
+        if (args.Selected.Count > 0) // SCM
+            RememberWeaponConsole(uid, args.Selected, server); // SCM
         FireWeapons((EntityUid)component.ConnectedServer, args.Selected, args.Coordinates, server);
         if ((component.NextLog == null || component.NextLog < _timing.CurTime) && args.Selected.Any())
         {
@@ -227,7 +228,11 @@ public sealed partial class FireControlSystem : EntitySystem
     // SCM-start
     private void OnUIClosed(EntityUid uid, FireControlConsoleComponent component, BoundUIClosedEvent args)
     {
-        if (args.UiKey is not FireControlConsoleUiKey.Key || _ui.IsUiOpen(uid, FireControlConsoleUiKey.Key))
+        if (args.UiKey is not FireControlConsoleUiKey.Key)
+            return;
+
+        ClearMissileLock(uid, args.Actor);
+        if (_ui.IsUiOpen(uid, FireControlConsoleUiKey.Key))
             return;
 
         _ui.SetUiState(uid, FireControlConsoleUiKey.Key, null);

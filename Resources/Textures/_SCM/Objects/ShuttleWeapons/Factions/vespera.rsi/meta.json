@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "license": "CC-BY-3.0",
+  "copyright": "Created by kyres1 (discord) Faction recolors for SectorColoss.",
+  "size": {
+    "x": 48,
+    "y": 48
+  },
+  "states": [
+    {
+      "name": "TSF",
+      "directions": 4
+    },
+    {
+      "name": "PDV",
+      "directions": 4
+    },
+    {
+      "name": "Colossus",
+      "directions": 4
+    },
+    {
+      "name": "Viper Group",
+      "directions": 4
+    },
+    {
+      "name": "USSP",
+      "directions": 4
+    },
+    {
+      "name": "MMC",
+      "directions": 4
+    },
+    {
+      "name": "MD",
+      "directions": 4
+    }
+  ]
+}

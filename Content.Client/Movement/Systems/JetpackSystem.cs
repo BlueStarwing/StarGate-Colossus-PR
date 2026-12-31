@@ -9,6 +9,9 @@ using Content.Shared.Item.ItemToggle; // SCM
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Systems;
 using Robust.Client.GameObjects;
+using Robust.Client.Animations; // SCM
+using System.Numerics; // SCM
+using Robust.Shared.Random; // SCM
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics.Components;
@@ -18,6 +21,64 @@ namespace Content.Client.Movement.Systems;
 
 public sealed partial class JetpackSystem : SharedJetpackSystem
 {
+    // SCM-start
+    [Dependency] private AnimationPlayerSystem _animations = default!;
+
+    [Dependency] private IRobustRandom _random = default!;
+
+    private readonly Animation[] _puffs = new Animation[24];
+
+    private Animation CreatePuff()
+    {
+        var life = _random.NextFloat(0.68f, 1.18f);
+        var size = _random.NextFloat(0.65f, 1.18f);
+        var opacity = _random.NextFloat(0.55f, 0.95f);
+        var start = _random.NextVector2(0.16f);
+        var drift = _random.NextVector2(0.18f, 0.58f);
+
+        return new Animation
+        {
+            Length = TimeSpan.FromSeconds(life),
+            AnimationTracks =
+            {
+                new AnimationTrackComponentProperty
+                {
+                    ComponentType = typeof(SpriteComponent),
+                    Property = nameof(SpriteComponent.Offset),
+                    KeyFrames =
+                    {
+                        new AnimationTrackProperty.KeyFrame(start, 0f),
+                        new AnimationTrackProperty.KeyFrame(start + drift, life),
+                    },
+                },
+                new AnimationTrackComponentProperty
+                {
+                    ComponentType = typeof(SpriteComponent),
+                    Property = nameof(SpriteComponent.Scale),
+                    KeyFrames =
+                    {
+                        new AnimationTrackProperty.KeyFrame(new Vector2(0.44f * size), 0f),
+                        new AnimationTrackProperty.KeyFrame(new Vector2(0.78f * size), life * 0.33f),
+                        new AnimationTrackProperty.KeyFrame(new Vector2(1.12f * size), life * 0.67f),
+                    },
+                },
+                new AnimationTrackComponentProperty
+                {
+                    ComponentType = typeof(SpriteComponent),
+                    Property = nameof(SpriteComponent.Color),
+                    KeyFrames =
+                    {
+                        new AnimationTrackProperty.KeyFrame(Color.White.WithAlpha(0f), 0f),
+                        new AnimationTrackProperty.KeyFrame(Color.White.WithAlpha(opacity), life * 0.08f),
+                        new AnimationTrackProperty.KeyFrame(Color.White.WithAlpha(opacity * 0.42f), life * 0.35f),
+                        new AnimationTrackProperty.KeyFrame(Color.White.WithAlpha(0f), life * 0.57f),
+                    },
+                },
+            },
+        };
+    }
+    // SCM-end
+
     [Dependency] private IPlayerManager _player = default!; // SCM
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private ClothingSystem _clothing = default!;
@@ -29,6 +90,10 @@ public sealed partial class JetpackSystem : SharedJetpackSystem
     public override void Initialize()
     {
         base.Initialize();
+        // SCM-start: reuse the animation tracks across particles.
+        for (var i = 0; i < _puffs.Length; i++)
+            _puffs[i] = CreatePuff();
+        // SCM-end
         SubscribeLocalEvent<JetpackComponent, AppearanceChangeEvent>(OnJetpackAppearance);
     }
 
@@ -74,20 +139,20 @@ public sealed partial class JetpackSystem : SharedJetpackSystem
 
         // TODO: Please don't copy-paste this I beg
         // make a generic particle emitter system / actual particles instead.
-        var query = EntityQueryEnumerator<ActiveJetpackComponent>();
+        var query = EntityQueryEnumerator<ActiveJetpackComponent, JetpackComponent>(); // SCM
 
-        while (query.MoveNext(out var uid, out var comp))
+        while (query.MoveNext(out var uid, out var comp, out var pack)) // SCM
         {
             if (_timing.CurTime < comp.TargetTime)
                 continue;
 
-            comp.TargetTime = _timing.CurTime + TimeSpan.FromSeconds(comp.EffectCooldown);
+            comp.TargetTime = _timing.CurTime + TimeSpan.FromSeconds(_random.NextFloat(0.08f, 0.2f)); // SCM
 
-            CreateParticles(uid);
+            CreateParticles(uid, pack.TrailColor); // SCM
         }
     }
 
-    private void CreateParticles(EntityUid uid)
+    private void CreateParticles(EntityUid uid, Color tint) // SCM
     {
         var uidXform = Transform(uid);
         // Don't show particles unless the user is moving.
@@ -114,6 +179,12 @@ public sealed partial class JetpackSystem : SharedJetpackSystem
             return;
         }
 
-        SpawnAttachedTo("JetpackEffect", coordinates); // SCM
+        // SCM-start
+        var puff = SpawnAttachedTo("JetpackEffect", coordinates);
+        _sprite.SetRotation(puff, _random.NextAngle());
+        _sprite.LayerSetColor(puff, "SCMMist", tint.WithAlpha(0.2f));
+        _sprite.LayerSetColor(puff, "SCMCrystals", tint);
+        _animations.Play(puff, _puffs[_random.Next(_puffs.Length)], "SCMJetpackPuff");
+        // SCM-end
     }
 }

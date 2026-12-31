@@ -158,12 +158,6 @@ public sealed partial class TargetGuidedSystem : EntitySystem
         if (distance < 0.001f)
             return false;
 
-        if (guidedComp.LockVelocity != Vector2.Zero)
-        {
-            var travel = distance / MathF.Max(1f, guidedComp.CurrentSpeed);
-            offset += guidedComp.LockVelocity * MathF.Min(travel, 1f);
-        }
-
         var angle = offset.ToWorldAngle();
         var rate = guidedComp.TurnRate?.Theta ?? MathF.Tau;
         // Ease off on tight turns after a miss instead of circling at full speed.

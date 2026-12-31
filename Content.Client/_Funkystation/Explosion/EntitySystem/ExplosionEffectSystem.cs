@@ -3,6 +3,8 @@ using Content.Shared._Funkystation.Explosion.Components;
 using Content.Shared._Funkystation.Explosion.EntitySystems;
 using Content.Shared._SCM.CCVar;
 using Content.Shared.CCVar;
+using Robust.Client.Physics;
+using Robust.Shared.Physics.Systems;
 using Robust.Shared.Configuration;
 using Robust.Shared.Timing;
 
@@ -12,6 +14,9 @@ public sealed partial class ExplosionEffectSystem : SharedExplosionEffectSystem
 {
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IGameTiming _timing = default!;
+
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SharedPhysicsSystem _localPhysics = default!;
 
     private readonly Dictionary<EntityUid, TimeSpan> _waveStarts = new();
     private bool _wavesEnabled;
@@ -24,8 +29,22 @@ public sealed partial class ExplosionEffectSystem : SharedExplosionEffectSystem
         Subs.CVar(_cfg, SCMCVars.Shockwaves, _ => UpdateWaves());
         Subs.CVar(_cfg, CCVars.ReducedMotion, _ => UpdateWaves(), true);
 
+        SubscribeLocalEvent<DeleteOnCollideComponent, ComponentStartup>(OnShardStartup);
+        SubscribeLocalEvent<DeleteOnCollideComponent, UpdateIsPredictedEvent>(OnShardPrediction);
         SubscribeLocalEvent<ExplosionShockWaveComponent, ComponentStartup>(OnWaveStartup);
         SubscribeLocalEvent<ExplosionShockWaveComponent, ComponentShutdown>(OnWaveShutdown);
+    }
+
+    private void OnShardStartup(Entity<DeleteOnCollideComponent> ent, ref ComponentStartup args)
+    {
+        if (IsClientSide(ent.Owner))
+            _localPhysics.UpdateIsPredicted(ent.Owner);
+    }
+
+    private void OnShardPrediction(Entity<DeleteOnCollideComponent> ent, ref UpdateIsPredictedEvent args)
+    {
+        if (IsClientSide(ent.Owner))
+            args.IsPredicted = true;
     }
 
     private void UpdateWaves()
@@ -37,6 +56,7 @@ public sealed partial class ExplosionEffectSystem : SharedExplosionEffectSystem
 
     private void OnWaveStartup(Entity<ExplosionShockWaveComponent> ent, ref ComponentStartup args)
     {
+        SpawnLocalEffects(_transform.GetMapCoordinates(ent.Owner), MetaData(ent.Owner).EntityPrototype?.ID);
         if (_wavesEnabled)
             _waveStarts[ent.Owner] = _timing.RealTime;
     }

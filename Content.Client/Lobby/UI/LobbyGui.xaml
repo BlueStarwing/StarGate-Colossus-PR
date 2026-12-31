@@ -117,7 +117,12 @@
                     <BoxContainer Orientation="Vertical" SeparationOverride="10">
                         <hud:HudHeader Id="TRM-01" Title="{Loc 'lobby-hud-terminal-window'}" />
                         <BoxContainer Name="HeaderContainer" Access="Public" Orientation="Vertical" SeparationOverride="6">
-                            <Label Name="ServerName" Access="Public" StyleClasses="SCMHudTitle" ClipText="True" />
+                            <!-- SCM-start -->
+                            <BoxContainer Orientation="Horizontal" SeparationOverride="8">
+                                <TextureRect TexturePath="/Textures/_SCM/Logo/icon/icon-24x24.png" SetSize="24 24" VerticalAlignment="Center" />
+                                <Label Name="ServerName" Access="Public" StyleClasses="SCMHudTitle" ClipText="True" HorizontalExpand="True" VAlign="Center" />
+                            </BoxContainer>
+                            <!-- SCM-end -->
                             <info:LinkBanner Name="LinkBanner" VerticalExpand="False" HorizontalAlignment="Left" />
                         </BoxContainer>
 

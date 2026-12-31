@@ -4,7 +4,7 @@
   name: 'Бар "Веселый Роджер"' # нету файла локаля оставлю на будущее: Bar "Jolly Roger"
   minimumDistance: 6000
   maximumDistance: 8000
-  spawnGamePreset: [ NFAdventure, NFPirate, MonoStandard, MonoRogueUSSP, MonoTSFUSSP, MonoADS, MonoChimera, MonoMixed, MonoAllAtOnce, MonoChimeraTsfPdv ]
+  spawnGamePreset: [ NFAdventure, NFPirate, MonoStandard, MonoRogueUSSP, MonoTSFUSSP, MonoChimera, MonoMixed, MonoAllAtOnce, MonoChimeraTsfPdv ] # SCM
   spawnGroup: Required
   gridPath: /Maps/_SCM/POI/BlackMarket.yml
   addComponents:

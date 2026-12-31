@@ -26,8 +26,13 @@
   - type: Sprite
     sprite: _NF/Objects/Misc/id_cards.rsi
     layers:
-    - state: default
-    - state: idmercenary
+    # SCM-start
+    - sprite: _Mono/Objects/Misc/id_cards.rsi
+      state: mieyobase
+      color: "#E6EB82"
+    - sprite: _SCM/Interface/Misc/job_icons.rsi
+      state: mercenary
+    # SCM-end
   - type: Clothing
     sprite: _NF/Objects/Misc/id_cards.rsi
 
@@ -248,8 +253,13 @@
   - type: Sprite
     sprite: _NF/Objects/Misc/id_cards.rsi
     layers:
-    - state: default
-    - state: idcontractor
+    # SCM-start
+    - sprite: _Mono/Objects/Misc/id_cards.rsi
+      state: mieyobase
+      color: "#E6EB82"
+    - sprite: _SCM/Interface/Misc/job_icons.rsi
+      state: mercenary
+    # SCM-end
 
 - type: entity
   parent: PunPunIDCard

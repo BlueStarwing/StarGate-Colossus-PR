@@ -12,6 +12,11 @@
   # SCM-end
   - type: StaticPrice
     price: 30000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/charon.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/charon.rsi
     layers:
@@ -21,7 +26,7 @@
   - type: AmmoCounter
   - type: WirelessNetworkConnection
     range: 500
-  - type: GunSignalControl
+  # SCM: No signal trigger.
   - type: Gun
     muzzleFlash: SCMMuzzleFlashCharon # SCM
     fireRate: 0.05
@@ -78,7 +83,7 @@
   name: M381 CHARON mass driver
   parent: [WeaponTurretCharonBase, BallisticArtilleryUnanchorable]
   suffix: Station, Recharging Ammo
-  description: A capital-class railgun that fires a massive slug at extreme velocity, capable of catastrophic damage to enemy ships. Heavy linear accelerator, can be remotely activated or linked up to a GCS. This one feeds from an autoloader somewhere, and doesn't need manual reloads.
+  description: A capital-class railgun that fires a massive slug at extreme velocity, capable of catastrophic damage to enemy ships. Heavy linear accelerator. Fired from a console. This one feeds from an autoloader somewhere, and doesn't need manual reloads. # SCM
   components:
   - type: Battery
     maxCharge: 40000
@@ -98,7 +103,7 @@
   name: M381 CHARON mass driver
   parent: [WeaponTurretCharonBase, BallisticArtilleryUnanchorableCartridge]
   suffix: Spinal, T4
-  description: A capital-class railgun that fires a massive slug at extreme velocity, capable of catastrophic damage to enemy ships. Heavy linear accelerator, can be remotely activated or linked up to a GCS.
+  description: A capital-class railgun that fires a massive slug at extreme velocity, capable of catastrophic damage to enemy ships. Heavy linear accelerator. Fired from a console. # SCM
   components:
   - type: BallisticAmmoProvider
     whitelist:

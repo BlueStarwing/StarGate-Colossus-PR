@@ -45,7 +45,8 @@
   boilingPoint: 147.0 # Made this up, loosely based on bleach
   meltingPoint: -11.0
   tileReactions:
-    - !type:CleanTileReaction {}
+    - !type:CleanTileReaction # SCM
+      removeResidue: SCMAzurimTrace # SCM
     - !type:CleanDecalsReaction {}
 
 - type: reagent

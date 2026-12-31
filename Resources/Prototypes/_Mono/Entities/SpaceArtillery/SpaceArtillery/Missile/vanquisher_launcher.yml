@@ -4,7 +4,7 @@
   parent:
   - BallisticArtilleryMagazine
   - BallisticArtilleryTier4HP
-  description: A short-ranged missile pod firing 150mm unguided rockets with devastating fire rate.
+  description: A short-ranged missile pod firing 150mm rockets with a high rate of fire and optional target lock. # SCM
   suffix: Large, T4
   components:
   # SCM-start: contextual guidebook route.
@@ -14,6 +14,11 @@
   # SCM-end
   - type: StaticPrice
     price: 21200
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/vanquisher.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/vanquisher.rsi
     layers:
@@ -23,7 +28,7 @@
   - type: AmmoCounter
   - type: WirelessNetworkConnection
     range: 500
-  - type: GunSignalControl
+  # SCM: No signal trigger.
   - type: Gun
     muzzleFlash: SCMMuzzleFlashVanquisher # SCM
     damageModifier: 1 # SCM: 0.5 > 1, full projectile damage

@@ -1,8 +1,7 @@
 // SCM-start
 using Content.Server._SCM.Shuttles;
-using System.Numerics;
+using Content.Server._Mono.Projectiles.TargetSeeking;
 using Content.Shared._SCM.Shuttles.Events;
-using Robust.Shared.Map;
 // SCM-end
 using Content.Server._Mono.Projectiles.TargetGuided;
 using Content.Shared._Mono.FireControl;
@@ -34,6 +33,11 @@ public sealed partial class FireControlSystem
     /// </summary>
     private void InitializeTargetGuided()
     {
+        // SCM-start
+        UpdatesBefore.Add(typeof(TargetSeekingSystem));
+        SubscribeLocalEvent<FireControlConsoleComponent, SCMShuttleMissileLockMessage>(
+            (uid, _, msg) => SetMissileLock(uid, msg.Actor, msg.Grid));
+        // SCM-end
         UpdatesBefore.Add(typeof(TargetGuidedSystem)); // SCM: apply the latest cursor before steering.
         SubscribeLocalEvent<GunComponent, AmmoShotEvent>(OnTargetGuidedShot);
         SubscribeLocalEvent<TargetGuidedComponent, ComponentShutdown>(OnGuidedMissileShutdown);
@@ -70,37 +74,17 @@ public sealed partial class FireControlSystem
         if (!targetCoords.HasValue || !targetCoords.Value.IsValid(EntityManager))
             return;
 
-        // Find the controlling console for position updates if this is a fire controllable
-        EntityUid? controllingConsole = null;
-// Lua-start: weapons last fired from a shuttle console follow its cursor
-        if (TryGetShuttleConsoleGuidance(uid, targetCoords.Value, out var shuttleConsole))
-            controllingConsole = shuttleConsole;
-        else
-// Lua-end
-        if (TryComp<FireControllableComponent>(uid, out var fireControllable) &&
-            fireControllable.ControllingServer != null)
-        {
-            // Find the active console that fired this
-            var query = EntityQueryEnumerator<FireControlConsoleComponent>();
-            while (query.MoveNext(out var consoleUid, out var console))
-            {
-                if (console.ConnectedServer == fireControllable.ControllingServer)
-                {
-                    controllingConsole = consoleUid;
-
-                    // Store initial cursor position if we're seeing it for the first time
-                    if (!_consoleMousePositions.ContainsKey(consoleUid))
-                    {
-                        _consoleMousePositions[consoleUid] = targetCoords.Value;
-                    }
-
-                    break;
-                }
-            }
-        }
+        // SCM-start
+        var hasConsole = TryGetWeaponGuidance(uid, targetCoords.Value, out var console);
+        // SCM-end
 
         foreach (var projectileUid in args.FiredProjectiles)
         {
+            // SCM-start
+            if (TryComp<TargetSeekingComponent>(projectileUid, out var seeker) && !ShooterInFtl(shooter))
+                seeker.ControllingConsole = hasConsole ? console : FindShooterLock(shooter);
+            // SCM-end
+
             if (!TryComp<TargetGuidedComponent>(projectileUid, out var guidedComp))
                 continue;
 
@@ -115,10 +99,8 @@ public sealed partial class FireControlSystem
             _activeMissiles.Add(projectileUid);
 
             // Record the console this was fired from for position updates
-            if (controllingConsole.HasValue)
-            {
-                guidedComp.ControllingConsole = controllingConsole;
-            }
+            if (hasConsole) // SCM
+                guidedComp.ControllingConsole = console; // SCM
         }
     }
 
@@ -128,12 +110,55 @@ public sealed partial class FireControlSystem
     private readonly Dictionary<EntityUid, SCMMissileLock> _missileLocks = new();
     private TimeSpan _nextLockCheck;
 
-    private readonly record struct SCMMissileLock(EntityUid Actor, EntityUid Grid, EntityCoordinates Aim, Vector2 Velocity);
+    private readonly record struct SCMMissileLock(EntityUid Actor, EntityUid Grid);
+
+    // A portable launcher can use its operator's own lock on the same ship.
+    private EntityUid? FindShooterLock(EntityUid? shooter)
+    {
+        if (_missileLocks.Count == 0 || !TryComp<TransformComponent>(shooter, out var transform) ||
+            transform.GridUid is not { } grid)
+            return null;
+
+        EntityUid? match = null;
+        foreach (var (console, current) in _missileLocks)
+        {
+            if (current.Actor != shooter || TerminatingOrDeleted(console) || Transform(console).GridUid != grid)
+                continue;
+
+            if (match != null)
+                return null;
+
+            match = console;
+        }
+
+        return match;
+    }
+
+    public EntityUid? GetMissileLock(EntityUid console)
+    {
+        return _missileLocks.TryGetValue(console, out var current) ? current.Grid : null;
+    }
 
     public void ClearMissileLock(EntityUid console, EntityUid actor)
     {
         if (_missileLocks.TryGetValue(console, out var current) && current.Actor == actor)
             _missileLocks.Remove(console);
+    }
+
+    private Enum MissileLockUi(EntityUid console)
+    {
+        return HasComp<FireControlConsoleComponent>(console) ? FireControlConsoleUiKey.Key : ShuttleConsoleUiKey.Key;
+    }
+
+    private bool HasMissileControl(EntityUid console)
+    {
+        if (!TryComp<FireControlConsoleComponent>(console, out var gunner))
+            return TryGetShuttleConsoleServer(console, out _, out _);
+
+        return gunner.ConnectedServer is { } uid &&
+               TryComp<FireControlServerComponent>(uid, out var server) &&
+               server.Consoles.Contains(console) &&
+               Transform(console).GridUid is { } grid && Transform(uid).GridUid == grid;
     }
 
     public void SetMissileLock(EntityUid console, EntityUid actor, NetEntity? target)
@@ -144,28 +169,22 @@ public sealed partial class FireControlSystem
 
         if (TryGetEntity(target, out var grid) &&
             !_missileLocks.ContainsKey(console) &&
-            TryMissileAim(console, actor, grid.Value, out var aim))
+            CanLockMissileTarget(console, actor, grid.Value))
         {
-            _missileLocks[console] = new(actor, grid.Value, aim, _physics.GetMapLinearVelocity(grid.Value));
+            _missileLocks[console] = new(actor, grid.Value);
         }
         else
             target = null;
 
-        _ui.ServerSendUiMessage(console, ShuttleConsoleUiKey.Key, new SCMShuttleMissileLockMessage(target), actor);
+        _ui.ServerSendUiMessage(console, MissileLockUi(console), new SCMShuttleMissileLockMessage(target), actor);
     }
 
-    private bool TryMissileAim(EntityUid console, EntityUid actor, EntityUid grid, out EntityCoordinates aim)
+    private bool CanLockMissileTarget(EntityUid console, EntityUid actor, EntityUid grid)
     {
-        aim = default;
-        if (TerminatingOrDeleted(grid) || TerminatingOrDeleted(actor) ||
-            ShooterInFtl(console) || HasComp<FTLComponent>(grid) ||
-            !TryGetShuttleConsoleServer(console, out _, out _) ||
-            !_identification.CanTarget(console, grid, actor))
-            return false;
-
-        // Snapshot the center in map space so a deleted grid cannot invalidate the last aim.
-        aim = _xform.ToCoordinates(new MapCoordinates(_identification.GetCenter(grid), Transform(grid).MapID));
-        return true;
+        return !TerminatingOrDeleted(grid) && !TerminatingOrDeleted(actor) &&
+               !ShooterInFtl(console) && !HasComp<FTLComponent>(grid) &&
+               HasMissileControl(console) &&
+               _identification.CanTarget(console, grid, actor);
     }
 
     private void UpdateMissileLocks()
@@ -176,14 +195,12 @@ public sealed partial class FireControlSystem
         _nextLockCheck = _timing.CurTime + TimeSpan.FromSeconds(0.1);
         foreach (var (console, current) in _missileLocks)
         {
-            if (TerminatingOrDeleted(console) || !_ui.IsUiOpen(console, ShuttleConsoleUiKey.Key, current.Actor))
+            if (TerminatingOrDeleted(console) || !_ui.IsUiOpen(console, MissileLockUi(console), current.Actor))
                 _missileLocks.Remove(console);
-            else if (TryMissileAim(console, current.Actor, current.Grid, out var aim))
-                _missileLocks[console] = current with { Aim = aim, Velocity = _physics.GetMapLinearVelocity(current.Grid) };
-            else
+            else if (!CanLockMissileTarget(console, current.Actor, current.Grid))
             {
                 _missileLocks.Remove(console);
-                _ui.ServerSendUiMessage(console, ShuttleConsoleUiKey.Key, new SCMShuttleMissileLockMessage(null), current.Actor);
+                _ui.ServerSendUiMessage(console, MissileLockUi(console), new SCMShuttleMissileLockMessage(null), current.Actor);
             }
         }
     }
@@ -265,15 +282,7 @@ public sealed partial class FireControlSystem
             if (guidedComp.ControlPermanentlyLost)
                 continue;
 
-            guidedComp.LockVelocity = Vector2.Zero;
-            EntityCoordinates mousePosition;
-            if (_missileLocks.TryGetValue(consoleUid, out var current))
-            {
-                mousePosition = current.Aim;
-                guidedComp.LockVelocity = current.Velocity;
-                guidedComp.TimeSinceLastCursorMovement = 0f;
-            }
-            else if (!_consoleMousePositions.TryGetValue(consoleUid, out mousePosition))
+            if (!_consoleMousePositions.TryGetValue(consoleUid, out var mousePosition))
                 continue;
             // SCM-end
 

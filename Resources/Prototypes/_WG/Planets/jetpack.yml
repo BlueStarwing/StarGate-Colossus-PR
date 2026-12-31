@@ -19,6 +19,7 @@
     - Back
     - SuitStorage
   - type: Jetpack
+    trailColor: "#FFCA95" # SCM
     acceleration: 1.15
     weightlessModifier: 2.4
     flightMaxSpeed: 0.5 # Half a layer per second up or down.

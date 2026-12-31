@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "license": "CC-BY-3.0",
+  "copyright": "Created by kyres1 (discord), modified by Avalon-Proto Faction recolors for SectorColoss.",
+  "size": {
+    "x": 48,
+    "y": 48
+  },
+  "states": [
+    {
+      "name": "TSF"
+    },
+    {
+      "name": "PDV"
+    },
+    {
+      "name": "Colossus"
+    },
+    {
+      "name": "Viper Group"
+    },
+    {
+      "name": "USSP"
+    },
+    {
+      "name": "MMC"
+    },
+    {
+      "name": "MD"
+    }
+  ]
+}

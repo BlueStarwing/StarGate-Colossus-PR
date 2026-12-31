@@ -462,6 +462,7 @@
   cost: -10 # SCM: 0 > -10, gives 10 trait points. PDV, TSF, medical, VG, USSP and MMC jobs can't take it.
   mutuallyExclusiveTraits: # SCM: either this or the TSF side of it
   - FederationWanted
+  - Excommunicado # SCM
   blacklist:
     components:
     - BorgChassis

@@ -18,6 +18,12 @@
                 <Button Name="RefreshButton" Access="Public" Text="{Loc admin-logs-refresh}"
                         StyleClasses="SCMConsoleThin"/>
 
+                <!-- SCM-start -->
+                <Button Name="MissileLockButton" Access="Public" Text="{Loc 'scm-missile-lock'}"
+                        ToolTip="{Loc 'scm-gunner-lock-hint'}" ToggleMode="True" Disabled="True"
+                        StyleClasses="SCMConsoleThin" HorizontalExpand="True"/>
+                <!-- SCM-end -->
+
                 <!-- Forge-Change-Start -->
 
                 <!-- Shield status -->

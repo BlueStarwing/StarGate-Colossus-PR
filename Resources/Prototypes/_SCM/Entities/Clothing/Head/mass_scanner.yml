@@ -1,0 +1,32 @@
+- type: entity
+  id: ActionSCMHardsuitMassScanner
+  name: Hardsuit mass scanner
+  description: Open or close the hardsuit helmet's mass scanner.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    icon: { sprite: Interface/Actions/actions_ai.rsi, state: mass_scanner }
+    event: !type:OpenUiActionEvent
+      key: enum.RadarConsoleUiKey.Key
+
+- type: entity
+  abstract: true
+  id: SCMHardsuitHelmetWithMassScanner
+  components:
+  - type: RadarConsole
+    followEntity: true
+    noRotate: true
+  - type: ActivatableUI
+    key: enum.RadarConsoleUiKey.Key
+    singleUser: true
+  - type: UserInterface
+    interfaces:
+      enum.RadarConsoleUiKey.Key:
+        type: RadarConsoleBoundUserInterface
+  - type: ActionGrant
+    actions:
+    - ActionSCMHardsuitMassScanner
+  - type: ItemActionGrant
+    activeIfWorn: true
+    actions:
+    - ActionSCMHardsuitMassScanner

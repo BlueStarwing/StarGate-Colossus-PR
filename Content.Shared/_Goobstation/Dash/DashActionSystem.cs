@@ -51,7 +51,8 @@ public sealed partial class DashActionSystem : EntitySystem
             speed *= speedcomp.CurrentSprintSpeed / speedcomp.BaseSprintSpeed;
         }
 
-        _throwing.TryThrow( args.Performer, vec, baseThrowSpeed: speed, user: null, pushbackRatio: 0, friction: null, compensateFriction: false, recoil: false, animated: false);
+        _throwing.TryThrow(args.Performer, vec, baseThrowSpeed: speed, user: null, pushbackRatio: 0, friction: null,
+            compensateFriction: false, recoil: false, animated: false, doSpin: args.DoSpin); // SCM
         if (args.Impact) // SCM
             _dashImpact.StartImpact(args.Performer); // SCM
 

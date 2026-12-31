@@ -1,4 +1,4 @@
-guide-architecture-colossus-money = Деньги
+﻿guide-architecture-colossus-money = Деньги
 guide-entry-nebula-gas-mining = Добыча газа из туманностей
 guide-architecture-colossus-extraction = Добыча
 guide-architecture-colossus-laser-drill = Лазерный бур
@@ -82,7 +82,7 @@ guide-architecture-lua-m-asteroids = Астероиды
 guide-architecture-lua-m-game-modes = События смены
 guide-architecture-creatures = Существа
 guide-architecture-chemicals = Химия
-guide-architecture-colossus-home = Сектор Колосс
+guide-architecture-colossus-home = StarGate: Colossus
 guide-architecture-discord = Discord
 guide-architecture-t-s-f-m-c_-entry = Должности
 guide-architecture-t-s-f-m-c_org = Командование

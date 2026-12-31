@@ -19,6 +19,11 @@
   # SCM-end
   - type: StaticPrice
     price: 250
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/adder.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/adder.rsi
     layers:
@@ -30,12 +35,10 @@
   - type: Appearance
   - type: FireControlRotate
   - type: AutoShootGun
-  - type: GunSignalControl
+  # SCM: No signal trigger.
   - type: WirelessNetworkConnection
     range: 700
-  - type: DeviceLinkSink
-    ports:
-    - Toggle
+  # SCM: Console fire control only.
   - type: Gun
     muzzleFlash: SCMMuzzleFlashAdder # SCM
     fireRate: 5
@@ -94,6 +97,11 @@
   # SCM-end
   - type: StaticPrice
     price: 2000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/fang.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/fang.rsi
     layers:
@@ -176,6 +184,11 @@
   components:
   - type: StaticPrice
     price: 20000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/hydra.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/hydra.rsi
     layers:
@@ -292,6 +305,11 @@
 # SCM-end
   - type: StaticPrice
     price: 35000
+  # SCM-start
+  - type: IconSmooth
+    mode: NoSprite
+    factionLayer: _SCM/Objects/ShuttleWeapons/Factions/leviathan.rsi
+  # SCM-end
   - type: Sprite
     sprite: _Mono/Objects/ShuttleWeapons/leviathan.rsi
     layers:

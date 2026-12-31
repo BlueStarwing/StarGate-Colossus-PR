@@ -513,6 +513,7 @@ public sealed partial class ParticleSystem : EntitySystem
 
         // =^..^= Simulate live particles =^..^=
         var step = TimeSpan.FromSeconds(dt); // SCM: once per tick instead of per particle
+        var dragFactor = drag > 0f ? MathF.Exp(-drag * dt) : 1f; // SCM
         foreach (var p in emitter.Particles)
         {
             if (!p.Alive)
@@ -535,7 +536,7 @@ public sealed partial class ParticleSystem : EntitySystem
                 continue;
             }
 
-            SimulateParticle(p, dt, drag, constForce, termSpeed, gravity, noiseStr, noiseFreq, proto);
+            SimulateParticle(p, dt, dragFactor, constForce, termSpeed, gravity, noiseStr, noiseFreq, proto); // SCM
         }
 
         // =^..^= Timed bursts =^..^=
@@ -707,7 +708,7 @@ public sealed partial class ParticleSystem : EntitySystem
     private static void SimulateParticle(
         ParticleData p,
         float dt,
-        float drag,
+        float dragFactor, // SCM
         Vector2 constForce,
         float termSpeed,
         float gravity,
@@ -715,9 +716,8 @@ public sealed partial class ParticleSystem : EntitySystem
         float noiseFreq,
         ParticleEffectPrototype proto)
     {
-        // Drag
-        if (drag > 0f)
-            p.Velocity *= MathF.Exp(-drag * dt);
+        if (dragFactor != 1f) // SCM
+            p.Velocity *= dragFactor; // SCM
 
         // ConstantForce
         if (constForce != Vector2.Zero)

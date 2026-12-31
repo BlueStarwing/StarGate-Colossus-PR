@@ -84,7 +84,7 @@ internal sealed class LoginCaptcha
 
     public void SetEnabled(bool enabled)
     {
-        _enabled = enabled;
+        _enabled = enabled; // SCM
         _passes.Clear();
         _solved.Clear();
         _pending.Clear();

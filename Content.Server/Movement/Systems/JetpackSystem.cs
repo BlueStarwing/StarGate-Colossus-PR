@@ -69,8 +69,15 @@ public sealed partial class JetpackSystem : SharedJetpackSystem
         if (TryComp<JetpackComponent>(uid, out var jetpack) && jetpack.DetectionRange > 0)
         {
             var blip = EnsureComp<RadarBlipComponent>(uid);
-            blip.Config.Color = Color.Cyan;
-            blip.Config.Bounds = new(-0.25f, -0.25f, 0.25f, 0.25f);
+            var prototypeId = MetaData(uid).EntityPrototype?.ID;
+            blip.Config.Color = prototypeId switch // SCM
+            {
+                "Jumppacktsf" or "JumppacktsfFilled" => Color.FromHex("#0080FF"),
+                "Jumppackpdv" or "JumppackpdvFilled" => Color.FromHex("#FF4D4D"),
+                _ => Color.Cyan,
+            };
+            blip.Config.Bounds = new(-0.5f, -0.5f, 0.5f, 0.5f); // SCM
+
             blip.VisibleFromOtherGrids = true;
             blip.MaxDistance = jetpack.DetectionRange;
         }

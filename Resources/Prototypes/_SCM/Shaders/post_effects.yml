@@ -87,6 +87,13 @@
   kind: source
   path: "/Textures/_SCM/Shaders/shadow_silhouette.swsl"
 
+# SCM-start
+- type: shader
+  id: SCMJetpackCrystals
+  kind: source
+  path: "/Textures/_SCM/Shaders/jetpack_crystals.swsl"
+# SCM-end
+
 - type: shader
   id: SCMAdditive
   kind: source

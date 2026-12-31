@@ -282,7 +282,7 @@
   id: CartridgeMPSSMMissile
   name: MPSSM ASM-19 missile tube
   parent: BaseItem
-  description: A missile tube designed for the MPSSM launcher. Fires a ship-tracking EMP-HE missile with a lockon range of 1.2km
+  description: An EMP-HE missile for the MPSSM launcher. Follows the operator's ship console lock. # SCM
   components:
   - type: Tag
     tags:
@@ -306,7 +306,7 @@
   id: CartridgeMPSSMHEAT
   name: MPSSM Mk.248 rocket tube
   parent: BaseItem
-  description: A missile tube designed for the MPSSM launcher. Fires an unguided HEAT rocket for precise structural destruction and AT usage.
+  description: A HEAT rocket for the MPSSM launcher. Follows the operator's ship console lock. # SCM
   components:
   - type: Tag
     tags:

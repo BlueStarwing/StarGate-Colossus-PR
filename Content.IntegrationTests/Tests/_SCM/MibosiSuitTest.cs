@@ -56,7 +56,7 @@ public sealed class MibosiSuitTest
             Assert.That(em.GetComponent<MibosiSuitComponent>(chest).ActionUid, Is.Not.Null);
             var voice = new TransformSpeakerVoiceEvent(oni, "original");
             em.EventBus.RaiseLocalEvent(oni, voice);
-            Assert.That(voice.VoiceId, Is.EqualTo("Illidan"));
+            Assert.That(voice.VoiceId, Is.EqualTo("Demon"));
 
             var tank = em.SpawnAttachedTo("OxygenTankFilled", map.GridCoords); // SCM
             Assert.That(inv.TryEquip(oni, tank, "suitstorage", force: true));

@@ -1,5 +1,5 @@
 - type: entity
-  id: GunneryServerExtra
+  id: SCMGunneryServerExtraCrafted # SCM
   parent: GunneryServerBase
   name: Extra-high-power gunnery control server
   components:
@@ -21,3 +21,14 @@
     repairCost: 100
   - type: ShipNpcTarget
     needPower: true
+
+# SCM-start
+- type: entity
+  id: GunneryServerExtra
+  parent: SCMGunneryServerExtraCrafted
+  components:
+  - type: Machine
+    sealed: true
+  - type: Anchorable
+    flags: Anchorable
+# SCM-end

@@ -16,7 +16,7 @@ public sealed partial class ExplosionProjectileCollisionSystem : EntitySystem
 
     private void OnDeleteOnCollideStartCollide(Entity<DeleteOnCollideComponent> ent, ref StartCollideEvent args)
     {
-        if (_net.IsServer)
+        if (_net.IsServer || IsClientSide(ent.Owner)) // SCM
             QueueDel(ent);
     }
 }

@@ -5,6 +5,10 @@
   name: ATU jetpack
   description: A jetpack of the trauma unit, painted to match the T-23 hardsuit.
   components:
+  # SCM-start
+  - type: Jetpack
+    trailColor: "#68FFEC"
+  # SCM-end
   - type: Sprite
     sprite: _SCM/Objects/Tanks/Jetpacks/trauma.rsi
   - type: Clothing
@@ -31,6 +35,10 @@
   name: advanced ATU jetpack
   description: A jetpack of the trauma unit command, painted to match the T-53 hardsuit.
   components:
+  # SCM-start
+  - type: Jetpack
+    trailColor: "#D9F8FF"
+  # SCM-end
   - type: Sprite
     sprite: _SCM/Objects/Tanks/Jetpacks/trauma_leader.rsi
   - type: Clothing
@@ -63,6 +71,10 @@
   name: Tarkhan jetpack
   description: A jetpack in the colours of the CV-280 'Basilisk' hardsuit. It can hold 50 L of gas, like the void jetpack.
   components:
+  # SCM-start
+  - type: Jetpack
+    trailColor: "#E69ADD"
+  # SCM-end
   - type: Item
     sprite: _SCM/Objects/Tanks/Jetpacks/tarkhan.rsi
   - type: Sprite
@@ -92,6 +104,10 @@
   name: PDV jetpack
   description: A jetpack in the colours of the CV-32 hardsuit. It can hold 5 L of gas.
   components:
+  # SCM-start
+  - type: Jetpack
+    trailColor: "#F87280"
+  # SCM-end
   - type: Item
     sprite: _SCM/Objects/Tanks/Jetpacks/pdv.rsi
   - type: Sprite
@@ -120,6 +136,10 @@
   name: PDV heavy jetpack
   description: A heavy jetpack with side tanks in the colours of the CV-32 hardsuit. It can hold 50 L of gas, like the void jetpack.
   components:
+  # SCM-start
+  - type: Jetpack
+    trailColor: "#FF9DB9"
+  # SCM-end
   - type: Item
     sprite: _SCM/Objects/Tanks/Jetpacks/void_pdv.rsi
   - type: Sprite
@@ -149,6 +169,10 @@
   name: TSFMC heavy jetpack
   description: A heavy jetpack with side tanks in the colours of the M86 hardsuit. It can hold 50 L of gas, like the void jetpack.
   components:
+  # SCM-start
+  - type: Jetpack
+    trailColor: "#ACA5FF"
+  # SCM-end
   - type: Item
     sprite: _SCM/Objects/Tanks/Jetpacks/void_tsf.rsi
   - type: Sprite
@@ -178,6 +202,10 @@
   name: Viper Group jetpack
   description: A jetpack in the colours of the MEDUSA hardsuit. It can hold 5 L of gas.
   components:
+  # SCM-start
+  - type: Jetpack
+    trailColor: "#888BFF"
+  # SCM-end
   - type: Item
     sprite: _SCM/Objects/Tanks/Jetpacks/vg.rsi
   - type: Sprite
@@ -206,6 +234,10 @@
   name: Viper Group heavy jetpack
   description: A heavy jetpack with side tanks in the colours of the MEDUSA hardsuit. It can hold 50 L of gas, like the void jetpack.
   components:
+  # SCM-start
+  - type: Jetpack
+    trailColor: "#CC87FF"
+  # SCM-end
   - type: Item
     sprite: _SCM/Objects/Tanks/Jetpacks/void_vg.rsi
   - type: Sprite
@@ -235,6 +267,10 @@
   name: Colossus security jetpack
   description: A jetpack in the colours of the M102x hardsuit. It can hold 5 L of gas. # SCM
   components:
+  # SCM-start
+  - type: Jetpack
+    trailColor: "#ABDB82"
+  # SCM-end
   - type: Item
     sprite: _SCM/Objects/Tanks/Jetpacks/colossus.rsi
   - type: Sprite
@@ -263,6 +299,10 @@
   name: Colossus security heavy jetpack
   description: A heavy jetpack with side tanks in the colours of the M102x hardsuit. It can hold 50 L of gas, like the void jetpack. # SCM
   components:
+  # SCM-start
+  - type: Jetpack
+    trailColor: "#64E3AC"
+  # SCM-end
   - type: Item
     sprite: _SCM/Objects/Tanks/Jetpacks/void_colossus.rsi
   - type: Sprite

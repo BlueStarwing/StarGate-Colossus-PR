@@ -19,7 +19,7 @@
     - HeadSide
 
 - type: entity
-  parent: ClothingHeadHardsuitBase
+  parent: [ClothingHeadHardsuitBase, SCMHardsuitHelmetWithMassScanner] # SCM
   id: ClothingHelmetHardsuitMieyoCombat
   name: MMC kurogane tacsuit helmet
   description: A sensor suite disguised as a helmet. Great NVGs, average protection.

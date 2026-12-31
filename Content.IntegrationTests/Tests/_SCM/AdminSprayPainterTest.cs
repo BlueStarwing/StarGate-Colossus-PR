@@ -117,6 +117,58 @@ public sealed class AdminSprayPainterTest
         await pair.CleanReturnAsync();
     }
 
+    // SCM-start
+    [Test]
+    public async Task ShipGunFollowsGridAndRestoresBaseLayer()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        var server = pair.Server;
+        var client = pair.Client;
+        var map = await pair.CreateTestMap();
+        EntityUid gun = default;
+        NetEntity netGun = default;
+        await server.WaitPost(() =>
+        {
+            var user = server.EntMan.SpawnAttachedTo("MobHuman", map.GridCoords);
+            server.PlayerMan.SetAttachedEntity(pair.Player!, user);
+            server.System<Content.Server._SCM.Shuttles.WallStyleSystem>().SetStyle(map.Grid, "MMC");
+            gun = server.EntMan.SpawnAttachedTo("WeaponTurretAk820", map.GridCoords);
+            netGun = server.EntMan.GetNetEntity(gun);
+        });
+
+        try
+        {
+            await CheckLayer("MMC");
+            await server.WaitAssertion(() => Assert.That(server.System<AdminSprayPainterSystem>().TryPaint(gun, "PDV"), Is.True));
+            await CheckLayer("PDV");
+            await server.WaitAssertion(() => Assert.That(server.System<AdminSprayPainterSystem>().TryPaint(gun, null), Is.True));
+            await CheckLayer("MMC");
+            await server.WaitPost(() => server.System<AdminSprayPainterSystem>().TryPaintGrid(null, map.GridCoords, null));
+            await CheckLayer("space_artillery");
+        }
+        finally
+        {
+            await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, null));
+        }
+
+        async Task CheckLayer(string expected)
+        {
+            await pair.RunTicksSync(10);
+            await client.WaitAssertion(() =>
+            {
+                client.System<Content.Client.IconSmoothing.IconSmoothSystem>().FrameUpdate(0.016f);
+                var sprite = client.EntMan.GetComponent<SpriteComponent>(client.EntMan.GetEntity(netGun));
+                Assert.That(sprite.LayerData[0].State.Name, Is.EqualTo(expected));
+                Assert.That(sprite.LayerData[0].RSI == null, Is.EqualTo(expected == "space_artillery"));
+                Assert.That(sprite.LayerData[1].State.Name, Is.EqualTo("fcs-unshaded"));
+                Assert.That(sprite.LayerData[1].RSI, Is.Null);
+            });
+        }
+
+        await pair.CleanReturnAsync();
+    }
+    // SCM-end
+
     [Test]
     public async Task GridPaintClearsOverridesAndAcceptsFloorClicks()
     {

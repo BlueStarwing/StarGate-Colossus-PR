@@ -1,5 +1,5 @@
 - type: entity
-  parent: [NFClothingHeadHardsuitWithLightBaseNfsd, ShowMedicalIcons, ShowSecurityIcons]
+  parent: [NFClothingHeadHardsuitWithLightBaseNfsd, ShowMedicalIcons, ShowSecurityIcons, SCMHardsuitHelmetWithMassScanner] # SCM
   id: ClothingHeadHelmetHardsuitM102 # SCM
   name: Colonia M102 tacsuit helmet # SCM
   description: An armored tacsuit helmet used by the TSFMC.
@@ -30,7 +30,7 @@
     amplification: 2.0
 
 - type: entity
-  parent: [NFClothingHeadHardsuitWithLightBaseNfsd, ShowMedicalIcons, ShowSecurityIcons]
+  parent: [NFClothingHeadHardsuitWithLightBaseNfsd, ShowMedicalIcons, ShowSecurityIcons, SCMHardsuitHelmetWithMassScanner] # SCM
   id: ClothingHeadHelmetHardsuitM102x # SCM
   name: Colonia M102x tacsuit helmet # SCM
   description: An armored tacsuit helmet used by the TSFMC.
@@ -62,7 +62,7 @@
 
 
 - type: entity
-  parent: [NFClothingHeadHardsuitWithLightBaseNfsd, ShowMedicalIcons, ShowSecurityIcons]
+  parent: [NFClothingHeadHardsuitWithLightBaseNfsd, ShowMedicalIcons, ShowSecurityIcons, SCMHardsuitHelmetWithMassScanner] # SCM
   id: ClothingHeadHelmetHardsuitM103 # SCM
   name: Colonia M103 tacsuit helmet # SCM
   description: An armored tacsuit helmet used by the TSFMC.

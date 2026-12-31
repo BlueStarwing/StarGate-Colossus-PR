@@ -35,7 +35,7 @@ shuttle-console-signature-unknown =
 
 # Network Port Buttons
 shuttle-console-network-ports = Связанные порты
-shuttle-console-network-connect-tooltip = Используя мультитул, вы можете привязать данную кнопку на консоли к устройству (например, к корабельному орудию).
+shuttle-console-network-connect-tooltip = Мультитулом можно привязать кнопку к сигнальному входу устройства. Для стрельбы из орудий используйте систему управления огнём.
 
 shuttle-console-device-button-1 = Кн. 1
 shuttle-console-device-button-2 = Кн. 2

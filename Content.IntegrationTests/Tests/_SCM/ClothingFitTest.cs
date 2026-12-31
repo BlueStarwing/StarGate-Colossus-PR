@@ -5,6 +5,7 @@ using Content.Server.Light.EntitySystems; // SCM
 using Content.Shared.Clothing;
 using Content.Shared.Clothing.Components; // SCM
 using Content.Shared.Clothing.EntitySystems; // SCM
+using Content.Shared.Humanoid; // SCM
 using Content.Shared.Humanoid.Prototypes;
 using Content.Shared.Inventory; // SCM
 using Content.Shared.Light.Components; // SCM
@@ -19,6 +20,65 @@ namespace Content.IntegrationTests.Tests._SCM;
 [TestFixture]
 public sealed class ClothingFitTest
 {
+    [Test]
+    public async Task KristallikWingsCoverClothing()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        var (server, client) = pair;
+        var map = await pair.CreateTestMap();
+        EntityUid mob = default;
+        await server.WaitAssertion(() =>
+        {
+            mob = server.EntMan.SpawnEntity("SCMMobKristallik", map.GridCoords);
+            server.PlayerMan.SetAttachedEntity(pair.Player!, mob);
+            var inventory = server.System<InventorySystem>();
+            var shirt = server.EntMan.SpawnEntity("ClothingUniformJumpsuitSecBlue", map.GridCoords);
+            var suit = server.EntMan.SpawnEntity("ClothingOuterHardsuitEngineering", map.GridCoords);
+            var boots = server.EntMan.SpawnEntity("ClothingShoesBootsWork", map.GridCoords);
+            Assert.That(inventory.TryEquip(mob, boots, "shoes", force: true));
+            Assert.That(inventory.TryEquip(mob, shirt, "jumpsuit", force: true));
+            Assert.That(inventory.TryEquip(mob, suit, "outerClothing", force: true));
+            server.EntMan.EventBus.RaiseLocalEvent(suit, new ToggleClothingEvent { Performer = mob });
+        });
+
+        foreach (var equipped in new[] { true, false })
+        {
+            await pair.RunTicksSync(10);
+            await client.WaitAssertion(() =>
+            {
+                var uid = client.EntMan.GetEntity(server.EntMan.GetNetEntity(mob));
+                var sprite = client.EntMan.GetComponent<SpriteComponent>(uid);
+                var layers = client.System<SpriteSystem>();
+                Assert.That(layers.LayerMapTryGet((uid, sprite), HumanoidVisualLayers.Wings, out var wings, false));
+                Assert.That(sprite[HumanoidVisualLayers.Wings].Visible, Is.True);
+                Assert.That(sprite[HumanoidVisualLayers.Wings].RsiState.Name, Is.EqualTo("wings"));
+                Assert.That(sprite[HumanoidVisualLayers.Snout].Visible, Is.EqualTo(!equipped));
+                Assert.That(sprite[HumanoidVisualLayers.Head].Visible, Is.True);
+                foreach (var layer in new[] { "jumpsuit-0", "outerClothing-0", "shoes-0" })
+                {
+                    Assert.That(layers.LayerMapTryGet((uid, sprite), layer, out var index, false), Is.EqualTo(equipped));
+                    if (equipped)
+                    {
+                        Assert.That(index, Is.LessThan(wings));
+                        Assert.That(sprite[layer + "-displacement"].RsiState.Name, Is.EqualTo("legs"));
+                    }
+                }
+            });
+
+            if (equipped)
+                await server.WaitAssertion(() =>
+                {
+                    var inventory = server.System<InventorySystem>();
+                    Assert.That(inventory.TryUnequip(mob, "outerClothing", force: true));
+                    Assert.That(inventory.TryUnequip(mob, "jumpsuit", force: true));
+                    Assert.That(inventory.TryUnequip(mob, "shoes", force: true));
+                });
+        }
+
+        await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, null));
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task FittedSpritesFollowTheWearerOnSharedInventories()
     {

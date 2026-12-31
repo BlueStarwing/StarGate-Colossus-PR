@@ -3,6 +3,7 @@ using System.Numerics;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Explosion.Components;
 using Content.Shared.Atmos; // SCM
+using Content.Shared.Buckle.Components; // SCM
 using Content.Shared.CCVar;
 using Content.Shared.Doors.Components; // SCM
 using Content.Shared.Damage;
@@ -11,9 +12,11 @@ using Content.Shared.Explosion;
 using Content.Shared.Explosion.Components;
 using Content.Shared.Explosion.EntitySystems;
 using Content.Shared.Maps;
+using Content.Shared.Mobs.Components; // SCM
 using Content.Shared.Physics;
 using Content.Shared.Projectiles;
 using Content.Shared.Tag;
+using Content.Shared.Throwing; // SCM
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
@@ -66,6 +69,7 @@ public sealed partial class ExplosionSystem
     private readonly List<(EntityUid, DamageSpecifier)> _toDamage = new();
 
     private List<EntityUid> _anchored = new();
+    private readonly List<EntityUid> _seatPassengers = new(); // SCM
 
     private void OnMapRemoved(MapRemovedEvent ev)
     {
@@ -594,10 +598,39 @@ public sealed partial class ExplosionSystem
 
                 }
 
+                // SCM-start
+                // Destruction unbuckles passengers before the seat is queued for deletion.
+                List<EntityUid>? passengers = null;
+                if (entity == uid && throwForce > 0f && _mobMaxSpeed > 0f &&
+                    _strapQuery.TryGetComponent(uid, out var strap) && strap.BuckledEntities.Count > 0)
+                {
+                    passengers = _seatPassengers;
+                    passengers.Clear();
+                    passengers.AddRange(strap.BuckledEntities);
+                }
+                // SCM-end
+
                 // TODO EXPLOSIONS turn explosions into entities, and pass the the entity in as the damage origin.
                 _damageableSystem.TryChangeDamage(entity, damage, ignoreResistances: true, ignoreGlobalModifiers: true,
                 // Mono: Explosion flag for plate protection
                 originFlag: DamageableSystem.DamageOriginFlag.Explosion);
+
+                // SCM-start
+                if (passengers != null && (TerminatingOrDeleted(uid) || EntityManager.IsQueuedForDeletion(uid)))
+                {
+                    foreach (var passenger in passengers)
+                    {
+                        if (TerminatingOrDeleted(passenger) || EntityManager.IsQueuedForDeletion(passenger) ||
+                            !_physicsQuery.TryGetComponent(passenger, out var body) ||
+                            body.BodyType != BodyType.KinematicController)
+                            continue;
+
+                        var passengerTransform = Transform(passenger);
+                        if (!passengerTransform.Anchored)
+                            PushMob(passenger, passengerTransform, body, epicenter, throwForce);
+                    }
+                }
+                // SCM-end
 
             }
         }
@@ -617,9 +650,20 @@ public sealed partial class ExplosionSystem
             && !xform.Anchored
             && throwForce > 0
             && !EntityManager.IsQueuedForDeletion(uid)
-            && _physicsQuery.TryGetComponent(uid, out var physics)
-            && physics.BodyType == BodyType.Dynamic)
+            && _physicsQuery.TryGetComponent(uid, out var physics)) // SCM
         {
+            // SCM-start
+            if (physics.BodyType == BodyType.KinematicController)
+            {
+                if (originalDamage != null && _mobMaxSpeed > 0f)
+                    PushMob(uid, xform, physics, epicenter, throwForce);
+                return;
+            }
+
+            if (physics.BodyType != BodyType.Dynamic)
+                return;
+            // SCM-end
+
             var pos = _transformSystem.GetWorldPosition(xform);
             var dir = pos - epicenter.Position;
             if (dir.IsLengthZero())
@@ -633,6 +677,28 @@ public sealed partial class ExplosionSystem
                 throwForce);
         }
     }
+
+    // SCM-start
+    private void PushMob(EntityUid uid, TransformComponent xform, PhysicsComponent physics,
+        MapCoordinates epicenter, float throwForce)
+    {
+        // Use the tile's attenuated force and never restart an active throw during a salvo.
+        if (!physics.CanCollide || !HasComp<MobStateComponent>(uid) || HasComp<ThrownItemComponent>(uid) ||
+            TryComp<BuckleComponent>(uid, out var buckle) && buckle.Buckled)
+            return;
+
+        const float airTime = 0.3f;
+        var delta = _transformSystem.GetWorldPosition(xform) - epicenter.Position;
+        var direction = delta.LengthSquared() < 0.0001f ? _robustRandom.NextAngle().ToVec() : Vector2.Normalize(delta);
+        var outward = MathF.Max(0f, Vector2.Dot(physics.LinearVelocity, direction));
+        var speed = MathF.Min(throwForce * 0.3f, _mobMaxSpeed - outward);
+        if (speed <= 0f)
+            return;
+
+        _throwingSystem.TryThrow(uid, direction * (speed * airTime), physics, xform, _projectileQuery,
+            speed, animated: false, playSound: false, doSpin: false);
+    }
+    // SCM-end
 
     /// <summary>
     ///     Tries to damage floor tiles. Not to be confused with the function that damages entities intersecting the

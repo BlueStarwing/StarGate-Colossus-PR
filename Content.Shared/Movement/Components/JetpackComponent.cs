@@ -7,6 +7,8 @@ namespace Content.Shared.Movement.Components;
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause] // SCM
 public sealed partial class JetpackComponent : Component
 {
+    [DataField] public Color TrailColor = Color.FromHex("#61D5FF"); // SCM
+
     [DataField, AutoNetworkedField]
     public EntityUid? JetpackUser;
 
