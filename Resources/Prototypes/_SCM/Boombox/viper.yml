@@ -53,3 +53,5 @@
     sound: { path: /Audio/_SCM/Boombox/viper/splin_orbit_bez_sakhara.ogg }
   - name: "Технология - Нажми на кнопку"
     sound: { path: /Audio/_SCM/Boombox/viper/tekhnologiya_nazhmi_na_knopku.ogg }
+  - name: "ЧВК Вайпер - Оркестр"
+    sound: { path: /Audio/_SCM/Boombox/viper/chvk_vayper_orkestr.ogg }
