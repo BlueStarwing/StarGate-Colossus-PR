@@ -46,6 +46,7 @@ public sealed partial class AHelpUIController: UIController, IOnSystemChanged<Bw
     [UISystemDependency] private readonly AudioSystem _audio = default!;
 
     private BwoinkSystem? _bwoinkSystem;
+    private SharedBwoinkSystem.BwoinkHistory? _pendingHistory; // SCM
     private MenuButton? GameAHelpButton => UIManager.GetActiveUIWidgetOrNull<GameTopMenuBar>()?.AHelpButton;
     private Button? LobbyAHelpButton => (UIManager.ActiveScreen as LobbyGui)?.AHelpButton;
     public IAHelpUIHandler? UIHelper;
@@ -57,9 +58,6 @@ public sealed partial class AHelpUIController: UIController, IOnSystemChanged<Bw
     public override void Initialize()
     {
         base.Initialize();
-
-        SubscribeNetworkEvent<BwoinkDiscordRelayUpdated>(DiscordRelayUpdated);
-        SubscribeNetworkEvent<BwoinkPlayerTypingUpdated>(PeopleTypingUpdated);
 
         _adminManager.AdminStatusUpdated += OnAdminStatusUpdated;
         _config.OnValueChanged(CCVars.AHelpSound, SetAHelpSound, true); // SCM
@@ -98,6 +96,9 @@ public sealed partial class AHelpUIController: UIController, IOnSystemChanged<Bw
     private void OnAdminStatusUpdated()
     {
         // SCM-start
+        if (!_adminManager.HasFlag(AdminFlags.Adminhelp, includeDeAdmin: true))
+            _pendingHistory = null;
+
         if (UIHelper == null || _playerManager.LocalUser == null)
             return;
         EnsureUIHelper();
@@ -116,6 +117,12 @@ public sealed partial class AHelpUIController: UIController, IOnSystemChanged<Bw
 
     public void OnSystemLoaded(BwoinkSystem system)
     {
+        // SCM-start: disconnect clears the event bus, but the UI controller survives.
+        SubscribeNetworkEvent<BwoinkDiscordRelayUpdated>(DiscordRelayUpdated);
+        SubscribeNetworkEvent<BwoinkPlayerTypingUpdated>(PeopleTypingUpdated);
+        SubscribeNetworkEvent<SharedBwoinkSystem.BwoinkHistory>(ReceiveHistory);
+        // SCM-end
+
         _bwoinkSystem = system;
         _bwoinkSystem.OnBwoinkTextMessageRecieved += ReceivedBwoink;
 
@@ -132,6 +139,12 @@ public sealed partial class AHelpUIController: UIController, IOnSystemChanged<Bw
         DebugTools.Assert(_bwoinkSystem != null);
         _bwoinkSystem!.OnBwoinkTextMessageRecieved -= ReceivedBwoink;
         _bwoinkSystem = null;
+        // SCM-start
+        _pendingHistory = null;
+        UIHelper?.Dispose();
+        UIHelper = null;
+        _hasUnreadAHelp = false;
+        // SCM-end
     }
 
     private void SetAHelpPressed(bool pressed)
@@ -186,12 +199,40 @@ public sealed partial class AHelpUIController: UIController, IOnSystemChanged<Bw
         UIHelper?.PeopleTypingUpdated(args);
     }
 
+    // SCM-start
+    private void ReceiveHistory(SharedBwoinkSystem.BwoinkHistory history, EntitySessionEventArgs args)
+    {
+        // The snapshot can arrive before the admin flags. Don't create a window or play a sound.
+        _pendingHistory = history;
+        ApplyHistory();
+    }
+
+    private void ApplyHistory()
+    {
+        if (_pendingHistory == null || UIHelper is not AdminAHelpUIHandler helper ||
+            !_adminManager.HasFlag(AdminFlags.Adminhelp))
+            return;
+
+        var history = _pendingHistory;
+        _pendingHistory = null;
+        foreach (var channel in history.Messages.GroupBy(message => message.UserId))
+            helper.EnsurePanel(channel.Key).PrependHistory(channel);
+
+        helper.Control?.PopulateList();
+    }
+    // SCM-end
+
     public void EnsureUIHelper()
     {
         var isAdmin = _adminManager.HasFlag(AdminFlags.Adminhelp, includeDeAdmin: true); // SCM
 
+        // SCM-start
         if (UIHelper != null && UIHelper.IsAdmin == isAdmin)
+        {
+            ApplyHistory();
             return;
+        }
+        // SCM-end
 
         UIHelper?.Dispose();
         var ownerUserId = _playerManager.LocalUser!.Value;
@@ -207,6 +248,7 @@ public sealed partial class AHelpUIController: UIController, IOnSystemChanged<Bw
         UIHelper.OnClose += () => { SetAHelpPressed(false); };
         UIHelper.OnOpen +=  () => { SetAHelpPressed(true); };
         SetAHelpPressed(UIHelper.IsOpen);
+        ApplyHistory(); // SCM
     }
 
     public void Open()

@@ -10,7 +10,6 @@ using Robust.Shared.Map.Components; // SCM
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Systems;
 using System.Linq;
-using Content.Shared.Physics;
 using System.Numerics;
 using Content.Server._Mono.SpaceArtillery;
 using Content.Server._Mono.SpaceArtillery.Components;
@@ -44,7 +43,7 @@ public sealed partial class FireControlSystem : EntitySystem
     private EntityQuery<FireControlRotateComponent> _fireRotateQuery;
     private EntityQuery<GunComponent> _gunQuery;
     private EntityQuery<MapGridComponent> _gridQuery; // SCM
-    private const float DefaultFireRayDistance = 500f; // SCM
+    private const float DefaultFireRayDistance = FireControlLine.MaxDistance; // SCM
 
     public override void Initialize()
     {
@@ -54,6 +53,7 @@ public sealed partial class FireControlSystem : EntitySystem
         SubscribeLocalEvent<FireControlServerComponent, ExaminedEvent>(OnExamined);
         SubscribeLocalEvent<FireControlServerComponent, EntityTerminatingEvent>(OnServerTerminating);
 
+        SubscribeLocalEvent<FireControllableComponent, MapInitEvent>(OnGunMapInit); // SCM
         SubscribeLocalEvent<FireControllableComponent, PowerChangedEvent>(OnControllablePowerChanged);
         SubscribeLocalEvent<FireControllableComponent, ComponentShutdown>(OnControllableShutdown);
         SubscribeLocalEvent<FireControllableComponent, EntParentChangedMessage>(OnControllableParentChanged);
@@ -113,6 +113,10 @@ public sealed partial class FireControlSystem : EntitySystem
 
     private void OnControllableShutdown(EntityUid uid, FireControllableComponent component, ref ComponentShutdown args) // SCM
     {
+        // SCM-start
+        if (!TerminatingOrDeleted(uid) && HasComp<FixturesComponent>(uid))
+            _fixtures.DestroyFixture(uid, FireControlLine.GunFootprint);
+        // SCM-end
         if (component.ControllingServer != null && TryComp<FireControlServerComponent>(component.ControllingServer, out var server))
         {
             Unregister(uid, component);
@@ -603,7 +607,7 @@ public sealed partial class FireControlSystem : EntitySystem
         // SCM-end
 
         // Initialize ray collision
-        var ray = new CollisionRay(weaponPos, direction, collisionMask: (int)(CollisionGroup.Opaque | CollisionGroup.Impassable));
+        var ray = new CollisionRay(weaponPos, direction, collisionMask: FireControlLine.Mask); // SCM
 
         // SCM-start: search only our own grid
         if (weaponGridUid is { } ownGrid && _broadphaseQuery.TryComp(ownGrid, out var broadphase))
@@ -689,25 +693,6 @@ public sealed partial class FireControlSystem : EntitySystem
         var mapId = transform.MapID;
         var weaponGridUid = transform.GridUid;
 
-        // Create a predicate that ignores entities not on the same grid
-        bool IgnoreEntityNotOnSameGrid(EntityUid entity, EntityUid sourceWeapon)
-        {
-            // Always ignore the source weapon itself
-            if (entity == sourceWeapon)
-                return true;
-
-            // If the weapon isn't on a grid, we'll check against all entities
-            if (weaponGridUid == null)
-                return false;
-
-            // Get the entity's grid
-            var entityTransform = Transform(entity);
-            var entityGridUid = entityTransform.GridUid;
-
-            // Ignore if not on the same grid
-            return entityGridUid != weaponGridUid;
-        }
-
         // Cast rays in all directions to check for clear firing lanes
         for (var i = 0; i < rayCount; i++)
         {
@@ -715,22 +700,7 @@ public sealed partial class FireControlSystem : EntitySystem
             var angle = (i / (float)rayCount) * MathF.Tau;
             var direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
 
-            // Initialize ray collision
-            var ray = new CollisionRay(position, direction, collisionMask: (int)(CollisionGroup.Opaque | CollisionGroup.Impassable));
-
-            // Check if there's any obstacles in this direction, only considering entities on the same grid
-            var raycastResults = _physics.IntersectRayWithPredicate(
-                mapId,
-                ray,
-                weapon,
-                IgnoreEntityNotOnSameGrid,
-                maxDistance,
-                returnOnFirstHit: false
-            ).ToList();
-
-            // Direction is clear if there are no obstacles
-            var canFire = raycastResults.Count == 0;
-            directions[angle * 180 / MathF.PI] = canFire;
+            directions[angle * 180 / MathF.PI] = CanFireInDirection(weapon, weaponGridUid, position, direction, mapId, maxDistance); // SCM
         }
 
         return directions;

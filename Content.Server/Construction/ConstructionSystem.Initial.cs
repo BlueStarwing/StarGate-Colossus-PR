@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 using Content.Server._SCM.Stacks; // SCM
 using Content.Server.Construction.Components;
 using Content.Shared._Goobstation.Construction;
-using Content.Shared._SCM.Construction.Conditions; // SCM
+using Content.Shared.Construction.Conditions; // SCM
 using Content.Shared.ActionBlocker;
 using Content.Shared.Construction;
 using Content.Shared.Construction.Prototypes;
@@ -108,6 +108,25 @@ namespace Content.Server.Construction
             }
         }
 
+        // SCM-start
+        private bool CheckPlacement(IConstructionCondition condition, EntityUid user, EntityCoordinates location,
+            Angle angle, ICommonSession? session, int ack)
+        {
+            if (condition.Condition(user, location, angle.GetCardinalDir()))
+                return true;
+
+            // Losing an edge invalidates the ghost, unlike a missing tool or material.
+            if (condition is ITileEdgeCondition && session != null)
+            {
+                RaiseNetworkEvent(new AckStructureConstructionMessage(ack), session);
+                if (condition.GenerateGuideEntry() is { } guide)
+                    _popup.PopupEntity(Loc.GetString(guide.Localization), user, user);
+            }
+
+            return false;
+        }
+        // SCM-end
+
         // LEGACY CODE. See warning at the top of the file!
         private async Task<EntityUid?> Construct(
             EntityUid user,
@@ -117,7 +136,7 @@ namespace Content.Server.Construction
             ConstructionGraphNode targetNode,
             EntityCoordinates coords,
             Angle angle = default, // SCM
-            BarricadeEdgeFree? barricadeEdge = null) // SCM
+            (ITileEdgeCondition Condition, ICommonSession? Session, int Ack)? edgeCheck = null) // SCM
         {
             // We need a place to hold our construction items!
             var container = _container.EnsureContainer<Container>(user, materialContainer, out var existed);
@@ -294,9 +313,8 @@ namespace Content.Server.Construction
 
             // SCM-start
             // Another player may have built on the same edge during the do-after.
-            if (barricadeEdge != null && !barricadeEdge.Condition(user, coords, angle.GetCardinalDir()))
+            if (edgeCheck is { } check && !CheckPlacement(check.Condition, user, coords, angle, check.Session, check.Ack))
             {
-                _popup.PopupEntity(Loc.GetString("scm-barricade-blocked"), user, user);
                 FailCleanup();
                 return null;
             }
@@ -518,18 +536,18 @@ namespace Content.Server.Construction
             if (senderSession != null && !TryComp<HandsComponent>(user, out hands))
                 return false;
 
-            BarricadeEdgeFree? barricadeEdge = null; // SCM
+            ITileEdgeCondition? tileEdge = null; // SCM
             foreach (var condition in constructionPrototype.Conditions)
             {
                 // SCM-start
-                if (condition is BarricadeEdgeFree edgeFree)
+                if (condition is ITileEdgeCondition edgeCondition)
                 {
-                    barricadeEdge = edgeFree;
+                    tileEdge = edgeCondition;
                     angle = angle.GetCardinalDir().ToAngle();
                 }
-                // SCM-end
 
-                if (!condition.Condition(user, location, angle.GetCardinalDir()))
+                if (!CheckPlacement(condition, user, location, angle, senderSession, ack))
+                // SCM-end
                 {
                     Cleanup();
                     return false;
@@ -627,7 +645,7 @@ namespace Content.Server.Construction
                     targetNode,
                     location,
                     constructionPrototype.CanRotate ? angle : Angle.Zero, // SCM
-                    barricadeEdge) is not {Valid: true} structure) // SCM
+                    tileEdge == null ? null : (tileEdge, senderSession, ack)) is not {Valid: true} structure) // SCM
             {
                 Cleanup();
                 return false;

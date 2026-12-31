@@ -1,5 +1,6 @@
 using Robust.Client.Placement;
 using Robust.Client.Placement.Modes;
+using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 
 namespace Content.Client._SCM.Barricades;
@@ -12,8 +13,10 @@ public sealed class AlignBarricadeEdge(PlacementSystem manager) : SnapgridCenter
         if (Grid == null || pManager.PlacementType != PlacementSystem.PlacementTypes.None)
             return;
 
-        // Both positions are grid-local, so rotating the camera or the grid keeps the selected edge.
-        var offset = ScreenToCursorGrid(mouseScreen).Position - MouseCoords.Position;
+        // SnapgridCenter already selected the grid under the cursor.
+        var cursor = EntityManager.System<SharedTransformSystem>()
+            .ToCoordinates(MouseCoords.EntityId, EyeManager.PixelToMap(mouseScreen.Position));
+        var offset = cursor.Position - MouseCoords.Position;
         if (offset.LengthSquared() < 0.01f)
             return;
 

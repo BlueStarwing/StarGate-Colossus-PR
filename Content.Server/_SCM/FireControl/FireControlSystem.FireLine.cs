@@ -1,7 +1,12 @@
 using System.Numerics;
+// SCM-start
+using Content.Server._Mono.Radar;
+using Content.Shared._Mono.FireControl;
+using Robust.Shared.Physics.Collision.Shapes;
+using Robust.Shared.Physics.Systems;
+// SCM-end
 using Content.Shared._Crescent.ShipShields;
 using Robust.Shared.Physics;
-using Robust.Shared.Physics.Dynamics;
 
 namespace Content.Server._Mono.FireControl;
 
@@ -10,7 +15,21 @@ public sealed partial class FireControlSystem
     [Dependency] private EntityQuery<BroadphaseComponent> _broadphaseQuery;
     [Dependency] private EntityQuery<ShipShieldComponent> _shieldQuery;
 
-    private record struct FireLineState(FireControlSystem System, EntityUid Weapon, EntityUid Grid, int Mask, float Length, bool Blocked);
+    // SCM-start
+    [Dependency] private FixtureSystem _fixtures = default!;
+    [Dependency] private EntityQuery<TransformComponent> _fireTransforms;
+
+    private void OnGunMapInit(Entity<FireControllableComponent> gun, ref MapInitEvent args)
+    {
+        if (!HasComp<FixturesComponent>(gun))
+            return;
+
+        // The narrow physical base fits through doors. Only fire control sees the full mount.
+        TryComp<RadarBlipComponent>(gun, out var blip);
+        var radius = FireControlLine.MountRadius(blip?.GridConfig);
+        _fixtures.TryCreateFixture(gun, new PhysShapeCircle(radius), FireControlLine.GunFootprint, density: 0, hard: false);
+    }
+    // SCM-end
 
     /// <summary>
     /// Whether anything on the weapon's own grid stands in the way. Only that grid can block the shot,
@@ -20,27 +39,8 @@ public sealed partial class FireControlSystem
     {
         var (_, rotation, invMatrix) = _xform.GetWorldPositionRotationInvMatrix(grid);
         var local = new Ray(Vector2.Transform(ray.Position, invMatrix), (-rotation).RotateVec(ray.Direction));
-        var state = new FireLineState(this, weapon, grid, ray.CollisionMask, length, false);
-
-        broadphase.StaticTree.QueryRay(ref state, FireLineCallback, local);
-        if (!state.Blocked)
-            broadphase.DynamicTree.QueryRay(ref state, FireLineCallback, local);
-
-        return state.Blocked;
-    }
-
-    private static bool FireLineCallback(ref FireLineState state, in FixtureProxy proxy, in Vector2 point, float distance)
-    {
-        if (distance > state.Length || (proxy.Fixture.CollisionLayer & state.Mask) == 0 || !proxy.Fixture.Hard)
-            return true;
-
-        // Shields are opaque but never stop our own shots.
-        if (proxy.Entity == state.Weapon
-            || state.System._shieldQuery.HasComp(proxy.Entity)
-            || state.System.Transform(proxy.Entity).GridUid != state.Grid)
-            return true;
-
-        state.Blocked = true;
-        return false;
+        // SCM-start
+        return FireControlLine.Trace(weapon, grid, broadphase, local, length, _fireTransforms, _shieldQuery, firstHit: true) != null;
+        // SCM-end
     }
 }

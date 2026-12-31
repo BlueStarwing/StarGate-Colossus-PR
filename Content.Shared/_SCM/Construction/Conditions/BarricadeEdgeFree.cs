@@ -7,7 +7,7 @@ using Robust.Shared.Map;
 namespace Content.Shared._SCM.Construction.Conditions;
 
 [UsedImplicitly, DataDefinition]
-public sealed partial class BarricadeEdgeFree : IConstructionCondition
+public sealed partial class BarricadeEdgeFree : ITileEdgeCondition
 {
     public bool Condition(EntityUid user, EntityCoordinates location, Direction direction)
     {

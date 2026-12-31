@@ -1,0 +1,22 @@
+marking-ProtogenEarsBlueMoon = protogen ears (BlueMoon)
+marking-ProtogenEarsBlueMoon-shell = shell
+marking-ProtogenEarsBlueMoon-tips = tips
+marking-ProtogenEarsBlueMoon-inserts = inserts
+marking-ProtogenEarsBlueMoon-edge = trim
+
+marking-ProtogenPanelChest = Body panel
+marking-ProtogenPanelChest-panel_torso_m = Body
+marking-ProtogenPanelChestFemale = Body panel
+marking-ProtogenPanelChestFemale-panel_torso_f = Body
+marking-ProtogenPanelLShoulder = Left shoulder panel
+marking-ProtogenPanelLShoulder-panel_l_arm = Shoulder
+marking-ProtogenPanelLHand = Left hand indicator
+marking-ProtogenPanelLHand-panel_l_hand = Hand
+marking-ProtogenPanelLLeg = Left leg panel and light
+marking-ProtogenPanelLLeg-panel_l_leg = Panel and foot light
+marking-ProtogenPanelRShoulder = Right shoulder panel
+marking-ProtogenPanelRShoulder-panel_r_arm = Shoulder
+marking-ProtogenPanelRHand = Right hand indicator
+marking-ProtogenPanelRHand-panel_r_hand = Hand
+marking-ProtogenPanelRLeg = Right leg panel and light
+marking-ProtogenPanelRLeg-panel_r_leg = Panel and foot light

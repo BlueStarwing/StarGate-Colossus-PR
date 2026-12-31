@@ -1,13 +1,18 @@
+using Content.Shared.DoAfter;
+using Content.Shared.Doors.Components;
 using Content.Shared.Foldable;
 using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Maps;
 using Content.Shared.Physics;
 using Content.Shared.Popups;
+using Content.Shared.Tools.Components;
 using Content.Shared.Tools.Systems;
+using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Network;
+using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
 
@@ -15,6 +20,7 @@ namespace Content.Shared._SCM.Barricades;
 
 public sealed partial class EdgeBarricadeSystem : EntitySystem
 {
+    [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private FoldableSystem _foldable = default!;
     [Dependency] private WeldableSystem _weldable = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
@@ -31,6 +37,7 @@ public sealed partial class EdgeBarricadeSystem : EntitySystem
         SubscribeLocalEvent<EdgeBarricadeComponent, InteractHandEvent>(OnHand);
         SubscribeLocalEvent<EdgeBarricadeComponent, FoldAttemptEvent>(OnFoldAttempt);
         SubscribeLocalEvent<EdgeBarricadeComponent, WeldableAttemptEvent>(OnWeldAttempt);
+        SubscribeLocalEvent<ToolComponent, DoAfterAttemptEvent<SharedToolSystem.ToolDoAfterEvent>>(OnWeldProgress);
         SubscribeLocalEvent<EdgeBarricadeComponent, FoldedEvent>(OnFolded);
     }
 
@@ -55,6 +62,15 @@ public sealed partial class EdgeBarricadeSystem : EntitySystem
     private void OnWeldAttempt(Entity<EdgeBarricadeComponent> ent, ref WeldableAttemptEvent args)
     {
         if (_foldable.IsFolded(ent))
+            args.Cancel();
+    }
+
+    // Cancel before the tool consumes fuel, including on the final tick of a competing weld.
+    private void OnWeldProgress(EntityUid uid, ToolComponent component, DoAfterAttemptEvent<SharedToolSystem.ToolDoAfterEvent> args)
+    {
+        if (args.Event.WrappedEvent is WeldFinishedEvent weld && args.Event.Target is { } target &&
+            HasComp<EdgeBarricadeComponent>(target) &&
+            (_foldable.IsFolded(target) || _weldable.IsWelded(target) == weld.Welded))
             args.Cancel();
     }
 
@@ -88,7 +104,13 @@ public sealed partial class EdgeBarricadeSystem : EntitySystem
             !TryComp<MapGridComponent>(grid, out var map))
             return;
 
-        var pos = _transform.WithEntityId(xform.Coordinates, grid);
+        if (_container.IsEntityOrParentInContainer(user, xform: xform))
+        {
+            _popup.PopupClient(Loc.GetString("construction-system-inside-container"), user, user);
+            return;
+        }
+
+        var pos = _transform.GetMoverCoordinates(user, xform);
         var center = _map.GridTileToLocal(grid, map, _map.TileIndicesFor(grid, map, pos));
         var angle = _transform.GetWorldRotation(xform) - _transform.GetWorldRotation(grid);
         if (cursor is { } click)
@@ -121,26 +143,45 @@ public sealed partial class EdgeBarricadeSystem : EntitySystem
             _turf.IsSpace(tile) || !_turf.GetContentTileDefinition(tile).Sturdy)
             return false;
 
-        // Two neighbouring tiles share a physical edge. Lowering a section does not free it.
-        var entities = _map.GetAnchoredEntities(tile.GridUid, grid, tile.GridIndices);
+        return EdgeFree(tile.GridUid, grid, tile.GridIndices, direction, false) &&
+               EdgeFree(tile.GridUid, grid, tile.GridIndices + direction.ToIntVec(), direction.GetOpposite(), true);
+    }
+
+    private bool EdgeFree(EntityUid gridUid, MapGridComponent grid, Vector2i tile, Direction direction, bool across)
+    {
+        // Check the middle of the edge in its local frame. Perpendicular sections may meet at corners.
+        var edge = new Box2(-0.3f, -0.5f, 0.3f, -0.36f);
+        var entities = _map.GetAnchoredEntities(gridUid, grid, tile);
         while (entities.MoveNext(out var uid))
         {
+            var rotation = Transform(uid.Value).LocalRotation;
             if (HasComp<EdgeBarricadeComponent>(uid))
             {
-                if (Transform(uid.Value).LocalRotation.GetCardinalDir() == direction)
+                if (rotation.GetCardinalDir() == direction)
                     return false;
-            }
-            else if (TryComp<PhysicsComponent>(uid, out var body) && body.CanCollide && body.Hard &&
-                     (body.CollisionLayer & (int) CollisionGroup.Impassable) != 0)
-                return false;
-        }
 
-        var across = _map.GetAnchoredEntities(tile.GridUid, grid, tile.GridIndices + direction.ToIntVec());
-        while (across.MoveNext(out var uid))
-        {
-            if (HasComp<EdgeBarricadeComponent>(uid) &&
-                Transform(uid.Value).LocalRotation.GetCardinalDir() == direction.GetOpposite())
-                return false;
+                continue;
+            }
+
+            // Open doors still occupy their edge. Full-tile structures across the border do not.
+            if (!TryComp<PhysicsComponent>(uid, out var body) ||
+                (!body.CanCollide && !HasComp<DoorComponent>(uid)) ||
+                !TryComp<FixturesComponent>(uid, out var fixtures))
+                continue;
+
+            var relative = new Transform(new(), rotation - direction.ToAngle());
+            foreach (var fixture in fixtures.Fixtures.Values)
+            {
+                if (!fixture.Hard || (fixture.CollisionLayer & (int) CollisionGroup.FullTileMask) == 0)
+                    continue;
+
+                for (var i = 0; i < fixture.Shape.ChildCount; i++)
+                {
+                    var bounds = fixture.Shape.ComputeAABB(relative, i);
+                    if ((!across || bounds.Top < 0) && edge.Intersects(bounds))
+                        return false;
+                }
+            }
         }
 
         return true;

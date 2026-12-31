@@ -14,6 +14,7 @@ namespace Content.Client.Administration.UI.Bwoink
 
         public int Unread { get; private set; } = 0;
         public DateTime LastMessage { get; private set; } = DateTime.MinValue;
+        private DateTime _firstMessage = DateTime.MaxValue; // SCM
         private List<string> PeopleTyping { get; set; } = new();
         public event Action<string>? InputTextChanged;
 
@@ -58,6 +59,41 @@ namespace Content.Client.Administration.UI.Bwoink
             if (!Visible)
                 Unread++;
 
+            // SCM-start
+            if (TextOutput.EntryCount == 0)
+                _firstMessage = message.SentAt;
+            AddLine(message);
+        }
+
+        public void PrependHistory(IEnumerable<SharedBwoinkSystem.BwoinkTextMessage> messages)
+        {
+            // A deadmin may already have received the tail of this conversation live.
+            var existing = new FormattedMessage[TextOutput.EntryCount];
+            for (var i = 0; i < existing.Length; i++)
+                existing[i] = TextOutput.GetMessage(i);
+
+            var first = _firstMessage;
+            var last = LastMessage;
+            TextOutput.Clear();
+            foreach (var message in messages)
+            {
+                if (message.SentAt >= first)
+                    continue;
+
+                if (TextOutput.EntryCount == 0)
+                    _firstMessage = message.SentAt;
+                AddLine(message);
+            }
+
+            foreach (var line in existing)
+                TextOutput.AddMessage(line);
+            if (existing.Length > 0)
+                LastMessage = last;
+        }
+
+        private void AddLine(SharedBwoinkSystem.BwoinkTextMessage message)
+        {
+            // SCM-end
             var formatted = new FormattedMessage(1);
             formatted.AddMarkupOrThrow($"[color=gray]{message.SentAt.ToShortTimeString()}[/color] {message.Text}");
             TextOutput.AddMessage(formatted);

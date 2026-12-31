@@ -51,7 +51,7 @@
       required: true
       defaultMarkings: [ ProtogenEars ]
     Chest:
-      points: 0
+      points: 1 # SCM
       required: false
     Legs:
       points: 8 # imp 2<8

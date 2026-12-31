@@ -1,11 +1,12 @@
-using System.Linq;
 using System.Numerics;
 using Content.Shared._Mono.FireControl;
-using Content.Shared.Physics;
+// SCM-start
+using Content.Shared._Crescent.ShipShields;
+using Content.Shared._Mono.Radar;
+// SCM-end
 using Robust.Client.Graphics;
 using Robust.Shared.Map;
 using Robust.Shared.Physics;
-using Robust.Shared.Physics.Systems;
 
 namespace Content.Client.Shuttles.UI;
 
@@ -18,10 +19,14 @@ public partial class ShuttleNavControl
 
     private FireControllableEntry[]? _gunneryControllables;
     private HashSet<NetEntity> _gunnerySelected = new();
-    private readonly Dictionary<NetEntity, Color> _gunneryBlipColors = new();
+    // SCM-start
+    private readonly Dictionary<NetEntity, BlipConfig> _gunBlips = new();
+    private readonly List<(NetEntity Id, NetEntity Grid, Box2 Bounds)> _remoteGuns = new();
+    private readonly Dictionary<NetEntity, float?> _gunneryLos = new();
+    private static readonly Color BlockedAim = Color.FromHex("#FF675D");
+    // SCM-end
     private TimeSpan _nextGunneryCursor;
     private static readonly TimeSpan GunneryLosInterval = TimeSpan.FromSeconds(0.1);
-    private readonly Dictionary<NetEntity, bool> _gunneryLos = new();
     private TimeSpan _nextGunneryLos;
     /// <summary>
     /// Whether the fire button is held over the radar.
@@ -51,6 +56,7 @@ public partial class ShuttleNavControl
     {
         _gunneryControllables = controllables;
         _gunneryLos.Clear();
+        _nextGunneryLos = TimeSpan.Zero; // SCM
     }
 
     public void SetGunnerySelection(HashSet<NetEntity> selected)
@@ -63,41 +69,95 @@ public partial class ShuttleNavControl
         if (_gunneryControllables == null || _gunnerySelected.Count == 0 || !_isMouseInside)
             return;
 
-        Matrix3x2.Invert(worldToView, out var viewToWorld);
-        var cursorViewPos = ScalePosition(InverseScalePosition(_lastMousePos));
-        var cursorWorldPos = Vector2.Transform(cursorViewPos, viewToWorld);
-
-        _gunneryBlipColors.Clear();
-        foreach (var blip in _blips.GetCurrentBlips())
-        {
-            _gunneryBlipColors[blip.NetUid] = blip.Config.Color;
-        }
-
+        // SCM-start
+        var target = _transform.ToMapCoordinates(GetMouseEntityCoordinates(_lastMousePos)).Position;
+        var cursor = Vector2.Transform(target, worldToView);
         var now = Timing.RealTime;
         var recheck = now >= _nextGunneryLos;
         if (recheck)
-            _nextGunneryLos = now + GunneryLosInterval;
-
-        var physics = EntManager.System<SharedPhysicsSystem>();
-        foreach (var controllable in _gunneryControllables)
         {
-            if (!_gunnerySelected.Contains(controllable.NetEntity))
-                continue;
+            _nextGunneryLos = now + GunneryLosInterval;
+            _gunBlips.Clear();
+            foreach (var blip in _blips.GetCurrentBlips())
+                _gunBlips[blip.NetUid] = blip.Config;
 
-            var worldPos = _transform.ToMapCoordinates(EntManager.GetCoordinates(controllable.Coordinates)).Position;
-            var direction = cursorWorldPos - worldPos;
-            if (direction.LengthSquared() <= 0.001f)
-                continue;
-
-            if (!controllable.IgnoresLos && (recheck || !_gunneryLos.ContainsKey(controllable.NetEntity)))
+            // Console entries and radar blips can reach farther than the client's physics tree.
+            _remoteGuns.Clear();
+            foreach (var entry in _gunneryControllables)
             {
-                var ray = new CollisionRay(worldPos, direction.Normalized(), (int) CollisionGroup.Impassable);
-                _gunneryLos[controllable.NetEntity] = !physics.IntersectRay(mapId, ray, direction.Length(), ignoredEnt: _coordinates?.EntityId).Any();
+                if (EntManager.TryGetComponent<TransformComponent>(EntManager.GetEntity(entry.NetEntity), out var xform)
+                    && xform.MapID == mapId && xform.GridUid != null)
+                    continue;
+
+                var radius = FireControlLine.MountRadius(_gunBlips.GetValueOrDefault(entry.NetEntity));
+                var half = new Vector2(radius);
+                _remoteGuns.Add((entry.NetEntity, entry.Coordinates.NetEntity,
+                    new Box2(entry.Coordinates.Position - half, entry.Coordinates.Position + half)));
+            }
+        }
+
+        foreach (var gun in _gunneryControllables)
+        {
+            if (!_gunnerySelected.Contains(gun.NetEntity))
+                continue;
+
+            var coords = EntManager.GetCoordinates(gun.Coordinates);
+            if (!coords.IsValid(EntManager))
+                continue;
+
+            var origin = _transform.ToMapCoordinates(coords).Position;
+            var length = (target - origin).Length();
+            if (length <= 0.001f)
+                continue;
+
+            float? hit = null;
+            if (!gun.IgnoresLos && (recheck || !_gunneryLos.TryGetValue(gun.NetEntity, out hit)))
+            {
+                var localTarget = Vector2.Transform(target, _transform.GetInvWorldMatrix(coords.EntityId));
+                var ray = new Ray(coords.Position, (localTarget - coords.Position).Normalized());
+                hit = TraceGun(gun, coords.EntityId, ray, MathF.Min(length, FireControlLine.MaxDistance));
+                _gunneryLos[gun.NetEntity] = hit;
             }
 
-            var clear = controllable.IgnoresLos || _gunneryLos.GetValueOrDefault(controllable.NetEntity);
-            if (clear && _gunneryBlipColors.TryGetValue(controllable.NetEntity, out var color))
-                handle.DrawLine(Vector2.Transform(worldPos, worldToView), cursorViewPos, color.WithAlpha(0.3f));
+            var start = Vector2.Transform(origin, worldToView);
+            if (hit is not { } distance)
+            {
+                var color = _gunBlips.TryGetValue(gun.NetEntity, out var blip) ? blip.Color : Color.Cyan;
+                handle.DrawLine(start, cursor, color.WithAlpha(0.55f));
+                handle.DrawCircle(start, 2f * UIScale, color);
+                continue;
+            }
+
+            var end = Vector2.Lerp(start, cursor, MathF.Min(1f, distance / length));
+            handle.DrawLine(start, end, BlockedAim);
+            var left = new Vector2(4, 4) * UIScale;
+            var right = new Vector2(4, -4) * UIScale;
+            handle.DrawLine(start - left, start + left, BlockedAim);
+            handle.DrawLine(start - right, start + right, BlockedAim);
         }
     }
+
+    private float? TraceGun(in FireControllableEntry gun, EntityUid grid, in Ray ray, float length)
+    {
+        float? hit = null;
+        if (EntManager.TryGetComponent<BroadphaseComponent>(grid, out var tree))
+        {
+            hit = FireControlLine.Trace(EntManager.GetEntity(gun.NetEntity), grid, tree, ray, length,
+                EntManager.GetEntityQuery<TransformComponent>(), EntManager.GetEntityQuery<ShipShieldVisualsComponent>(),
+                firstHit: false);
+        }
+
+        foreach (var other in _remoteGuns)
+        {
+            if (other.Id == gun.NetEntity || other.Grid != gun.Coordinates.NetEntity ||
+                !ray.Intersects(other.Bounds, out var distance, out _) || distance > (hit ?? length))
+                continue;
+
+            if (FireControlLine.BlocksMount(ray.Position, ray.Direction, other.Bounds.Center, distance))
+                hit = distance;
+        }
+
+        return hit;
+    }
+    // SCM-end
 }

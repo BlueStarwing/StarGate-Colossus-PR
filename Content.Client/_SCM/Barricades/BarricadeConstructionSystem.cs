@@ -25,7 +25,7 @@ public sealed partial class BarricadeConstructionSystem : EntitySystem
     [Dependency] private IClyde _display = default!;
 
     private static readonly ProtoId<ConstructionPrototype>[] Steel = ["SCMBarricadeSteel", "SCMBarricadeSteelFolding"];
-    private static readonly ProtoId<ConstructionPrototype>[] Plastitanium = ["SCMBarricadePlastitanium", "SCMBarricadePlastitaniumFolding"];
+    private static readonly ProtoId<ConstructionPrototype>[] Plasteel = ["SCMBarricadePlastitanium", "SCMBarricadePlastitaniumFolding"];
     private RadialMenu? _menu;
 
     public override void Initialize()
@@ -48,7 +48,7 @@ public sealed partial class BarricadeConstructionSystem : EntitySystem
         var recipes = stack.StackTypeId.Id switch
         {
             "Steel" => Steel,
-            "Plastitanium" => Plastitanium,
+            "Plasteel" => Plasteel,
             _ => null,
         };
         if (recipes == null)

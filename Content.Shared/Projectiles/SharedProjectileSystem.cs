@@ -58,7 +58,10 @@ public abstract partial class SharedProjectileSystem : EntitySystem
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedCameraRecoilSystem _sharedCameraRecoil = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
-    [Dependency] private SharedMapSystem _map = default!; // SCM
+    // SCM-start
+    [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] protected EntityQuery<EdgeBarricadeComponent> Barricades = default!;
+    // SCM-end
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private TagSystem _tag = default!;
     [Dependency] private IParallelManager _parallel = default!;
@@ -393,24 +396,24 @@ public abstract partial class SharedProjectileSystem : EntitySystem
     // SCM-start
     private void OnBarricadeCollision(Entity<EdgeBarricadeComponent> ent, ref PreventCollideEvent args)
     {
-        if (TryComp(args.OtherEntity, out ProjectileComponent? shot) && shot.Shooter is { } shooter &&
-            CanShootOverBarricade(ent, shooter, shot))
+        if (args.Cancelled || !TryComp(args.OtherEntity, out ProjectileComponent? shot) || shot.Shooter is not { } shooter)
+            return;
+
+        if (shot.ShotOrigin.Shooter == shooter
+            ? IsNearBarricade(ent, shot.ShotOrigin.Coordinates)
+            : IsNearBarricade(ent, shooter))
             args.Cancelled = true;
     }
 
-    public bool CanShootOverBarricade(EntityUid target, EntityUid shooter, ProjectileComponent? shot = null)
+    public bool CanShootOverBarricade(EntityUid target, EntityUid shooter)
+        => Barricades.HasComp(target) && IsNearBarricade(target, shooter);
+
+    private bool IsNearBarricade(EntityUid target, EntityUid shooter)
+        => TryComp(shooter, out TransformComponent? source) &&
+           IsNearBarricade(target, _transform.GetMoverCoordinates(shooter, source));
+
+    private bool IsNearBarricade(EntityUid target, EntityCoordinates origin)
     {
-        if (!HasComp<EdgeBarricadeComponent>(target))
-            return false;
-
-        EntityCoordinates origin;
-        if (shot != null && shot.ShotOrigin.Shooter == shooter)
-            origin = shot.ShotOrigin.Coordinates;
-        else if (TryComp(shooter, out TransformComponent? source))
-            origin = _transform.GetMoverCoordinates(source.Coordinates);
-        else
-            return false;
-
         var cover = Transform(target);
         if (cover.GridUid is not { } grid || origin.EntityId != grid || !TryComp(grid, out MapGridComponent? map))
             return false;
@@ -652,7 +655,7 @@ public abstract partial class SharedProjectileSystem : EntitySystem
     {
         // SCM-start
         if (TryComp(shooterId, out TransformComponent? source))
-            component.ShotOrigin = (shooterId, _transform.GetMoverCoordinates(source.Coordinates));
+            component.ShotOrigin = (shooterId, _transform.GetMoverCoordinates(shooterId, source));
         // SCM-end
 
         if (component.Shooter == shooterId)

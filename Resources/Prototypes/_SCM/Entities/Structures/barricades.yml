@@ -13,8 +13,8 @@
   - type: BarricadeKit
     barricade: SCMBarricadePortable
   - type: StaticPrice
-    price: 15
-    vendPrice: 300
+    price: 38
+    vendPrice: 750
 
 - type: entity
   abstract: true
@@ -52,7 +52,6 @@
 
 - type: entity
   abstract: true
-  parent: BaseSCMBarricade
   id: BaseSCMBarricadeFolding
   components:
   - type: Foldable
@@ -89,7 +88,7 @@
     thresholds:
     - trigger:
         !type:DamageTrigger
-        damage: 120
+        damage: 240
       behaviors:
       - !type:PlaySoundBehavior
         sound:
@@ -98,8 +97,29 @@
         acts: [Destruction]
 
 - type: entity
-  id: SCMBarricadeSteel
+  abstract: true
+  id: BaseSCMBarricadeSteel
   parent: BaseSCMBarricade
+  components:
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 400
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+      - !type:DoActsBehavior
+        acts: [Destruction]
+  - type: Construction
+    graph: SCMBarricade
+    node: steel
+    deconstructionTarget: null
+
+- type: entity
+  id: SCMBarricadeSteel
+  parent: BaseSCMBarricadeSteel
   name: steel barricade
   description: A fixed steel barricade. Shoot over it from its tile or any adjacent tile.
   components:
@@ -119,25 +139,10 @@
           North, East: { state: steel-right }
           East, West: { state: steel-both }
           North, East, West: { state: steel-both }
-  - type: Destructible
-    thresholds:
-    - trigger:
-        !type:DamageTrigger
-        damage: 200
-      behaviors:
-      - !type:PlaySoundBehavior
-        sound:
-          collection: MetalBreak
-      - !type:DoActsBehavior
-        acts: [Destruction]
-  - type: Construction
-    graph: SCMBarricade
-    node: steel
-    deconstructionTarget: null
 
 - type: entity
   id: SCMBarricadeSteelFolding
-  parent: BaseSCMBarricadeFolding
+  parent: [BaseSCMBarricadeSteel, BaseSCMBarricadeFolding]
   name: folding steel barricade
   description: Lower or raise it with an empty hand. Use the context menu with a welder to lock it shut.
   components:
@@ -179,11 +184,19 @@
         lowered:
           True: { visible: true }
           False: { visible: false }
+  - type: Construction
+    node: steelFolding
+
+- type: entity
+  abstract: true
+  id: BaseSCMBarricadePlastitanium
+  parent: BaseSCMBarricade
+  components:
   - type: Destructible
     thresholds:
     - trigger:
         !type:DamageTrigger
-        damage: 200
+        damage: 700
       behaviors:
       - !type:PlaySoundBehavior
         sound:
@@ -192,13 +205,13 @@
         acts: [Destruction]
   - type: Construction
     graph: SCMBarricade
-    node: steelFolding
+    node: plastitanium
     deconstructionTarget: null
 
 - type: entity
   id: SCMBarricadePlastitanium
-  parent: BaseSCMBarricade
-  name: plastitanium barricade
+  parent: BaseSCMBarricadePlastitanium
+  name: plasteel barricade
   description: A reinforced barricade. Shoot over it from its tile or any adjacent tile.
   components:
   - type: Sprite
@@ -217,26 +230,11 @@
           North, East: { state: plastitanium-right }
           East, West: { state: plastitanium-both }
           North, East, West: { state: plastitanium-both }
-  - type: Destructible
-    thresholds:
-    - trigger:
-        !type:DamageTrigger
-        damage: 350
-      behaviors:
-      - !type:PlaySoundBehavior
-        sound:
-          collection: MetalBreak
-      - !type:DoActsBehavior
-        acts: [Destruction]
-  - type: Construction
-    graph: SCMBarricade
-    node: plastitanium
-    deconstructionTarget: null
 
 - type: entity
   id: SCMBarricadePlastitaniumFolding
-  parent: BaseSCMBarricadeFolding
-  name: folding plastitanium barricade
+  parent: [BaseSCMBarricadePlastitanium, BaseSCMBarricadeFolding]
+  name: folding plasteel barricade
   description: A reinforced hinged section. Lower it by hand or weld it shut via the context menu.
   components:
   - type: Sprite
@@ -277,18 +275,5 @@
         lowered:
           True: { visible: true }
           False: { visible: false }
-  - type: Destructible
-    thresholds:
-    - trigger:
-        !type:DamageTrigger
-        damage: 350
-      behaviors:
-      - !type:PlaySoundBehavior
-        sound:
-          collection: MetalBreak
-      - !type:DoActsBehavior
-        acts: [Destruction]
   - type: Construction
-    graph: SCMBarricade
     node: plastitaniumFolding
-    deconstructionTarget: null

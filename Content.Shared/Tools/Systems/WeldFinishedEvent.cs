@@ -8,6 +8,11 @@ namespace Content.Shared.Tools.Systems;
 ///     use <see cref="WeldableChangedEvent"/> to get updated status.
 /// </summary>
 [Serializable, NetSerializable]
-public sealed partial class WeldFinishedEvent : SimpleDoAfterEvent
+// SCM-start
+public sealed partial class WeldFinishedEvent : DoAfterEvent
 {
+    [DataField] public bool Welded;
+
+    public override DoAfterEvent Clone() => new WeldFinishedEvent { Welded = Welded };
 }
+// SCM-end

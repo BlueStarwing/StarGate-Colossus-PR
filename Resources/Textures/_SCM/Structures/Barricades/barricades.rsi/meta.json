@@ -1,7 +1,7 @@
 {
   "version": 1,
   "license": "CC-BY-NC-SA-3.0",
-  "copyright": "Original barricade variants for StarGate-Colossus, based on the N14 reference by INFRARED_BARON for MS13. Palette references: MS13 and CM-SS13 handrails.",
+  "copyright": "Original barricade variants for StarGate-Colossus, based on the N14 reference by INFRARED_BARON for MS13. Palette references: MS13, CM-SS13 handrails, and the build's plastitanium wall, blast door and canister.",
   "size": {
     "x": 32,
     "y": 32

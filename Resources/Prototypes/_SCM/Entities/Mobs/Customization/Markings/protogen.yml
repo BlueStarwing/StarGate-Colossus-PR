@@ -24,3 +24,129 @@
   sprites:
   - sprite: _SCM/Mobs/Customization/Protogen/tail_markings.rsi
     state: shark_tail_protogen_wag
+
+# SCM-start
+- type: marking
+  id: ProtogenEarsBlueMoon
+  bodyPart: HeadTop
+  markingCategory: HeadTop
+  speciesRestriction: [Protogen]
+  coloring:
+    default:
+      type: !type:SimpleColoring
+        color: "#CCD9ED"
+    layers:
+      inserts:
+        type: !type:SimpleColoring
+          color: "#6ADDE9"
+      edge:
+        type: !type:SimpleColoring
+          color: "#6ADDE9"
+  sprites:
+  - sprite: _SCM/Mobs/Customization/Protogen/ears.rsi
+    state: shell
+  - sprite: _SCM/Mobs/Customization/Protogen/ears.rsi
+    state: tips
+  - sprite: _SCM/Mobs/Customization/Protogen/ears.rsi
+    state: inserts
+  - sprite: _SCM/Mobs/Customization/Protogen/ears.rsi
+    state: edge
+
+- type: marking
+  id: ProtogenPanelChest
+  bodyPart: Chest
+  markingCategory: Chest
+  speciesRestriction: [Protogen]
+  sexRestriction: Male
+  coloring:
+    default:
+      type: !type:EyeColoring {}
+  sprites:
+  - sprite: _SCM/Mobs/Customization/Protogen/panels.rsi
+    state: panel_torso_m
+
+- type: marking
+  id: ProtogenPanelChestFemale
+  bodyPart: Chest
+  markingCategory: Chest
+  speciesRestriction: [Protogen]
+  sexRestriction: Female
+  coloring:
+    default:
+      type: !type:EyeColoring {}
+  sprites:
+  - sprite: _SCM/Mobs/Customization/Protogen/panels.rsi
+    state: panel_torso_f
+
+- type: marking
+  id: ProtogenPanelLShoulder
+  bodyPart: LArm
+  markingCategory: Arms
+  speciesRestriction: [Protogen]
+  coloring:
+    default:
+      type: !type:EyeColoring {}
+  sprites:
+  - sprite: _SCM/Mobs/Customization/Protogen/panels.rsi
+    state: panel_l_arm
+
+- type: marking
+  id: ProtogenPanelLHand
+  bodyPart: LHand
+  markingCategory: Arms
+  speciesRestriction: [Protogen]
+  coloring:
+    default:
+      type: !type:EyeColoring {}
+  sprites:
+  - sprite: _SCM/Mobs/Customization/Protogen/panels.rsi
+    state: panel_l_hand
+
+- type: marking
+  id: ProtogenPanelLLeg
+  bodyPart: LLeg
+  markingCategory: Legs
+  speciesRestriction: [Protogen]
+  coloring:
+    default:
+      type: !type:EyeColoring {}
+  sprites:
+  - sprite: _SCM/Mobs/Customization/Protogen/panels.rsi
+    state: panel_l_leg
+
+- type: marking
+  id: ProtogenPanelRShoulder
+  bodyPart: RArm
+  markingCategory: Arms
+  speciesRestriction: [Protogen]
+  coloring:
+    default:
+      type: !type:EyeColoring {}
+  sprites:
+  - sprite: _SCM/Mobs/Customization/Protogen/panels.rsi
+    state: panel_r_arm
+
+- type: marking
+  id: ProtogenPanelRHand
+  bodyPart: RHand
+  markingCategory: Arms
+  speciesRestriction: [Protogen]
+  coloring:
+    default:
+      type: !type:EyeColoring {}
+  sprites:
+  - sprite: _SCM/Mobs/Customization/Protogen/panels.rsi
+    state: panel_r_hand
+
+- type: marking
+  id: ProtogenPanelRLeg
+  bodyPart: RLeg
+  markingCategory: Legs
+  speciesRestriction: [Protogen]
+  coloring:
+    default:
+      type: !type:EyeColoring {}
+  sprites:
+  - sprite: _SCM/Mobs/Customization/Protogen/panels.rsi
+    state: panel_r_leg
+# SCM-end

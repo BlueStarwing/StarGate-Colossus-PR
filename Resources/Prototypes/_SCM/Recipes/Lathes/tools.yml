@@ -18,6 +18,6 @@
   result: SCMBarricadeKit
   completetime: 4
   materials:
-    Steel: 200
-    Plastic: 50
+    Steel: 500
+    Plastic: 125
 # SCM-end

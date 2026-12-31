@@ -67,22 +67,22 @@
     - to: steel
       steps:
       - material: Steel
-        amount: 3
+        amount: 8
         doAfter: 3
     - to: steelFolding
       steps:
       - material: Steel
-        amount: 4
+        amount: 10
         doAfter: 4
     - to: plastitanium
       steps:
-      - material: Plastitanium
-        amount: 3
+      - material: Plasteel
+        amount: 10
         doAfter: 3
     - to: plastitaniumFolding
       steps:
-      - material: Plastitanium
-        amount: 4
+      - material: Plasteel
+        amount: 15
         doAfter: 4
   - node: steel
     entity: SCMBarricadeSteel
