@@ -82,6 +82,7 @@ namespace Content.Server.Power.EntitySystems
 
         private void ApcPowerReceiverInit(EntityUid uid, ApcPowerReceiverComponent component, ComponentInit args)
         {
+            component.NetworkLoad.Paused = Paused(uid); // SCM
             AllocLoad(component.NetworkLoad);
         }
 
@@ -114,6 +115,7 @@ namespace Content.Server.Power.EntitySystems
 
         private void BatteryInit(EntityUid uid, PowerNetworkBatteryComponent component, ComponentInit args)
         {
+            component.NetworkBattery.Paused = Paused(uid); // SCM
             AllocBattery(component.NetworkBattery);
         }
 
@@ -135,6 +137,7 @@ namespace Content.Server.Power.EntitySystems
         private void PowerConsumerInit(EntityUid uid, PowerConsumerComponent component, ComponentInit args)
         {
             _powerNetConnector.BaseNetConnectorInit(component);
+            component.NetworkLoad.Paused = Paused(uid); // SCM
             AllocLoad(component.NetworkLoad);
         }
 
@@ -156,6 +159,7 @@ namespace Content.Server.Power.EntitySystems
         private void PowerSupplierInit(EntityUid uid, PowerSupplierComponent component, ComponentInit args)
         {
             _powerNetConnector.BaseNetConnectorInit(component);
+            component.NetworkSupply.Paused = Paused(uid); // SCM
             AllocSupply(component.NetworkSupply);
         }
 

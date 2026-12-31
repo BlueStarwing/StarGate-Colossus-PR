@@ -18,6 +18,26 @@ namespace Content.IntegrationTests.Tests.Power
     {
         // SCM-start
         [Test]
+        public async Task PowerReceiverAddedWhilePausedWaitsForResume()
+        {
+            await using var pair = await PoolManager.GetServerClient();
+            var map = await pair.CreateTestMap();
+            var server = pair.Server;
+            var maps = server.System<SharedMapSystem>();
+            await server.WaitAssertion(() =>
+            {
+                var uid = server.EntMan.SpawnAttachedTo(null, map.GridCoords);
+                server.EntMan.EnsureComponent<AppearanceComponent>(uid);
+                maps.SetPaused(map.MapId, true);
+                var receiver = server.EntMan.EnsureComponent<ApcPowerReceiverComponent>(uid);
+                Assert.That(receiver.NetworkLoad.Paused, Is.True);
+                maps.SetPaused(map.MapId, false);
+                Assert.That(receiver.NetworkLoad.Paused, Is.False);
+            });
+            await pair.CleanReturnAsync();
+        }
+
+        [Test]
         public async Task InternalBatteryWaitsForMapResume()
         {
             await using var pair = await PoolManager.GetServerClient();
