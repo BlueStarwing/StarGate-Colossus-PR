@@ -38,6 +38,17 @@
   # SCM-start
   - type: ActionsContainer
   - type: Wagging
+  - type: CEZFlyer
+    flightSpeed: 0.35
+    flightMoveSpeedModifier: 0.35
+    hoverStaminaDrain: 4
+  - type: CEControllableFlight
+    startFlightDoAfter: 2
+  - type: NoExternalBloodRestore
+    blockedReagents: [Blood, Saline]
+  - type: BloodRecoveryModifier
+    satiationMultiplier: 1.5
+    fedBloodRefreshMultiplier: 2
   - type: DashAction
     actionProto: SCMActionKristallikDash
   - type: Bloodstream
