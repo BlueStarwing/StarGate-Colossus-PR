@@ -1,3 +1,4 @@
+using Content.Shared._Lua.Shipyard.Components; // SCM
 using Content.Server._SCM.Shuttles; // SCM
 using Content.Server.Access.Systems;
 using Content.Server.Popups;
@@ -99,8 +100,27 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
 
     private void OnPurchaseMessage(EntityUid shipyardConsoleUid, ShipyardConsoleComponent component, ShipyardConsolePurchaseMessage args)
     {
-        if (args.Actor is not { Valid: true } player)
+        // SCM-start
+        if (!_enabled || !args.Actor.Valid || args.UiKey is not ShipyardConsoleUiKey
+            || !_ui.IsUiOpen(shipyardConsoleUid, args.UiKey, args.Actor))
             return;
+
+        if (_purchases.Count >= MaxPendingPurchases ||
+            _purchases.Any(p => !p.Cancelled && (p.Console == shipyardConsoleUid || p.Message.Actor == args.Actor)))
+        {
+            PlayDenySound(args.Actor, shipyardConsoleUid, component);
+            return;
+        }
+
+        HandlePurchase(shipyardConsoleUid, component, args, null);
+    }
+
+    private void HandlePurchase(EntityUid shipyardConsoleUid, ShipyardConsoleComponent component,
+        ShipyardConsolePurchaseMessage args, PendingPurchase? order)
+    {
+        // Run the same checks at submission and delivery. Nothing is reserved or debited while loading.
+        var player = args.Actor;
+        // SCM-end
 
         if (component.TargetIdSlot.ContainerSlot?.ContainedEntity is not { Valid: true } targetId)
         {
@@ -139,7 +159,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
             return;
         }
 
-        if (!GetAvailableShuttles(shipyardConsoleUid, targetId: targetId).available.Contains(vessel.ID))
+        if (!GetAvailableShuttles(shipyardConsoleUid, (ShipyardConsoleUiKey)args.UiKey, targetId: targetId).available.Contains(vessel.ID)) // SCM
         {
             PlayDenySound(player, shipyardConsoleUid, component);
             _adminLogger.Add(LogType.Action, LogImpact.Medium, $"{ToPrettyString(player):player} tried to purchase a vessel that was never available.");
@@ -186,23 +206,45 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
             ConsolePopup(player, Loc.GetString(ev.CancelReason));
             return;
         }
-        // SCM-end
 
-        if (!TryPurchaseShuttleToDock(shipyardConsoleUid, station, vessel.ShuttlePath, out var shuttleUidOut)) // Lua: TryPurchaseShuttle > TryPurchaseShuttleToDock
+        int? cash = voucher == null ? Math.Min(GetConsoleCash(shipyardConsoleUid), vessel.Price) : null;
+        if (order == null)
         {
-            PlayDenySound(player, shipyardConsoleUid, component);
+            if (!TryComp<ActorComponent>(player, out var actor))
+                return;
+
+            TryComp<ShipyardLuaConsoleComponent>(shipyardConsoleUid, out var lua);
+            _purchases.Add(new PendingPurchase(shipyardConsoleUid, args, actor.PlayerSession, targetId,
+                station, vessel, lua?.SelectedDockPort, cash));
+            ConsolePopup(player, Loc.GetString("shipyard-console-preparing"));
             return;
         }
 
-        var shuttleUid = shuttleUidOut.Value;
-        // SCM-start
-        if (!HasComp<ShuttleComponent>(shuttleUid))
+        _prototypeManager.TryIndex<GameMapPrototype>(vessel.ID, out var stationProto);
+        if (order.Card != targetId || station != order.Station || vessel.ShuttlePath != order.Path
+            || cash != order.Cash || stationProto != null && !stationProto.Stations.ContainsKey(vessel.ID)
+            || vessel.Price != order.Price || !HasComp<ShuttleComponent>(order.Grid))
         {
-            CancelPurchase();
             ConsolePopup(player, Loc.GetString("shipyard-console-denied"));
             PlayDenySound(player, shipyardConsoleUid, component);
             return;
         }
+
+        // Clients should see the completed ship at its destination, never a partial grid on the loading map.
+        bool published;
+        using (_shipyardProfiler.Group("Shipyard: publish"))
+            published = order.Loading?.PublishForTransfer() == true;
+
+        var purchase = new ShipBoughtEvent(order.RepairSnapshotPrepared);
+        if (!published
+            || !TryDockLoadedShuttle(shipyardConsoleUid, station, order.Path, order.Grid, order.Dock, out var shuttleUidOut, purchase)
+            || Transform(shuttleUidOut.Value).MapUid == order.Map || !HasComp<ShuttleComponent>(shuttleUidOut))
+        {
+            ConsolePopup(player, Loc.GetString("shipyard-console-denied"));
+            PlayDenySound(player, shipyardConsoleUid, component);
+            return;
+        }
+        var shuttleUid = shuttleUidOut.Value;
         // SCM-end
 
         if (TryComp<ShipyardListingComponent>(shipyardConsoleUid, out var listingComp) && listingComp.Hullmods.Count > 0)
@@ -222,21 +264,19 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         {
             // Loading and docking raise events that can change the voucher.
             if (!CheckVoucher(voucher))
-            {
-                CancelPurchase();
                 return;
-            }
 
             voucher.NextBuyAt = _timing.CurTime + voucher.Cooldown;
             voucher.RedemptionsLeft--;
         }
-        else if (!TryPayWithCashAndBank(shipyardConsoleUid, player, bank, vessel.Price, out paidCash))
+        else if (Math.Min(GetConsoleCash(shipyardConsoleUid), vessel.Price) != order.Cash
+                 || !TryPayWithCashAndBank(shipyardConsoleUid, player, bank, vessel.Price, out paidCash))
         {
-            CancelPurchase();
             ConsolePopup(player, Loc.GetString("cargo-console-insufficient-funds", ("cost", vessel.Price)));
             PlayDenySound(player, shipyardConsoleUid, component);
             return;
         }
+        order.Paid = true;
         // SCM-end
 
         EnsureComp<ShipyardOriginComponent>(shuttleUid).Group = vessel.Group; // SCM: faction-locked consoles
@@ -255,7 +295,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
 
         EntityUid? shuttleStation = null;
         // setting up any stations if we have a matching game map prototype to allow late joins directly onto the vessel
-        if (_prototypeManager.TryIndex<GameMapPrototype>(vessel.ID, out var stationProto))
+        if (stationProto != null) // SCM
         {
             List<EntityUid> gridUids = new()
             {
@@ -356,14 +396,20 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
                 _records.CreateGeneralRecord(shuttleStation.Value, targetId, profile.Name, profile.Age, profile.Species, profile.Gender, $"Captain", fingerprintComponent!.Fingerprint, dnaComponent!.DNA, profile, stationRec!);
             }
         }
-        _records.Synchronize(shuttleStation!.Value);
+        // SCM-start
+        if (shuttleStation is { } shipStation)
+            _records.Synchronize(shipStation);
+        // SCM-end
         if (HasComp<StationRecordsComponent>(station)) // SCM
             _records.Synchronize(station);
 
         EntityManager.AddComponents(shuttleUid, vessel.AddComponents);
 
         // Add ship access control
-        AddShipAccessToEntities(shuttleUid);
+        // SCM-start
+        using (_shipyardProfiler.Group("Shipyard: access"))
+            AddShipAccessToEntities(shuttleUid);
+        // SCM-end
 
         // Ensure cleanup on ship sale
         EnsureComp<LinkedLifecycleGridParentComponent>(shuttleUid);
@@ -376,9 +422,14 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         var sellValue = 0;
         if (!voucherUsed)
         {
-            // Get the price of the ship
-            if (TryComp<ShuttleDeedComponent>(targetId, out var deed))
-                sellValue = (int)_pricing.AppraiseGrid((EntityUid)(deed?.ShuttleUid!), LacksPreserveOnSaleComp);
+            // SCM-start
+            // Only the post-modification appraisal is used for resale.
+            if (TryComp<ShuttleDeedComponent>(targetId, out var deed) && deed.ShuttleUid is { } owned)
+            {
+                using (_shipyardProfiler.Group("Shipyard: resale"))
+                    sellValue = (int)_pricing.AppraiseGrid(owned, LacksPreserveOnSaleComp);
+            }
+            // SCM-end
 
             // Adjust for taxes
             sellValue = CalculateShipResaleValue((shipyardConsoleUid, component), sellValue);
@@ -432,15 +483,12 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
 
         var purchaseEv = new ShipyardShuttlePurchaseEvent(shuttleUid, player); // Mono: half of this shit could be an event.
         RaiseLocalEvent(purchaseEv);
-        RefreshState(shipyardConsoleUid, bank.Balance, true, name, sellValue, targetId, (ShipyardConsoleUiKey)args.UiKey, voucherUsed);
+        // SCM-start
+        using (_shipyardProfiler.Group("Shipyard: refresh"))
+            RefreshState(shipyardConsoleUid, bank.Balance, true, name, sellValue, targetId, (ShipyardConsoleUiKey)args.UiKey, voucherUsed);
+        // SCM-end
 
         // SCM-start
-        void CancelPurchase()
-        {
-            _docking.UndockDocks(shuttleUid);
-            Del(shuttleUid);
-        }
-
         bool CheckVoucher(ShipyardVoucherComponent voucher)
         {
             if (voucher.RedemptionsLeft <= 0)
@@ -740,6 +788,18 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
     {
         if (!component.Initialized)
             return;
+
+        // SCM-start
+        if (args is EntRemovedFromContainerMessage && _purchases.Count > 0)
+        {
+            foreach (var order in _purchases)
+            {
+                if (order.Console == uid && (args.Container.ID == component.TargetIdSlot.ID
+                    || order.Cash > 0 && IsConsoleCashSlot(uid, args.Container.ID)))
+                    order.Cancelled = true;
+            }
+        }
+        // SCM-end
 
         if (args.Container.ID != component.TargetIdSlot.ID
             && !IsConsoleCashSlot(uid, args.Container.ID)) // SCM: cash in or out updates the shown cash

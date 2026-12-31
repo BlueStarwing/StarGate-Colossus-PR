@@ -32,8 +32,14 @@ public sealed partial class ToolComponent : Component
 /// Attempt event called *before* any do afters to see if the tool usage should succeed or not.
 /// Raised on both the tool and then target.
 /// </summary>
-public sealed class ToolUseAttemptEvent(EntityUid user, float fuel, EntityUid tool, IEnumerable<ProtoId<ToolQualityPrototype>> qualities) : CancellableEntityEventArgs // Frontier: added tool, qualities
+// SCM-start
+public sealed class ToolUseAttemptEvent(EntityUid user, float fuel, EntityUid tool, IEnumerable<ProtoId<ToolQualityPrototype>> qualities) : EntityEventArgs, ICancellableEvent // Frontier: added tool, qualities
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     public EntityUid User { get; } = user;
     public float Fuel = fuel;
     public EntityUid Tool { get; } = tool; // Frontier: the tool being used

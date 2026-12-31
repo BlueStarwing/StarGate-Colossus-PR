@@ -29,6 +29,7 @@ namespace Content.Server.Atmos.EntitySystems
 
         private int _currentRunAtmosphereIndex;
         private bool _simulationPaused;
+        private readonly List<TileAtmosphere> _closingTiles = new(); // SCM
 
         private TileAtmosphere GetOrNewTile(EntityUid owner, GridAtmosphereComponent atmosphere, Vector2i index, bool invalidateNew = true)
         {
@@ -75,12 +76,46 @@ namespace Content.Server.Atmos.EntitySystems
 
                     // Update tile.IsSpace and tile.MapAtmosphere, and tile.AirtightData.
                     UpdateTileData(ent, mapAtmos, tile);
+                    // SCM-start
+                    if (NeedsVolumeShunt(tile))
+                        _closingTiles.Add(tile);
+                    // SCM-end
                 }
-                atmosphere.InvalidatedCoords.Clear();
 
-                if (_simulationStopwatch.Elapsed.TotalMilliseconds >= AtmosMaxProcessTime)
-                    return false;
+                atmosphere.InvalidatedCoords.Clear();
             }
+            // SCM-start
+            else if (atmosphere.PendingRevalidationSeals is { Count: > 0 } pending)
+            {
+                // A door can close after the data pass. Displace its air before the
+                // adjacency pass removes the old outlets, even if a neighbour runs first.
+                // Keep the new invalidations queued for the next full revalidation.
+                foreach (var indices in pending)
+                {
+                    if (!atmosphere.Tiles.TryGetValue(indices, out var tile) || tile.MapAtmosphere || tile.Air == null)
+                        continue;
+
+                    var data = GetAirtightData(uid, grid, indices);
+                    if (data is not { BlockedDirections: AtmosDirection.All, NoAirWhenBlocked: true })
+                        continue;
+
+                    SetAirtightData(atmosphere, tile, data);
+                    _closingTiles.Add(tile);
+                }
+                pending.Clear();
+            }
+
+            // Read all new seals before removing either end of the old air links.
+            foreach (var closing in _closingTiles)
+            {
+                if (closing.Air != null)
+                    ShuntTileVolume(closing);
+            }
+            _closingTiles.Clear();
+
+            if (!atmosphere.ProcessingPaused && _simulationStopwatch.Elapsed.TotalMilliseconds >= AtmosMaxProcessTime)
+                return false;
+            // SCM-end
 
             var number = 0;
             while (atmosphere.CurrentRunInvalidatedTiles.TryDequeue(out var tile))
@@ -159,6 +194,7 @@ namespace Content.Server.Atmos.EntitySystems
                 {
                     RemoveActiveTile(atmos, tile);
                     SCMUnlinkTile(tile); // SCM: WOLFGATE(ShipRepair) WgUnlinkTile, planets trim bare ground tiles in bulk
+                    atmos.MapTiles.Remove(tile); // SCM
                     atmos.Tiles.Remove(tile.GridIndices);
                 }
             }
@@ -281,17 +317,13 @@ namespace Content.Server.Atmos.EntitySystems
             var data = tile.AirtightData;
             var fullyBlocked = data.BlockedDirections == AtmosDirection.All;
 
-            if (fullyBlocked && data.NoAirWhenBlocked)
-            {
-                if (tile.Air == null)
-                    return;
-
-                ShuntTileVolume(tile); // SCM
+            // SCM-start
+            if (tile.Air != null || (fullyBlocked && data.NoAirWhenBlocked))
                 return;
-            }
 
-            if (tile.Air != null)
+            if (fullyBlocked && data.FixVacuum && TryInitializeClosedPlanetDoor(ent, tile, volume))
                 return;
+            // SCM-end
 
             tile.Air = new GasMixture(volume){Temperature = Atmospherics.T20C};
 
@@ -307,6 +339,11 @@ namespace Content.Server.Atmos.EntitySystems
         {
 
             queue.Clear();
+            // SCM-start
+            if (tiles.Count == 0)
+                return;
+            // SCM-end
+
             queue.EnsureCapacity(tiles.Count);
             foreach (var tile in tiles)
             {
@@ -372,6 +409,11 @@ namespace Content.Server.Atmos.EntitySystems
             if (!gridAtmosphere.ProcessingPaused)
             {
                 gridAtmosphere.CurrentRunExcitedGroups.Clear();
+                // SCM-start
+                if (gridAtmosphere.ExcitedGroups.Count == 0)
+                    return true;
+                // SCM-end
+
                 gridAtmosphere.CurrentRunExcitedGroups.EnsureCapacity(gridAtmosphere.ExcitedGroups.Count);
                 foreach (var group in gridAtmosphere.ExcitedGroups)
                 {
@@ -504,16 +546,18 @@ namespace Content.Server.Atmos.EntitySystems
             if (!atmosphere.ProcessingPaused)
             {
                 atmosphere.DeltaPressureCursor = 0;
-                atmosphere.DeltaPressureDamageResults.Clear();
+                // SCM-start
+                if (!atmosphere.DeltaPressureDamageResults.IsEmpty)
+                    atmosphere.DeltaPressureDamageResults.Clear();
+                // SCM-end
             }
 
-            var remaining = count - atmosphere.DeltaPressureCursor;
-            var batchSize = Math.Max(50, DeltaPressureParallelProcessPerIteration);
-            var toProcess = Math.Min(batchSize, remaining);
+            var batchSize = Math.Max(50, DeltaPressureParallelProcessPerIteration); // SCM
 
             var timeCheck1 = 0;
             while (atmosphere.DeltaPressureCursor < count)
             {
+                var toProcess = Math.Min(batchSize, count - atmosphere.DeltaPressureCursor); // SCM
                 var job = new DeltaPressureParallelJob(this,
                     atmosphere,
                     atmosphere.DeltaPressureCursor,
@@ -681,8 +725,6 @@ namespace Content.Server.Atmos.EntitySystems
                 // We subtract it so it takes lost time into account.
                 atmosphere.Timer -= AtmosTime;
 
-                var map = new Entity<MapAtmosphereComponent?>(xform.MapUid.Value, _mapAtmosQuery.CompOrNull(xform.MapUid.Value));
-
                 switch (atmosphere.State)
                 {
                     case AtmosphereProcessingState.Revalidate:
@@ -790,6 +832,7 @@ namespace Content.Server.Atmos.EntitySystems
                         atmosphere.State = AtmosphereProcessingState.AtmosDevices;
                         continue;
                     case AtmosphereProcessingState.AtmosDevices:
+                        var map = new Entity<MapAtmosphereComponent?>(xform.MapUid.Value, _mapAtmosQuery.CompOrNull(xform.MapUid.Value)); // SCM
                         if (!ProcessAtmosDevices(ent, map))
                         {
                             atmosphere.ProcessingPaused = true;

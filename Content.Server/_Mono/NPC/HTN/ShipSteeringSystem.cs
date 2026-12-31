@@ -432,9 +432,14 @@ public sealed partial class ShipSteeringSystem : EntitySystem
 
             var otherXform = Transform(ent);
             _gridQuery.TryComp(ent, out var obsGrid);
-            var aabb = _physics.GetWorldAABB(ent, body: obstacleBody, xform: otherXform);
-            var obsPos = aabb.Center;
-            var obsRadius = (obsGrid?.LocalAABB ?? aabb).Size.Length() * 0.5f;
+            // SCM-start
+            // The grid's tile bounds exclude empty space between a displaced hull and its origin.
+            var aabb = obsGrid?.LocalAABB ?? _physics.GetWorldAABB(ent, body: obstacleBody, xform: otherXform);
+            var obsPos = obsGrid == null
+                ? aabb.Center
+                : Vector2.Transform(aabb.Center, _transform.GetWorldMatrix(otherXform));
+            var obsRadius = aabb.Size.Length() * 0.5f;
+            // SCM-end
 
             var threat = 0f;
             if (isGrid)

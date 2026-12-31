@@ -154,7 +154,7 @@ public sealed partial class FishingSystem : SharedFishingSystem
     protected override void ThrowFishReward(EntProtoId fishId, EntityUid fishSpot, EntityUid target)
     {
         var position = Transform(fishSpot).Coordinates;
-        var fish = Spawn(fishId, position);
+        var fish = SpawnAttachedTo(fishId, position); // SCM
         // Throw da fish back to the player because it looks funny
         var direction = Xform.GetWorldPosition(target) - Xform.GetWorldPosition(fish);
         var length = direction.Length();

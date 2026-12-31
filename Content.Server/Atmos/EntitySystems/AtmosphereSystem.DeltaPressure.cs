@@ -21,14 +21,6 @@ public sealed partial class AtmosphereSystem
     /// </summary>
     public const int DeltaPressurePreAllocateLength = 1000;
 
-    // SCM-start
-    [System.Runtime.CompilerServices.InlineArray(Atmospherics.Directions)]
-    private struct DeltaPressureTileBuffer
-    {
-        private TileAtmosphere? _element0;
-    }
-    // SCM-end
-
     /// <summary>
     /// Processes a singular entity, determining the pressures it's experiencing and applying damage based on that.
     /// </summary>
@@ -39,124 +31,34 @@ public sealed partial class AtmosphereSystem
         if (ent.Comp.RandomDamageChance < 1f && !_random.Prob(ent.Comp.RandomDamageChance)) // SCM
             return;
 
-        /*
-         To make our comparisons a little bit faster, we take advantage of SIMD-accelerated methods
-         in the NumericsHelpers class.
-
-         This involves loading our values into a span in the form of opposing pairs,
-         so simple vector operations like min/max/abs can be performed on them.
-         */
-
         // SCM-start
-        var tileBuffer = new DeltaPressureTileBuffer();
-        Span<TileAtmosphere?> tiles = tileBuffer;
-        // SCM-end
-        for (var i = 0; i < Atmospherics.Directions; i++)
-        {
-            var direction = (AtmosDirection)(1 << i);
-            var offset = ent.Comp.CurrentPosition.Offset(direction);
-            tiles[i] = gridAtmosComp.Tiles.GetValueOrDefault(offset);
-        }
-
+        // Keep the existing direction order, missing-air sentinel and arithmetic.
+        // Four pressures and two comparisons do not need separate arrays for each operand.
         Span<float> pressures = stackalloc float[Atmospherics.Directions];
-
-        GetBulkTileAtmospherePressures(tiles, pressures);
-
-        Span<float> opposingGroupA = stackalloc float[DeltaPressurePairCount];
-        Span<float> opposingGroupB = stackalloc float[DeltaPressurePairCount];
-        Span<float> opposingGroupMax = stackalloc float[DeltaPressurePairCount];
-
-        // Directions are always in pairs: the number of directions is always even
-        // (we must consider the future where Multi-Z is real)
-        // Load values into opposing pairs.
-        for (var i = 0; i < DeltaPressurePairCount; i++)
+        for (var i = 0; i < pressures.Length; i++)
         {
-            opposingGroupA[i] = pressures[i];
-            opposingGroupB[i] = pressures[i + DeltaPressurePairCount];
+            var offset = ent.Comp.CurrentPosition.Offset((AtmosDirection) (1 << i));
+            var air = gridAtmosComp.Tiles.GetValueOrDefault(offset)?.Air;
+            pressures[i] = air == null
+                ? float.Epsilon
+                : air.TotalMoles * Atmospherics.R * air.Temperature / air.Volume;
         }
-
-        // TODO ATMOS: Needs to be changed to batch operations so that more operations can actually be done in parallel.
-
-        // Need to determine max pressure in opposing directions for absolute pressure calcs.
-        NumericsHelpers.Max(opposingGroupA, opposingGroupB, opposingGroupMax);
-
-        // Calculate pressure differences between opposing directions.
-        NumericsHelpers.Sub(opposingGroupA, opposingGroupB);
-        NumericsHelpers.Abs(opposingGroupA);
 
         var maxPressure = 0f;
         var maxDelta = 0f;
         for (var i = 0; i < DeltaPressurePairCount; i++)
         {
-            maxPressure = MathF.Max(maxPressure, opposingGroupMax[i]);
-            maxDelta = MathF.Max(maxDelta, opposingGroupA[i]);
+            var a = pressures[i];
+            var b = pressures[i + DeltaPressurePairCount];
+            maxPressure = MathF.Max(maxPressure, MathF.Max(a, b));
+            maxDelta = MathF.Max(maxDelta, MathF.Abs(a - b));
         }
+        // SCM-end
 
         EnqueueDeltaPressureDamage(ent,
             gridAtmosComp,
             maxPressure,
             maxDelta);
-    }
-
-    /// <summary>
-    /// A DeltaPressure helper method that retrieves the pressures of all gas mixtures
-    /// in the given array of <see cref="TileAtmosphere"/>s, and stores the results in the
-    /// provided <paramref name="pressures"/> span.
-    /// The tiles array length is limited to Atmosphereics.Directions.
-    /// </summary>
-    /// <param name="tiles">The tiles array to find the pressures of.</param>
-    /// <param name="pressures">The span to store the pressures to - this should be the same length
-    /// as the tile array.</param>
-    /// <remarks>This is for internal use of the DeltaPressure system -
-    /// it may not be a good idea to use this generically.</remarks>
-    private static void GetBulkTileAtmospherePressures(Span<TileAtmosphere?> tiles, Span<float> pressures) // SCM
-    {
-        #if DEBUG
-        // Just in case someone tries to use this method incorrectly.
-        if (tiles.Length != pressures.Length || tiles.Length != Atmospherics.Directions)
-            throw new ArgumentException("Length of arrays must be the same and of Atmospherics.Directions length.");
-        #endif
-
-        // This hardcoded direction limit is stopping goobers from
-        // overflowing the stack with massive arrays.
-        // If this method is pulled into a more generic place,
-        // it should be replaced with method params.
-        Span<float> mixtVol = stackalloc float[Atmospherics.Directions];
-        Span<float> mixtTemp = stackalloc float[Atmospherics.Directions];
-        Span<float> mixtMoles = stackalloc float[Atmospherics.Directions];
-        Span<float> atmosR = stackalloc float[Atmospherics.Directions];
-
-        for (var i = 0; i < tiles.Length; i++)
-        {
-            if (tiles[i] is not { Air: { } mixture })
-            {
-                pressures[i] = 0f;
-
-                // To prevent any NaN/Div/0 errors, we just bite the bullet
-                // and set everything to the lowest possible value.
-                mixtVol[i] = 1;
-                mixtTemp[i] = 1;
-                mixtMoles[i] = float.Epsilon;
-                atmosR[i] = 1;
-                continue;
-            }
-
-            mixtVol[i] = mixture.Volume;
-            mixtTemp[i] = mixture.Temperature;
-            mixtMoles[i] = mixture.TotalMoles;
-            atmosR[i] = Atmospherics.R;
-        }
-
-        /*
-         Retrieval of single tile pressures requires calling a get method for each tile,
-         which does a bunch of scalar operations.
-
-         So we go ahead and batch-retrieve the pressures of all tiles
-         and process them in bulk.
-         */
-        NumericsHelpers.Multiply(mixtMoles, atmosR);
-        NumericsHelpers.Multiply(mixtMoles, mixtTemp);
-        NumericsHelpers.Divide(mixtMoles, mixtVol, pressures);
     }
 
     /// <summary>

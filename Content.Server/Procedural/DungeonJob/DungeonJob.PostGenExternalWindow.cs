@@ -136,7 +136,7 @@ public sealed partial class DungeonJob
             var gridPos = _maps.GridTileToLocal(_gridUid, _grid, tile.Item1);
 
             index += spawnEntry.Entries.Count;
-            _entManager.SpawnEntities(gridPos, EntitySpawnCollection.GetSpawns(spawnEntry.Entries, random));
+            _entManager.SpawnEntitiesAttachedTo(gridPos, EntitySpawnCollection.GetSpawns(spawnEntry.Entries, random)); // SCM
             await SuspendDungeon();
 
             if (!ValidateResume())

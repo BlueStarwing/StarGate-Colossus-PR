@@ -86,7 +86,7 @@ public sealed partial class VehicleSeatsComponent : Component
 }
 
 // SCM-start
-// Сервер задаёт курс и тягу. Движение и столкновения обрабатывает обычный контроллер машины.
+// Сервер задаёт мировой курс носа. В полёте модуль тяги задаёт долю предельной скорости, знак - направление.
 [RegisterComponent]
 public sealed partial class VehicleAutopilotComponent : Component
 {

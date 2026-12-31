@@ -87,7 +87,7 @@ public sealed partial class ShuttleCameraSystem : EntitySystem
         else
         {
             feed.ReturnTo = eye.Target;
-            var marker = Spawn("SCMShuttleCamera", destination);
+            var marker = SpawnAttachedTo("SCMShuttleCamera", destination); // SCM
             feed.Camera = marker;
             // SetTarget owns the session's view subscription.
             _eyes.SetTarget(user, marker, eye);

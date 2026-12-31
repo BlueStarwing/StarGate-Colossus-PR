@@ -1,4 +1,19 @@
 using System.Linq;
+// SCM-start
+using Content.Server._SCM.Economy;
+using Content.Server.Station.Systems;
+using Content.Shared._Mono.ShipRepair.Components;
+using Content.Shared._Mono.Ships.Components;
+using Content.Shared._NF.Bank.Components;
+using Content.Shared._NF.Shipyard;
+using Content.Shared._NF.Shipyard.Components;
+using Content.Shared._NF.Shipyard.Events;
+using Content.Shared.Containers.ItemSlots;
+using Content.Shared.Power.EntitySystems;
+using Content.Shared.Stacks;
+using Content.Shared.Station.Components;
+using Robust.Shared.Maths;
+// SCM-end
 using Content.Server.Cargo.Systems;
 using Content.Shared._NF.Shipyard.Prototypes;
 using Robust.Server.GameObjects;
@@ -13,6 +28,149 @@ namespace Content.IntegrationTests.Tests._NF;
 [TestFixture]
 public sealed class ShipyardTest
 {
+    // SCM-start
+    [Test]
+    public async Task QueuedPurchaseRejectsChangedCardAndChargesOnceOnRetry()
+    {
+        const string vessel = "Abbie";
+        const string idSlot = "ShipyardConsole-targetId";
+        const ShipyardConsoleUiKey key = ShipyardConsoleUiKey.Syndicate;
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var em = server.EntMan;
+        var home = await pair.CreateTestMap();
+        var grid = home.Grid.Owner;
+        var maps = server.System<SharedMapSystem>();
+        var ui = server.System<SharedUserInterfaceSystem>();
+        var slots = server.System<ItemSlotsSystem>();
+        var cash = server.System<ConsoleCashSystem>();
+        var price = server.ResolveDependency<IPrototypeManager>().Index<VesselPrototype>(vessel).Price;
+        var funds = 2 * price + 7;
+        EntityUid actor = default, console = default, first = default, second = default, abandoned = default;
+        MapId[] initialMaps = [];
+        var vessels = 0;
+
+        async Task WaitFor(Func<bool> done)
+        {
+            for (var i = 0; i < 2048; i++)
+            {
+                await pair.RunTicksSync(1);
+                if (done())
+                    return;
+            }
+            Assert.Fail("Timed out waiting for the shipyard.");
+        }
+
+        void Order() => ui.RaiseUiMessage(console, key, new ShipyardConsolePurchaseMessage(vessel)
+            { Actor = actor, UiKey = key, Entity = em.GetNetEntity(console) });
+
+        try
+        {
+            await server.WaitAssertion(() =>
+            {
+                for (var y = 1; y <= 4; y++)
+                    maps.SetTile(grid, home.Grid.Comp, new Vector2i(0, y), home.Tile.Tile);
+                var station = em.Spawn(null, MapCoordinates.Nullspace);
+                em.EnsureComponent<StationDataComponent>(station);
+                server.System<StationSystem>().AddGridToStation(station, grid);
+                var power = server.System<SharedPowerReceiverSystem>();
+                var dock = em.SpawnAttachedTo("AirlockShuttle", new EntityCoordinates(grid, 0.5f, 0.5f));
+                power.SetNeedsPower(dock, false);
+                var pos = new EntityCoordinates(grid, 0.5f, 3.5f);
+                actor = em.SpawnAttachedTo("MobHuman", pos);
+                em.EnsureComponent<BankAccountComponent>(actor);
+                server.PlayerMan.SetAttachedEntity(pair.Player!, actor);
+                console = em.SpawnAttachedTo("ComputerShipyardSyndicate", new EntityCoordinates(grid, 0.5f, 2.5f));
+                power.SetNeedsPower(console, false);
+                first = em.SpawnAttachedTo("PassengerIDCard", pos);
+                second = em.SpawnAttachedTo("PassengerIDCard", pos);
+                var money = em.SpawnAttachedTo("SpaceCash", pos);
+                server.System<SharedStackSystem>().SetCount(money, funds);
+                Assert.That(slots.TryInsert(console, idSlot, first, null));
+                Assert.That(slots.TryInsert(console, "cash_slot", money, null));
+            });
+            await pair.RunTicksSync(3);
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(ui.TryOpenUi(console, key, actor));
+                initialMaps = maps.GetAllMapIds().ToArray();
+                vessels = em.Count<VesselComponent>();
+                Order();
+                Assert.That(cash.GetCash(console), Is.EqualTo(funds));
+            });
+
+            await WaitFor(() =>
+            {
+                var grids = em.AllEntityQueryEnumerator<MapGridComponent, TransformComponent>();
+                while (grids.MoveNext(out var uid, out _, out var xform))
+                {
+                    if (xform.MapID == MapId.Nullspace || initialMaps.Contains(xform.MapID) || !maps.IsPaused(xform.MapID))
+                        continue;
+                    abandoned = uid;
+                    return true;
+                }
+                return false;
+            });
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(slots.TryEject(console, idSlot, null, out _));
+                Assert.That(slots.TryInsert(console, idSlot, second, null));
+            });
+            await WaitFor(() => !em.EntityExists(abandoned) &&
+                maps.GetAllMapIds().Count == initialMaps.Length);
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(em.HasComponent<ShuttleDeedComponent>(first), Is.False);
+                Assert.That(em.HasComponent<ShuttleDeedComponent>(second), Is.False);
+                Assert.That(em.Count<VesselComponent>(), Is.EqualTo(vessels));
+                Assert.That(cash.GetCash(console), Is.EqualTo(funds));
+                Assert.That(ui.IsUiOpen(console, key, actor));
+                Order();
+                Order();
+            });
+            // Capture a repair chunk while the unpaid ship is still hidden. Delivery should reuse it.
+            ShipRepairChunk prepared = null;
+            await WaitFor(() =>
+            {
+                if (em.HasComponent<ShuttleDeedComponent>(second))
+                    return maps.GetAllMapIds().Count == initialMaps.Length;
+
+                var snapshots = em.AllEntityQueryEnumerator<ShipRepairDataComponent, TransformComponent>();
+                while (snapshots.MoveNext(out _, out var data, out var xform))
+                {
+                    if (initialMaps.Contains(xform.MapID) || xform.MapID == MapId.Nullspace || !maps.IsPaused(xform.MapID))
+                        continue;
+
+                    prepared ??= data.Chunks.Values.FirstOrDefault(c => c.Entities.Count > 0);
+                }
+                return false;
+            });
+            await server.WaitAssertion(() =>
+            {
+                var ship = em.GetComponent<ShuttleDeedComponent>(second).ShuttleUid!.Value;
+                Assert.That(em.GetComponent<TransformComponent>(ship).MapUid, Is.EqualTo(home.MapUid));
+                Assert.That(em.GetComponent<VesselComponent>(ship).VesselId.Id, Is.EqualTo(vessel));
+                Assert.That(em.GetComponent<ShuttleDeedComponent>(ship).ShuttleUid, Is.EqualTo(ship));
+                Assert.That(em.Count<VesselComponent>(), Is.EqualTo(vessels + 1));
+                var snapshot = em.GetComponent<ShipRepairDataComponent>(ship);
+                Assert.That(snapshot.EntityPalette, Is.Not.Empty);
+                Assert.That(prepared, Is.Not.Null);
+                Assert.That(snapshot.Chunks.Values, Does.Contain(prepared));
+                Assert.That(cash.GetCash(console), Is.EqualTo(funds - price));
+                Assert.That(maps.GetAllMapIds(), Is.EquivalentTo(initialMaps));
+                ui.CloseUi(console, key, actor);
+                server.System<Content.Server.Shuttles.Systems.DockingSystem>().UndockDocks(ship);
+            });
+            await pair.RunTicksSync(3);
+        }
+        finally
+        {
+            await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, null));
+        }
+        await pair.CleanReturnAsync();
+    }
+    // SCM-end
+
     [Test]
     public async Task CheckAllShuttleGrids()
     {

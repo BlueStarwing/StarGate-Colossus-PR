@@ -156,7 +156,7 @@ namespace Content.Server.Pointing.EntitySystems
             var mapCoordsPointed = _transform.ToMapCoordinates(coordsPointed);
             _rotateToFaceSystem.TryFaceCoordinates(player, mapCoordsPointed.Position);
 
-            var arrow = Spawn("PointingArrow", coordsPointed);
+            var arrow = SpawnAttachedTo("PointingArrow", coordsPointed); // SCM
 
             if (TryComp<PointingArrowComponent>(arrow, out var pointing))
             {

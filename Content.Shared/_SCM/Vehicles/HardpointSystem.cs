@@ -240,7 +240,7 @@ public sealed partial class HardpointSystem : EntitySystem
             if (container.ContainedEntity != null)
                 continue;
 
-            var item = Spawn(proto, coords);
+            var item = SpawnAttachedTo(proto, coords); // SCM
             if (!_container.Insert(item, container))
                 QueueDel(item);
         }
@@ -257,7 +257,7 @@ public sealed partial class HardpointSystem : EntitySystem
                     continue;
 
                 var container = _container.EnsureContainer<ContainerSlot>(holder, id);
-                var item = Spawn(proto, coords);
+                var item = SpawnAttachedTo(proto, coords);
                 if (!TryComp<HardpointItemComponent>(item, out var module) || !Fits(holder, slot, module) ||
                     !_container.Insert(item, container))
                 {

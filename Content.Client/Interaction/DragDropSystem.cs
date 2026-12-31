@@ -247,7 +247,7 @@ public sealed partial class DragDropSystem : SharedDragDropSystem
 
             // pop up drag shadow under mouse
             var mousePos = _eyeManager.PixelToMap(screenPos);
-            _dragShadow = EntityManager.SpawnEntity("dragshadow", mousePos);
+            _dragShadow = Spawn("dragshadow", mousePos); // SCM
             var dragSprite = Comp<SpriteComponent>(_dragShadow.Value);
             _sprite.CopySprite((_draggedEntity.Value, draggedSprite), (_dragShadow.Value, dragSprite));
             dragSprite.RenderOrder = EntityManager.CurrentTick.Value;

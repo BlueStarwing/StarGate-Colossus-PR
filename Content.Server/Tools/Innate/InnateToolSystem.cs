@@ -51,7 +51,7 @@ public sealed partial class InnateToolSystem : EntitySystem
 
         var toSpawn = component.ToSpawn.First();
 
-        var item = Spawn(toSpawn, spawnCoord);
+        var item = SpawnAttachedTo(toSpawn, spawnCoord); // SCM
         AddComp<UnremoveableComponent>(item);
         if (!_sharedHandsSystem.TryPickupAnyHand(uid, item, checkActionBlocker: false))
         {

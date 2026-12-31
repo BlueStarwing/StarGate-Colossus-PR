@@ -232,7 +232,7 @@ public sealed partial class SCMWaterVisualsSystem : EntitySystem
         var xform = Transform(ent);
         if (ent.Comp.Splash is not { } splash || !Exists(splash))
         {
-            splash = Spawn(WakeVisual, xform.Coordinates);
+            splash = SpawnAttachedTo(WakeVisual, xform.Coordinates); // SCM
             ent.Comp.Splash = splash;
         }
 

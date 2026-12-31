@@ -2,8 +2,14 @@ using Content.Shared.Inventory;
 
 namespace Content.Shared.Chemistry.Hypospray.Events;
 
-public abstract partial class BeforeHyposprayInjectsTargetEvent : CancellableEntityEventArgs, IInventoryRelayEvent
+// SCM-start
+public abstract partial class BeforeHyposprayInjectsTargetEvent : EntityEventArgs, ICancellableEvent, IInventoryRelayEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     public SlotFlags TargetSlots { get; } = SlotFlags.WITHOUT_POCKET;
     public EntityUid EntityUsingHypospray;
     public readonly EntityUid Hypospray;

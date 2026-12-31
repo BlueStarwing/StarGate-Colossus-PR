@@ -35,9 +35,11 @@ public sealed class ShuttleCameraTest
                 maps.SetTile(map.Grid, map.Grid.Comp, new Vector2i(0, y), map.Tile.Tile);
 
             var start = new EntityCoordinates(map.Grid, 0.5f, 0.5f);
-            var user = entities.SpawnEntity("MobHuman", start);
-            var helm = entities.SpawnEntity("ComputerShuttle", start);
-            var target = entities.SpawnEntity("Crowbar", new EntityCoordinates(map.Grid, 0.5f, 24.5f));
+            // SCM-start
+            var user = entities.SpawnAttachedTo("MobHuman", start);
+            var helm = entities.SpawnAttachedTo("ComputerShuttle", start);
+            var target = entities.SpawnAttachedTo("Crowbar", new EntityCoordinates(map.Grid, 0.5f, 24.5f));
+            // SCM-end
             var eye = entities.GetComponent<EyeComponent>(user);
             var old = eye.Target;
             var cameras = server.System<ShuttleCameraSystem>();
@@ -81,7 +83,7 @@ public sealed class ShuttleCameraTest
             EntityUid Place(int x, int y, string prototype = "WallSolid")
             {
                 Floor(x, y);
-                return entities.SpawnEntity(prototype, new EntityCoordinates(map.Grid, x + 0.5f, y + 0.5f));
+                return entities.SpawnAttachedTo(prototype, new EntityCoordinates(map.Grid, x + 0.5f, y + 0.5f)); // SCM
             }
 
             bool Hidden(int x, int y) => hull.CachedPlate(map.Grid, new Vector2i(x, y));

@@ -34,9 +34,9 @@ public sealed class GradualMapDeletionTest
             var maps = server.System<SharedMapSystem>();
             var tabletop = server.System<TabletopSystem>();
             var player = pair.Player!;
-            var user = entities.SpawnEntity("MobHuman", map.GridCoords);
+            var user = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
             server.PlayerMan.SetAttachedEntity(player, user);
-            board = entities.SpawnEntity("ChessBoard", map.GridCoords);
+            board = entities.SpawnAttachedTo("ChessBoard", map.GridCoords);
             var game = entities.GetComponent<TabletopGameComponent>(board);
             tabletop.OpenSessionFor(player, board);
             var first = tabletop.EnsureSession(game);
@@ -100,10 +100,10 @@ public sealed class GradualMapDeletionTest
             server.CfgMan.SetCVar(PerformanceCVars.MapDeletionBudgetMs, 0.001f);
             for (var i = 0; i < 200; i++)
             {
-                children.Add(entities.SpawnEntity(null, new MapCoordinates(i, 50, testMap.MapId)));
+                children.Add(entities.Spawn(null, new MapCoordinates(i, 50, testMap.MapId))); // SCM
             }
 
-            body = entities.SpawnEntity(null, testMap.GridCoords);
+            body = entities.SpawnAttachedTo(null, testMap.GridCoords); // SCM
             entities.System<SharedMindSystem>().TransferTo(player.ContentData()!.Mind!.Value, body);
 
             entities.System<GradualMapDeletionSystem>().QueueDelete(map);
@@ -159,7 +159,7 @@ public sealed class GradualMapDeletionTest
             server.CfgMan.SetCVar(PerformanceCVars.MapDeletionBudgetMs, 0.001f);
             for (var i = 0; i < 200; i++)
             {
-                children.Add(entities.SpawnEntity(null, new EntityCoordinates(grid, 0.5f, 0.5f)));
+                children.Add(entities.SpawnAttachedTo(null, new EntityCoordinates(grid, 0.5f, 0.5f))); // SCM
             }
 
             entities.System<GradualMapDeletionSystem>().QueueDelete(map);

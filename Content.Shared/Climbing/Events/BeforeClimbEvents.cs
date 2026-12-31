@@ -3,8 +3,14 @@ using Content.Shared.Climbing.Components;
 
 namespace Content.Shared.Climbing.Events;
 
-public abstract partial class BeforeClimbEvent : CancellableEntityEventArgs
+// SCM-start
+public abstract partial class BeforeClimbEvent : EntityEventArgs, ICancellableEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     public readonly EntityUid GettingPutOnTable;
     public readonly EntityUid PuttingOnTable;
     public readonly Entity<ClimbableComponent> BeingClimbedOn;

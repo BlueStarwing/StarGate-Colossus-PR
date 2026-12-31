@@ -46,9 +46,11 @@ public sealed class MibosiWeaponTest
         {
             var origin = new EntityCoordinates(map.MapUid, 10f, 10f);
             var source = origin.Offset(Vector2.UnitX * 4);
-            var oni = em.SpawnEntity("MobOni", origin);
-            var shooter = em.SpawnEntity("MobHuman", source);
-            var sword = em.SpawnEntity("WeaponMibosiKatana", origin);
+            // SCM-start
+            var oni = em.SpawnAttachedTo("MobOni", origin);
+            var shooter = em.SpawnAttachedTo("MobHuman", source);
+            var sword = em.SpawnAttachedTo("WeaponMibosiKatana", origin);
+            // SCM-end
             var grip = em.GetComponent<WieldableComponent>(sword);
             Assert.That(hands.TryPickupAnyHand(oni, sword));
             Assert.That(wield.TryWield(sword, grip, oni));
@@ -70,7 +72,7 @@ public sealed class MibosiWeaponTest
             // The first sample from seed 0 is above 0.5 and from seed 1 below 0.5.
             for (var seed = 0; seed <= 1; seed++)
             {
-                var bullet = em.SpawnEntity("Bullet9x19mmFMJ", origin.Offset(Vector2.UnitX * 0.4f));
+                var bullet = em.SpawnAttachedTo("Bullet9x19mmFMJ", origin.Offset(Vector2.UnitX * 0.4f)); // SCM
                 guns.ShootProjectile(bullet, -Vector2.UnitX, Vector2.Zero, shooter, shooter);
                 var shot = em.GetComponent<ProjectileComponent>(bullet);
                 var body = em.GetComponent<PhysicsComponent>(bullet);
@@ -88,15 +90,17 @@ public sealed class MibosiWeaponTest
                 em.DeleteEntity(bullet);
             }
 
-            var laser = em.SpawnEntity("RedLaser", source);
+            var laser = em.SpawnAttachedTo("RedLaser", source); // SCM
             random.SetSeed(1);
             guns.ShootHitscan(laser, source, -Vector2.UnitX, shooter, shooter);
             Assert.That(em.HasComponent<MibosiDeflectedComponent>(laser));
             Assert.That(em.GetComponent<DamageableComponent>(shooter).TotalDamage, Is.GreaterThan(FixedPoint2.Zero));
 
-            var first = em.SpawnEntity("MobHuman", origin.Offset(Vector2.UnitX * 2));
-            var behind = em.SpawnEntity("MobHuman", origin.Offset(-Vector2.UnitX * 2));
-            var beam = em.SpawnEntity("Coilgun18x160mm", source);
+            // SCM-start
+            var first = em.SpawnAttachedTo("MobHuman", origin.Offset(Vector2.UnitX * 2));
+            var behind = em.SpawnAttachedTo("MobHuman", origin.Offset(-Vector2.UnitX * 2));
+            var beam = em.SpawnAttachedTo("Coilgun18x160mm", source);
+            // SCM-end
             guns.ShootHitscan(beam, source, -Vector2.UnitX, shooter, shooter);
             Assert.That(em.HasComponent<MibosiDeflectedComponent>(beam));
             Assert.That(em.GetComponent<DamageableComponent>(first).TotalDamage, Is.GreaterThan(FixedPoint2.Zero));
@@ -135,20 +139,24 @@ public sealed class MibosiWeaponTest
         {
             var origin = new EntityCoordinates(map.MapUid, start);
             var target = new EntityCoordinates(map.MapUid, end);
-            var human = em.SpawnEntity("MobHuman", origin.Offset(-Vector2.UnitX));
-            var spare = em.SpawnEntity("WeaponMibosiKanabo", origin);
+            // SCM-start
+            var human = em.SpawnAttachedTo("MobHuman", origin.Offset(-Vector2.UnitX));
+            var spare = em.SpawnAttachedTo("WeaponMibosiKanabo", origin);
+            // SCM-end
             Assert.That(hands.TryPickupAnyHand(human, spare));
             Assert.That(wield.TryWield(spare, em.GetComponent<WieldableComponent>(spare), human), Is.False);
             Assert.That(actions.GetActions(human).Any(a => a.Comp.BaseEvent is MibosiDashEvent), Is.False);
 
-            oni = em.SpawnEntity("MobOni", origin);
-            near = em.SpawnEntity("MobOni", target.Offset(Vector2.UnitY * 1.5f));
-            far = em.SpawnEntity("MobOni", origin.Offset(Vector2.UnitY * 1.5f));
+            // SCM-start
+            oni = em.SpawnAttachedTo("MobOni", origin);
+            near = em.SpawnAttachedTo("MobOni", target.Offset(Vector2.UnitY * 1.5f));
+            far = em.SpawnAttachedTo("MobOni", origin.Offset(Vector2.UnitY * 1.5f));
+            // SCM-end
             // The test map is in vacuum. Barotrauma also deals blunt damage.
             foreach (var actor in new[] { oni, near, far })
                 em.EnsureComponent<PressureImmunityComponent>(actor);
 
-            var weapon = em.SpawnEntity("WeaponMibosiKanabo", origin);
+            var weapon = em.SpawnAttachedTo("WeaponMibosiKanabo", origin); // SCM
             Assert.That(hands.TryPickupAnyHand(oni, weapon));
             Assert.That(wield.TryWield(weapon, em.GetComponent<WieldableComponent>(weapon), oni));
             var (id, action) = actions.GetActions(oni).Single(a => a.Comp.BaseEvent is MibosiDashEvent);
@@ -186,15 +194,17 @@ public sealed class MibosiWeaponTest
         await server.WaitAssertion(() =>
         {
             var origin = new EntityCoordinates(map.MapUid, 10f, 10f);
-            var oni = em.SpawnEntity("MobOni", origin);
-            var weapon = em.SpawnEntity("WeaponMibosiKanabo", origin);
+            // SCM-start
+            var oni = em.SpawnAttachedTo("MobOni", origin);
+            var weapon = em.SpawnAttachedTo("WeaponMibosiKanabo", origin);
+            // SCM-end
             Assert.That(hands.TryPickupAnyHand(oni, weapon));
             Assert.That(wield.TryWield(weapon, em.GetComponent<WieldableComponent>(weapon), oni));
 
             var targets = new EntityUid[6];
             for (var i = 0; i < targets.Length; i++)
-                targets[i] = em.SpawnEntity("MobOni", origin.Offset(new Vector2(1.5f, (i - 2.5f) * 0.9f)));
-            var behind = em.SpawnEntity("MobOni", origin.Offset(-Vector2.UnitX));
+                targets[i] = em.SpawnAttachedTo("MobOni", origin.Offset(new Vector2(1.5f, (i - 2.5f) * 0.9f))); // SCM
+            var behind = em.SpawnAttachedTo("MobOni", origin.Offset(-Vector2.UnitX)); // SCM
             var (id, action) = actions.GetActions(oni).Single(a => a.Comp.BaseEvent is MibosiSweepEvent);
             var sweep = (MibosiSweepEvent) action.BaseEvent;
             sweep.Target = origin.Offset(Vector2.UnitX * 2);

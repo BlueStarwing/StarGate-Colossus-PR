@@ -5,8 +5,14 @@ namespace Content.Shared.Medical;
 [ByRefEvent]
 public readonly record struct TargetDefibrillatedEvent(EntityUid User, Entity<DefibrillatorComponent> Defibrillator);
 
-public abstract class BeforeDefibrillatorZapsEvent : CancellableEntityEventArgs, IInventoryRelayEvent
+// SCM-start
+public abstract class BeforeDefibrillatorZapsEvent : EntityEventArgs, ICancellableEvent, IInventoryRelayEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     public SlotFlags TargetSlots { get; } = SlotFlags.WITHOUT_POCKET;
     public EntityUid EntityUsingDefib;
     public readonly EntityUid Defib;

@@ -7,8 +7,12 @@ namespace Content.Shared.Interaction
     ///     Raised when an entity is interacted with that is out of the user entity's range of direct use.
     /// </summary>
     [PublicAPI]
-    public sealed class RangedInteractEvent : HandledEntityEventArgs
+    // SCM-start
+    public sealed class RangedInteractEvent : EntityEventArgs, IHandleableEvent
     {
+        public bool Handled { get; set; }
+        // SCM-end
+
         /// <summary>
         ///     Entity that triggered the interaction.
         /// </summary>

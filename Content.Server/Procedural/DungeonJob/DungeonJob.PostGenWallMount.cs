@@ -51,7 +51,7 @@ public sealed partial class DungeonJob
                 continue; // Frontier: error handling
             var protoNames = EntitySpawnCollection.GetSpawns(_prototype.Index(spawnProto).Entries, random);
 
-            _entManager.SpawnEntities(gridPos, protoNames);
+            _entManager.SpawnEntitiesAttachedTo(gridPos, protoNames); // SCM
             count += protoNames.Count;
 
             if (count > 20)

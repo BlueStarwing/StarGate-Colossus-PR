@@ -49,7 +49,7 @@ public sealed class AdminOverwatchRoutingTest
             await server.WaitPost(() =>
             {
                 previous = session.AttachedEntity;
-                member = server.EntMan.SpawnEntity("MobHuman", MapCoordinates.Nullspace);
+                member = server.EntMan.Spawn("MobHuman", MapCoordinates.Nullspace); // SCM
                 server.EntMan.EnsureComponent<CompanyComponent>(member.Value).CompanyName = "MMC";
                 server.PlayerMan.SetAttachedEntity(session, member);
                 var overwatch = server.System<AdminOverwatchAnnouncementSystem>();

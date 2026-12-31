@@ -50,7 +50,7 @@ public sealed partial class DungeonJob
 
             var protos = EntitySpawnCollection.GetSpawns(gen.Contents, random);
             var coords = _maps.ToCenterCoordinates(_gridUid, tile, _grid);
-            _entManager.SpawnEntities(coords, protos);
+            _entManager.SpawnEntitiesAttachedTo(coords, protos); // SCM
             await SuspendIfOutOfTime();
 
             if (!ValidateResume())

@@ -46,6 +46,7 @@ public sealed partial class RadarBlipSystem : EntitySystem
     private readonly Dictionary<BlipConfig, ushort> _paletteIndex = new();
     private readonly List<Vector2> _tempSourcePositions = new(); // SCM
     // SCM-start
+    private EntityQuery<PhysicsComponent> _blipBodies;
     private EntityQuery<TargetSeekingComponent> _seeking;
     private EntityQuery<TargetGuidedComponent> _guided;
     // SCM-end
@@ -53,6 +54,7 @@ public sealed partial class RadarBlipSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+        _blipBodies = GetEntityQuery<PhysicsComponent>(); // SCM
         _seeking = GetEntityQuery<TargetSeekingComponent>(); // SCM
         _guided = GetEntityQuery<TargetGuidedComponent>(); // SCM
         SubscribeNetworkEvent<RequestBlipsEvent>(OnBlipsRequested);
@@ -168,12 +170,20 @@ public sealed partial class RadarBlipSystem : EntitySystem
         var radarGrid = radarXform.GridUid;
         var radarMapId = radarXform.MapID;
 
-        var blipQuery = EntityQueryEnumerator<RadarBlipComponent, TransformComponent, PhysicsComponent>();
-
-        while (blipQuery.MoveNext(out var blipUid, out var blip, out var blipXform, out var blipPhysics))
+        // SCM-start
+        var blipQuery = AllEntityQuery<RadarBlipComponent>();
+        while (blipQuery.MoveNext(out var blipUid, out var blip))
         {
-            // SCM-start: cheap field checks go before the world position lookup, which is done once instead of twice
-            if (!blip.Enabled || blipXform.MapID != radarMapId)
+            if (!blip.Enabled)
+                continue;
+
+            // Reuse the mandatory components across requests, even when the parent changes maps.
+            ref var source = ref blip.Source;
+            if (source.Owner != blipUid)
+                source = (blipUid, MetaData(blipUid), Transform(blipUid));
+
+            var blipXform = source.Comp2;
+            if (source.Comp1.EntityPaused || blipXform.MapID != radarMapId)
                 continue;
 
             var blipGrid = blipXform.GridUid;
@@ -184,14 +194,19 @@ public sealed partial class RadarBlipSystem : EntitySystem
                 continue; // don't show this blip
 
             var onMap = blipXform.ParentUid == blipXform.MapUid;
-            var blipWorldPos = onMap ? blipXform.LocalPosition : _xform.GetWorldPosition(blipXform);
+            var (blipWorldPos, rotation) = onMap
+                ? (blipXform.LocalPosition, blipXform.LocalRotation)
+                : _xform.GetWorldPositionRotation(blipXform);
             if (!NearAnySources(blipWorldPos, _tempSourcePositions, blip.MaxDistance))
                 continue;
 
             if (blipGrid == null && _veilFields.Count > 0 && IsInNebulaVeil(blipWorldPos)) // Lua: a veil nebula hides what flies inside it
                 continue;
 
-            var netBlipUid = GetNetEntity(blipUid);
+            if (!_blipBodies.TryComp(blipUid, out var blipPhysics))
+                continue;
+
+            var netBlipUid = GetNetEntity(blipUid, source.Comp1);
             if (_seeking.TryComp(blipUid, out var seeker) && seeker.ArcLines)
                 _tempMissileCache.Add(new(netBlipUid, (float)(seeker.MaxSpeed * 0.2), MathHelper.DegreesToRadians(seeker.ScanArc)));
             if (_guided.TryComp(blipUid, out var guided) && guided.RadarLines)
@@ -205,9 +220,13 @@ public sealed partial class RadarBlipSystem : EntitySystem
                     blipPhysics.LinearVelocity, blipXform.LocalRotation, GetOrAddConfig(blip.Config), null));
                 continue;
             }
-            // SCM-end
 
-            var blipVelocity = _physics.GetMapLinearVelocity(blipUid, blipPhysics, blipXform);
+            // For a fixed direct child of a ship, the grid velocity cancels out in its own frame.
+            var gridXform = blipGrid is { } grid ? Transform(grid) : null;
+            var fixedOnGrid = gridXform != null && blipXform.ParentUid == blipGrid &&
+                              gridXform.ParentUid == blipXform.MapUid && blipPhysics.LinearVelocity == Vector2.Zero;
+            var blipVelocity = fixedOnGrid ? Vector2.Zero : _physics.GetMapLinearVelocity(blipUid, blipPhysics, blipXform);
+            // SCM-end
 
             // due to PVS being a thing, things will break if we try to parent to not the map or a grid
             var coord = blipXform.Coordinates;
@@ -215,21 +234,20 @@ public sealed partial class RadarBlipSystem : EntitySystem
                 coord = _xform.WithEntityId(coord, blipGrid ?? blipXform.MapUid!.Value);
 
             var gridCfg = (BlipConfig?)null;
-            var rotation = _xform.GetWorldRotation(blipXform);
-
-            // we're parented to either the map or a grid and this is relative velocity so account for grid movement
-            if (blipGrid != null)
+            // SCM-start
+            if (blipGrid != null && gridXform != null)
             {
-                var gridXform = Transform(blipGrid.Value);
-                if (TryComp<PhysicsComponent>(blipGrid.Value, out var gridBody)) // prevent log spam
-                    blipVelocity -= _physics.GetLinearVelocity(blipGrid.Value, coord.Position, gridBody);
-                // it's local-frame velocity so rotate it too
-                blipVelocity = (-gridXform.LocalRotation).RotateVec(blipVelocity);
-                // and also offset the rotation
+                if (!fixedOnGrid)
+                {
+                    if (_blipBodies.TryComp(blipGrid.Value, out var gridBody))
+                        blipVelocity -= _physics.GetLinearVelocity(blipGrid.Value, coord.Position, gridBody, gridXform);
+                    blipVelocity = (-gridXform.LocalRotation).RotateVec(blipVelocity);
+                }
+
                 rotation -= gridXform.LocalRotation;
-                // and hijack our shape if we want to
                 gridCfg = blip.GridConfig;
             }
+            // SCM-end
 
             var configIdx = GetOrAddConfig(blip.Config);
             ushort? gridConfigIdx = gridCfg is { } gridCf ? GetOrAddConfig(gridCf) : null;

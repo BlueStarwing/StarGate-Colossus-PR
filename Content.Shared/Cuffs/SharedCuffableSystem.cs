@@ -722,7 +722,7 @@ namespace Content.Shared.Cuffs
                 if (cuff.BreakOnRemove)
                 {
                     QueueDel(cuffsToRemove);
-                    var trash = Spawn(cuff.BrokenPrototype, Transform(cuffsToRemove).Coordinates);
+                    var trash = SpawnAttachedTo(cuff.BrokenPrototype, Transform(cuffsToRemove).Coordinates); // SCM
                     _hands.PickupOrDrop(user, trash);
                 }
                 else
@@ -772,7 +772,7 @@ namespace Content.Shared.Cuffs
 
         #region ActionBlocker
 
-        private void CheckAct(EntityUid uid, CuffableComponent component, CancellableEntityEventArgs args)
+        private void CheckAct(EntityUid uid, CuffableComponent component, ICancellableEvent args) // SCM
         {
             if (!component.CanStillInteract)
                 args.Cancel();

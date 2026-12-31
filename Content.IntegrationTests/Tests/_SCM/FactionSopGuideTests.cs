@@ -61,7 +61,7 @@ public sealed class FactionSopGuideTests
                 void Capture(List<ProtoId<GuideEntryPrototype>> guides, List<ProtoId<GuideEntryPrototype>>? roots,
                     ProtoId<GuideEntryPrototype>? selected, bool children, ProtoId<GuideEntryPrototype>? start)
                     => opened = start;
-                var uid = entities.SpawnEntity(book, MapCoordinates.Nullspace);
+                var uid = entities.Spawn(book, MapCoordinates.Nullspace); // SCM
                 system.OnGuidebookOpen += Capture;
                 try
                 {

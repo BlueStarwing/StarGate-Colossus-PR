@@ -34,7 +34,7 @@ public sealed class CyberpsychosisTest
 
         await server.WaitAssertion(() =>
         {
-            var human = entities.SpawnEntity("MobHuman", map.GridCoords);
+            var human = entities.SpawnAttachedTo("MobHuman", map.GridCoords); // SCM
             entities.System<SharedMindSystem>().TransferTo(player.ContentData()!.Mind!.Value, human);
             var body = entities.System<BodySystem>();
             var torso = body.GetRootPartOrNull(human)!.Value.Entity;
@@ -46,7 +46,7 @@ public sealed class CyberpsychosisTest
             void Install(string slot, string prototype, float cost)
             {
                 body.TryCreateOrganSlot(torso, slot, out _);
-                var organ = entities.SpawnEntity(prototype, map.GridCoords);
+                var organ = entities.SpawnAttachedTo(prototype, map.GridCoords);
                 // Keep the guaranteed trigger independent of implant balance changes.
                 entities.GetComponent<CyberwareHumanityComponent>(organ).Cost = cost;
                 Assert.That(body.InsertOrgan(torso, organ, slot));

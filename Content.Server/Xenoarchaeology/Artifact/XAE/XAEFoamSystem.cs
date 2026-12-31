@@ -56,7 +56,7 @@ public sealed partial class XAEFoamSystem : BaseXAESystem<XAEFoamComponent>
         var sol = new Solution();
         var range = (int)MathF.Round(MathHelper.Lerp(component.MinFoamAmount, component.MaxFoamAmount, _random.NextFloat(0, 1f)));
         sol.AddReagent(component.SelectedReagent, component.ReagentAmount);
-        var foamEnt = Spawn("Foam", args.Coordinates); // Lua: ChemicalReactionSystem.FoamReaction > "Foam"
+        var foamEnt = SpawnAttachedTo("Foam", args.Coordinates); // Lua: ChemicalReactionSystem.FoamReaction > "Foam" // SCM
         var spreadAmount = range * 4;
         _smoke.StartSmoke(foamEnt, sol, component.Duration, spreadAmount);
     }

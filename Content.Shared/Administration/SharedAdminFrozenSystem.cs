@@ -48,7 +48,7 @@ public abstract partial class SharedAdminFrozenSystem : EntitySystem
         args.Cancel();
     }
 
-    private void OnAttempt(EntityUid uid, AdminFrozenComponent component, CancellableEntityEventArgs args)
+    private void OnAttempt(EntityUid uid, AdminFrozenComponent component, ICancellableEvent args) // SCM
     {
         args.Cancel();
     }

@@ -61,14 +61,18 @@ public sealed class VehicleRescueTests
             for (var y = -3; y <= 3; y++)
                 maps.SetTile(map.Grid, map.Grid.Comp, new Vector2i(x, y), map.Tile.Tile);
 
-            car = entities.SpawnEntity("SCMVehicleHumvee", origin);
-            driver = entities.SpawnEntity("MobHuman", origin);
+            // SCM-start
+            car = entities.SpawnAttachedTo("SCMVehicleHumvee", origin);
+            driver = entities.SpawnAttachedTo("MobHuman", origin);
+            // SCM-end
             Assert.That(buckle.TryBuckle(driver, driver, car));
             entities.EventBus.RaiseLocalEvent(car, new VehicleLockActionEvent { Performer = driver });
             Assert.That(Locked());
             var side = origin.Offset(new Vector2(1.4f, 0));
-            rescuer = entities.SpawnEntity("MobHuman", side);
-            tool = entities.SpawnEntity("Crowbar", side);
+            // SCM-start
+            rescuer = entities.SpawnAttachedTo("MobHuman", side);
+            tool = entities.SpawnAttachedTo("Crowbar", side);
+            // SCM-end
             Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(rescuer, tool));
 
             Extract();

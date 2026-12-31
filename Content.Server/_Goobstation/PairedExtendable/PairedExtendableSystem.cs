@@ -37,7 +37,7 @@ public sealed partial class PairedExtendableSystem : EntitySystem
             return true;
         }
 
-        newExtendable = Spawn(protoId, Transform(user).Coordinates);
+        newExtendable = SpawnAttachedTo(protoId, Transform(user).Coordinates); // SCM
         if (!_hands.TryPickup(user, newExtendable.Value, hand.Name))
         {
             Del(newExtendable);

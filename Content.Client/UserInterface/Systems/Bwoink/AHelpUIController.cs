@@ -13,6 +13,7 @@ using Content.Client.UserInterface.Systems.MenuBar.Widgets;
 using Content.Shared.Administration;
 using Content.Shared.CCVar;
 using Content.Shared.Input;
+using Content.Shared.Mind; // SCM
 using JetBrains.Annotations;
 using Robust.Client.Audio;
 using Robust.Client.Graphics;
@@ -26,6 +27,7 @@ using Robust.Shared.ContentPack; // SCM
 using Robust.Shared.Input.Binding;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
+using Robust.Shared.Prototypes; // SCM
 using Robust.Shared.Utility;
 using Robust.Shared.Audio;
 
@@ -36,6 +38,7 @@ public sealed partial class AHelpUIController: UIController, IOnSystemChanged<Bw
 {
     [Dependency] private IClientAdminManager _adminManager = default!;
     [Dependency] private IConfigurationManager _config = default!;
+    [Dependency] private IPrototypeManager _prototypes = default!; // SCM
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private IClyde _clyde = default!;
     [Dependency] private IUserInterfaceManager _uiManager = default!;
@@ -192,7 +195,11 @@ public sealed partial class AHelpUIController: UIController, IOnSystemChanged<Bw
 
         UIHelper?.Dispose();
         var ownerUserId = _playerManager.LocalUser!.Value;
-        UIHelper = isAdmin ? new AdminAHelpUIHandler(ownerUserId, _playerManager, _adminManager) : new UserAHelpUIHandler(ownerUserId); // SCM
+        // SCM-start
+        UIHelper = isAdmin
+            ? new AdminAHelpUIHandler(ownerUserId, _playerManager, _adminManager, _prototypes)
+            : new UserAHelpUIHandler(ownerUserId);
+        // SCM-end
         UIHelper.DiscordRelayChanged(_discordRelayActive);
 
         UIHelper.SendMessageAction = (userId, textMessage, playSound, adminOnly) => _bwoinkSystem?.Send(userId, textMessage, playSound, adminOnly);
@@ -353,13 +360,16 @@ public sealed class AdminAHelpUIHandler : IAHelpUIHandler
     // SCM-start
     private readonly IPlayerManager _players;
     private readonly IClientAdminManager _admins;
+    private readonly RoleTypePrototype _channelRole;
     private readonly Dictionary<NetUserId, PlayerInfo> _conversations = new();
 
-    public AdminAHelpUIHandler(NetUserId owner, IPlayerManager players, IClientAdminManager admins)
+    public AdminAHelpUIHandler(NetUserId owner, IPlayerManager players, IClientAdminManager admins, IPrototypeManager prototypes)
     {
         _ownerId = owner;
         _players = players;
         _admins = admins;
+        ProtoId<RoleTypePrototype> neutral = "Neutral";
+        _channelRole = prototypes.Index(neutral);
         RememberChannel(owner);
     }
 
@@ -367,7 +377,7 @@ public sealed class AdminAHelpUIHandler : IAHelpUIHandler
     {
         var connected = _players.TryGetSessionById(id, out var session);
         var name = session?.Name ?? _conversations.GetValueOrDefault(id)?.Username ?? id.ToString();
-        _conversations[id] = new PlayerInfo(name, "", "", "", false, new(), null, 0,
+        _conversations[id] = new PlayerInfo(name, "", "", "", false, _channelRole, null, 0,
             null, id, connected, true, null, 0);
     }
 

@@ -1,7 +1,13 @@
 ﻿namespace Content.Shared.Throwing
 {
-    public sealed class ThrowAttemptEvent : CancellableEntityEventArgs
+    // SCM-start
+    public sealed class ThrowAttemptEvent : EntityEventArgs, ICancellableEvent
     {
+        public bool Cancelled { get; set; }
+        public void Cancel() => Cancelled = true;
+        public void Uncancel() => Cancelled = false;
+        // SCM-end
+
         public ThrowAttemptEvent(EntityUid uid, EntityUid itemUid)
         {
             Uid = uid;
@@ -24,5 +30,12 @@
     /// <summary>
     /// Raised when we try to pushback an entity from throwing
     /// </summary>
-    public sealed class ThrowPushbackAttemptEvent : CancellableEntityEventArgs {}
+    // SCM-start
+    public sealed class ThrowPushbackAttemptEvent : EntityEventArgs, ICancellableEvent
+    {
+        public bool Cancelled { get; set; }
+        public void Cancel() => Cancelled = true;
+        public void Uncancel() => Cancelled = false;
+    }
+    // SCM-end
 }

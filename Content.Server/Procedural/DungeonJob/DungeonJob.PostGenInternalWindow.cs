@@ -90,7 +90,7 @@ public sealed partial class DungeonJob
                     var gridPos = _maps.GridTileToLocal(_gridUid, _grid, tile);
                     _maps.SetTile(_gridUid, _grid, tile, _tile.GetVariantTile((ContentTileDefinition) tileDef, random));
 
-                    _entManager.SpawnEntities(gridPos, EntitySpawnCollection.GetSpawns(window.Entries, random));
+                    _entManager.SpawnEntitiesAttachedTo(gridPos, EntitySpawnCollection.GetSpawns(window.Entries, random)); // SCM
                 }
 
                 if (validTiles.Count > 0)

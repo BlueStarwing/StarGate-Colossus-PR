@@ -51,6 +51,8 @@ public sealed partial class BloodstreamSystem : EntitySystem
     [Dependency] private AlertsSystem _alertsSystem = default!;
     [Dependency] private ForensicsSystem _forensicsSystem = default!;
 
+    private static readonly ProtoId<DamageTypePrototype> PoisonDamage = "Poison"; // SCM
+
     public override void Initialize()
     {
         base.Initialize();
@@ -87,7 +89,7 @@ public sealed partial class BloodstreamSystem : EntitySystem
             return;
         }
 
-        var poison = new DamageSpecifier(_prototypeManager.Index<DamageTypePrototype>("Poison"), amount);
+        var poison = new DamageSpecifier(_prototypeManager.Index(PoisonDamage), amount);
         _damageableSystem.TryChangeDamage(ent, poison, ignoreResistances: true, interruptsDoAfters: false);
     }
     // SCM-end

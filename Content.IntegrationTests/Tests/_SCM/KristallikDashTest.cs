@@ -20,11 +20,11 @@ public sealed class KristallikDashTest
         {
             var em = server.EntMan;
             em.EnsureComponent<GravityComponent>(map.Grid).Enabled = true;
-            var mob = em.SpawnEntity("SCMMobKristallik", map.GridCoords);
+            var mob = em.SpawnAttachedTo("SCMMobKristallik", map.GridCoords); // SCM
             var id = em.GetComponent<DashActionComponent>(mob).ActionUid!.Value;
             var action = em.GetComponent<WorldTargetActionComponent>(id);
             var dash = (DashActionEvent) action.Event!;
-            var moth = em.SpawnEntity("ActionDashMoth", map.GridCoords);
+            var moth = em.SpawnAttachedTo("ActionDashMoth", map.GridCoords); // SCM
             var original = em.GetComponent<WorldTargetActionComponent>(moth);
             Assert.That(((DashActionEvent) original.Event!).DoSpin, Is.True);
             Assert.That(action.UseDelay, Is.EqualTo(original.UseDelay));

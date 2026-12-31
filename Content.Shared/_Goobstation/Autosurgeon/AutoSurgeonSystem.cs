@@ -179,7 +179,7 @@ public sealed partial class AutoSurgeonSystem : EntitySystem
                 return;
             }
 
-            var newImplant = Spawn(implantProto, Transform(args.Target.Value).Coordinates);
+            var newImplant = SpawnAttachedTo(implantProto, Transform(args.Target.Value).Coordinates);
             if (!TryComp<SubdermalImplantComponent>(newImplant, out var implantComp))
             {
                 Del(newImplant);
@@ -221,7 +221,7 @@ public sealed partial class AutoSurgeonSystem : EntitySystem
             var installed = false;
             foreach (var (partId, partComp) in _body.GetBodyChildrenOfType(target, ent.Comp.TargetBodyPart).ToList())
             {
-                var organ = Spawn(organProto, Transform(target).Coordinates);
+                var organ = SpawnAttachedTo(organProto, Transform(target).Coordinates);
                 if (!TryComp<OrganComponent>(organ, out var organComp)
                     || !_body.InsertOrgan(partId, organ, organComp.SlotId, partComp, organComp))
                 {
@@ -262,7 +262,7 @@ public sealed partial class AutoSurgeonSystem : EntitySystem
                 return;
             }
 
-            var newPart = Spawn(ent.Comp.NewPartProto, Transform(args.Target.Value).Coordinates);
+            var newPart = SpawnAttachedTo(ent.Comp.NewPartProto, Transform(args.Target.Value).Coordinates); // SCM
 
             if (isBodyPart)
             {

@@ -1,3 +1,9 @@
+// SCM-start
+using Content.Server.Atmos.EntitySystems;
+using Content.Shared.Alert;
+using Content.Shared.Atmos;
+using Content.Shared.Atmos.Components;
+// SCM-end
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.FixedPoint;
@@ -90,6 +96,84 @@ namespace Content.IntegrationTests.Tests.Damageable
     damageContainer: testDamageContainer
 ";
 
+        // SCM-start
+        [TestPrototypes]
+        private const string BurningEntity = @"
+- type: entity
+  id: SCMTestBurningEntity
+  components:
+  - type: Appearance
+  - type: Damageable
+  - type: Alerts
+  - type: Flammable
+    onFire: true
+    fireStacks: 3
+    damage:
+      types:
+        Heat: 1
+";
+
+        [Test]
+        public async Task FireDamageAndDryingKeepTheirScheduleAcrossPause()
+        {
+            await using var pair = await PoolManager.GetServerClient();
+            var map = await pair.CreateTestMap();
+            var server = pair.Server;
+            var em = server.EntMan;
+            var maps = server.System<SharedMapSystem>();
+            var fire = server.System<FlammableSystem>();
+            var alerts = server.System<AlertsSystem>();
+            var interval = server.Timing.TickRate * 5 / 4;
+            EntityUid target = default;
+            FlammableComponent wet = default!;
+            float Damage() => em.GetComponent<DamageableComponent>(target).TotalDamage.Float();
+
+            await server.WaitPost(() =>
+            {
+                var moles = new float[Atmospherics.AdjustedNumberOfGases];
+                moles[(int) Gas.Oxygen] = 100;
+                server.System<AtmosphereSystem>().SetMapAtmosphere(map.MapUid, false, new GasMixture(moles, Atmospherics.T20C));
+                target = em.SpawnAttachedTo("SCMTestBurningEntity", new EntityCoordinates(map.MapUid, 10, 10));
+                wet = em.EnsureComponent<FlammableComponent>(em.SpawnAttachedTo(null, map.GridCoords));
+            });
+            await pair.RunTicksSync(interval);
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(Damage(), Is.EqualTo(3f));
+                Assert.That(alerts.IsShowingAlert(target, "Fire"), Is.True);
+                Assert.That(wet.NextUpdate, Is.GreaterThan(server.Timing.CurTime));
+                fire.Extinguish(target);
+                wet.FireStacks = -2f;
+                wet.ResistCompleteTime = server.Timing.CurTime + TimeSpan.FromSeconds(0.25);
+                maps.SetPaused(map.MapId, true);
+            });
+            await pair.RunTicksSync(interval);
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(wet.FireStacks, Is.EqualTo(-2f));
+                Assert.That(wet.Resisting, Is.True);
+                maps.SetPaused(map.MapId, false);
+            });
+            await pair.RunTicksSync(interval);
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(Damage(), Is.EqualTo(3f));
+                Assert.That(alerts.IsShowingAlert(target, "Fire"), Is.False);
+                Assert.That(wet.FireStacks, Is.EqualTo(-1f));
+                Assert.That(wet.Resisting, Is.False);
+                fire.SetFireStacks(target, 2f, ignite: true);
+            });
+            await pair.RunTicksSync(interval);
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(Damage(), Is.EqualTo(5f));
+                Assert.That(alerts.IsShowingAlert(target, "Fire"), Is.True);
+                Assert.That(wet.FireStacks, Is.Zero);
+            });
+            await pair.CleanReturnAsync();
+        }
+        // SCM-end
+
         [Test]
         public async Task TestDamageableComponents()
         {
@@ -124,7 +208,7 @@ namespace Content.IntegrationTests.Tests.Damageable
             {
                 var coordinates = map.MapCoords;
 
-                sDamageableEntity = sEntityManager.SpawnEntity(TestDamageableEntityId, coordinates);
+                sDamageableEntity = sEntityManager.Spawn(TestDamageableEntityId, coordinates); // SCM
                 sDamageableComponent = sEntityManager.GetComponent<DamageableComponent>(sDamageableEntity);
                 sDamageableSystem = sEntitySystemManager.GetEntitySystem<DamageableSystem>();
 

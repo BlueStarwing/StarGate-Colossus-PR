@@ -75,13 +75,13 @@ public sealed class SalvageExpeditionTest
         await server.WaitAssertion(() =>
         {
             server.CfgMan.SetCVar(SCMCVars.ZLevelsGridNetworks, twoLevels);
-            station = em.SpawnEntity(null, MapCoordinates.Nullspace);
+            station = em.Spawn(null, MapCoordinates.Nullspace); // SCM
             em.EnsureComponent<StationDataComponent>(station);
             em.EnsureComponent<ShuttleComponent>(grid);
             server.System<StationSystem>().AddGridToStation(station, grid);
             var data = em.EnsureComponent<SalvageExpeditionDataComponent>(station);
             data.Missions[1] = mission;
-            console = em.SpawnEntity("ComputerSalvageExpedition", new EntityCoordinates(grid, 0.5f, 0.5f));
+            console = em.SpawnAttachedTo("ComputerSalvageExpedition", new EntityCoordinates(grid, 0.5f, 0.5f)); // SCM
             mapCount = maps.GetAllMapIds().Count;
 
             data.Cooldown = true;
@@ -130,6 +130,12 @@ public sealed class SalvageExpeditionTest
                 Assert.That(em.GetComponent<SalvageExpeditionDataComponent>(station).ActiveMission, Is.EqualTo(2));
                 launched = em.HasComponent<FTLComponent>(grid);
             });
+
+            // SCM-start
+            // Accelerated ticks can exhaust the tick budget before the background atlas reader runs.
+            if (twoLevels && !launched)
+                await Task.Delay(10);
+            // SCM-end
         }
 
         var map = EntityUid.Invalid;
@@ -358,7 +364,7 @@ public sealed class SalvageExpeditionTest
             var terrain = em.GetComponent<MapGridComponent>(surface);
             Assert.That(maps.GetTileRef(surface, terrain, Vector2i.One).Tile.IsEmpty, Is.False);
             Assert.That(maps.GetTileRef(surface, terrain, new Vector2i(5, 1)).Tile.IsEmpty, Is.True);
-            var rider = em.SpawnEntity(null, new EntityCoordinates(ship, 1.5f, 1.5f));
+            var rider = em.SpawnAttachedTo(null, new EntityCoordinates(ship, 1.5f, 1.5f));
             Assert.That(levels.TryEnterTransit(ship, startProgress: 0.5f, preferUpperGap: true));
             var gap = em.GetComponent<TransformComponent>(ship).MapUid!.Value;
             Assert.That(em.HasComponent<CEZTransitMapComponent>(gap));
@@ -530,7 +536,7 @@ public sealed class SalvageExpeditionTest
             var status = em.GetComponent<WGConsoleOrbitTargetComponent>(helm);
             Assert.That(status.PlanetName, Is.EqualTo(em.GetComponent<MetaDataComponent>(surface).EntityName));
             Assert.That(status.Planet, Is.Null);
-            pilot = em.SpawnEntity(PlanetFixture.ViewerProto, em.GetComponent<TransformComponent>(helm).Coordinates);
+            pilot = em.SpawnAttachedTo(PlanetFixture.ViewerProto, em.GetComponent<TransformComponent>(helm).Coordinates);
             em.EnsureComponent<PilotComponent>(pilot).Console = helm;
             levels.WgTryGetLiftRatio(ship, out var ratio);
             Assert.That(levels.WgCanLiftoff(ship, out var reason), Is.True, $"{vesselId} lift {ratio}: {reason}");

@@ -136,7 +136,7 @@ public sealed partial class SCMFireLightSystem : EntitySystem
                     continue;
 
                 var center = ((Vector2) key.Cell * CellTiles + new Vector2(CellTiles / 2f)) * grid.TileSize;
-                light = Spawn(LightPrototype, new EntityCoordinates(key.Grid, center));
+                light = SpawnAttachedTo(LightPrototype, new EntityCoordinates(key.Grid, center)); // SCM
                 _active[key] = light;
             }
 

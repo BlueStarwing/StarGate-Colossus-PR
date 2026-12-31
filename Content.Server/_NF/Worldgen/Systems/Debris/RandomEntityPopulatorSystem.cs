@@ -50,7 +50,7 @@ public sealed partial class RandomEntityPopulatorSystem : BaseWorldSystem
                     if (proto is null)
                         continue;
 
-                    Spawn(proto, coords);
+                    SpawnAttachedTo(proto, coords); // SCM
                 }
                 placeables.Clear();
             }

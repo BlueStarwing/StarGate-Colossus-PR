@@ -104,7 +104,7 @@ public sealed class PlanetGenerationTest
             server.CfgMan.SetCVar(PlanetCVars.Bounds, true);
             server.CfgMan.SetCVar(PlanetCVars.Preload, true);
             server.CfgMan.SetCVar(PlanetCVars.PoiTable, "SCMTestOversizedBasement");
-            body = entities.SpawnEntity(PlanetFixture.PlanetBodyProto, new MapCoordinates(Vector2.Zero, map.MapId));
+            body = entities.Spawn(PlanetFixture.PlanetBodyProto, new MapCoordinates(Vector2.Zero, map.MapId)); // SCM
             PlanetFixture.ApplySurfaceTo(pair, body, PlanetFixture.SurfaceProto);
             var sector = entities.GetComponent<WGSectorPlanetComponent>(body);
             Assert.That(networks.TryBuildNetwork((body, sector), out network), Is.True);

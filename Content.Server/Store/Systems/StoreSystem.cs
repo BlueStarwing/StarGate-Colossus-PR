@@ -185,8 +185,14 @@ public sealed partial class StoreSystem : EntitySystem
     }
 }
 
-public sealed class CurrencyInsertAttemptEvent : CancellableEntityEventArgs
+public sealed class CurrencyInsertAttemptEvent : EntityEventArgs, ICancellableEvent // SCM
 {
+    // SCM-start
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     public readonly EntityUid User;
     public readonly EntityUid Target;
     public readonly EntityUid Used;

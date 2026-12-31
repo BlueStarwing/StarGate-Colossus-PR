@@ -30,10 +30,10 @@ public sealed class HardsuitTailTest
         EntityUid suit = default;
         await server.WaitAssertion(() =>
         {
-            mob = server.EntMan.SpawnEntity($"Mob{species}", map.GridCoords);
+            mob = server.EntMan.SpawnAttachedTo($"Mob{species}", map.GridCoords); // SCM
             server.System<SharedHumanoidAppearanceSystem>().LoadProfile(mob, HumanoidCharacterProfile.DefaultWithSpecies(species));
             server.PlayerMan.SetAttachedEntity(pair.Player!, mob);
-            suit = server.EntMan.SpawnEntity(suitId, map.GridCoords);
+            suit = server.EntMan.SpawnAttachedTo(suitId, map.GridCoords); // SCM
             Assert.That(server.System<InventorySystem>().TryEquip(mob, suit, "outerClothing", force: true));
             Assert.That(server.System<WaggingSystem>().TryToggleWagging(mob));
         });

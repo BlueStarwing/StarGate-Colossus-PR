@@ -502,7 +502,7 @@ public sealed partial class ToggleableClothingSystem : EntitySystem
 
         foreach (var prototype in prototypes)
         {
-            var spawned = Spawn(prototype.Value, xform.Coordinates);
+            var spawned = SpawnAttachedTo(prototype.Value, xform.Coordinates); // SCM
             var attachedClothing = EnsureComp<AttachedClothingComponent>(spawned);
             attachedClothing.AttachedUid = toggleable;
             EnsureComp<ContainerManagerComponent>(spawned);
@@ -608,8 +608,14 @@ public sealed partial class ToggleClothingDoAfterEvent : SimpleDoAfterEvent
 /// <summary>
 ///     Event raises on toggleable clothing when someone trying to toggle it
 /// </summary>
-public sealed class ToggleClothingAttemptEvent : CancellableEntityEventArgs
+// SCM-start
+public sealed class ToggleClothingAttemptEvent : EntityEventArgs, ICancellableEvent
 {
+    public bool Cancelled { get; set; }
+    public void Cancel() => Cancelled = true;
+    public void Uncancel() => Cancelled = false;
+    // SCM-end
+
     public EntityUid User { get; }
     public EntityUid Target { get; }
 

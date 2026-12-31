@@ -6,8 +6,12 @@ namespace Content.Shared.Interaction;
 ///     Raised when an entity is activated in the world.
 /// </summary>
 [PublicAPI]
-public sealed class ActivateInWorldEvent : HandledEntityEventArgs, ITargetedInteractEventArgs
+// SCM-start
+public sealed class ActivateInWorldEvent : EntityEventArgs, IHandleableEvent, ITargetedInteractEventArgs
 {
+    public bool Handled { get; set; }
+    // SCM-end
+
     /// <summary>
     ///     Entity that activated the target world entity.
     /// </summary>
@@ -40,8 +44,12 @@ public sealed class ActivateInWorldEvent : HandledEntityEventArgs, ITargetedInte
 /// Event raised on the user when it activates something in the world
 /// </summary>
 [PublicAPI]
-public sealed class UserActivateInWorldEvent : HandledEntityEventArgs, ITargetedInteractEventArgs
+// SCM-start
+public sealed class UserActivateInWorldEvent : EntityEventArgs, IHandleableEvent, ITargetedInteractEventArgs
 {
+    public bool Handled { get; set; }
+    // SCM-end
+
     /// <summary>
     ///     Entity that activated the target world entity.
     /// </summary>

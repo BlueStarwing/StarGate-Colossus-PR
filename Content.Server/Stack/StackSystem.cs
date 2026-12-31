@@ -56,7 +56,7 @@ namespace Content.Server.Stack
                 : Prototype(uid)?.ID;
 
             // Set the output parameter in the event instance to the newly split stack.
-            var entity = Spawn(prototype, spawnPosition);
+            var entity = SpawnAttachedTo(prototype, spawnPosition); // SCM
 
             if (TryComp(entity, out StackComponent? stackComp))
             {
@@ -87,7 +87,7 @@ namespace Content.Server.Stack
         public EntityUid Spawn(int amount, StackPrototype prototype, EntityCoordinates spawnPosition)
         {
             // Set the output result parameter to the new stack entity...
-            var entity = Spawn(prototype.Spawn, spawnPosition);
+            var entity = SpawnAttachedTo(prototype.Spawn, spawnPosition); // SCM
             var stack = Comp<StackComponent>(entity);
 
             // And finally, set the correct amount!

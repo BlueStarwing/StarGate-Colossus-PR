@@ -13,6 +13,7 @@ namespace Content.Client.StatusIcon;
 public sealed partial class StatusIconOverlay : Overlay
 {
     private static readonly ProtoId<ShaderPrototype> UnshadedShader = "unshaded";
+    private static readonly ProtoId<ShaderPrototype> MindShieldShimmerShader = "SCMMindShieldShimmer"; // SCM
 
     [Dependency] private IEntityManager _entity = default!;
     [Dependency] private IPrototypeManager _prototype = default!;
@@ -36,7 +37,7 @@ public sealed partial class StatusIconOverlay : Overlay
         _sprite = _entity.System<SpriteSystem>();
         _transform = _entity.System<TransformSystem>();
         _statusIcon = _entity.System<StatusIconSystem>();
-        _mindShieldShimmer = _prototype.Index<ShaderPrototype>("SCMMindShieldShimmer").Instance(); // SCM
+        _mindShieldShimmer = _prototype.Index(MindShieldShimmerShader).Instance(); // SCM
         _unshadedShader = _prototype.Index<ShaderPrototype>(UnshadedShader).Instance();
     }
 

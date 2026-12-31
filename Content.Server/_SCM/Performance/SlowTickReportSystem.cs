@@ -54,6 +54,53 @@ public sealed partial class SlowTickReportSystem : EntitySystem
     private int _top;
     private bool _profile;
 
+    // SCM-start
+    private bool _idleGcEnabled;
+    private IdleGcWindow _idleGcWindow;
+    private IdleGcStats _idleGcStats;
+    private TimeSpan _tickWallStart;
+    private TimeSpan _summaryTickPause;
+    private readonly int[] _startLateMs = new int[502];
+    private readonly int[] _startIntervalMs = new int[502];
+    private double _maxIntervalMs;
+    private int _intervalsOver100;
+    private int _busyOver100;
+
+    // The loop can run several ticks in one frame, or several frames without a tick.
+    // Only the frame following the last completed tick gets a chance to request GC.
+    internal struct IdleGcWindow
+    {
+        internal static readonly TimeSpan MinimumSlack = TimeSpan.FromMilliseconds(11);
+        private uint? _nextTick;
+        public bool Pending { get; private set; }
+
+        public void Begin(uint tick)
+        {
+            _nextTick = unchecked(tick + 1);
+            Pending = false;
+        }
+
+        public void Complete() => Pending = _nextTick.HasValue;
+
+        public bool TryConsume(uint tick, TimeSpan slack, bool paused, bool inSimulation, bool noGcRegion)
+        {
+            var eligible = Pending && _nextTick == tick && !paused && !inSimulation && !noGcRegion;
+            this = default;
+            return eligible && slack >= MinimumSlack;
+        }
+    }
+
+    private struct IdleGcStats
+    {
+        public int Attempts;
+        public int WithGen0;
+        public int PastDeadline;
+        public TimeSpan CallTime;
+        public TimeSpan MaxCallTime;
+        public TimeSpan PauseDuringCalls;
+    }
+    // SCM-end
+
     private bool _started;
     private long _tickStart;
     private long _tickEnd;
@@ -85,10 +132,19 @@ public sealed partial class SlowTickReportSystem : EntitySystem
         "Awake bodies", "Moving grids", "Piloted shuttles", "Connected islands", "Largest island", "Solver contacts"
     ];
     private Samples _summaryParse;
+    // SCM-start
+    private static readonly string[] ShipyardPhases =
+    [
+        "Shipyard: read file", "Shipyard: prepare", "Shipyard: load grid", "Shipyard: repair",
+        "Shipyard: activate", "Shipyard: deliver", "Shipyard: publish", "Shipyard: selected dock search", "Shipyard: dock",
+        "Shipyard: access", "Shipyard: resale", "Shipyard: refresh"
+    ];
+    // SCM-end
     private static readonly string[] MapPhases =
     [
         "Bluespace read file", "Bluespace prepare grid", "Bluespace load grid", "Map load: read", "Map load: process",
         "Map load: create", "Map load: merge", "Map load: set id", "Map load: transform",
+        "Map load: staged grid", // SCM
         "Map load: start", "Map load: merged MapInit", "Map load: staged MapInit", "Map load: immediate MapInit"
     ];
     // SCM-end
@@ -242,12 +298,12 @@ public sealed partial class SlowTickReportSystem : EntitySystem
         return sb.ToString();
     }
 
-    private string BusyPercentile(int percentile)
+    private string Percentile(int[] histogram, int percentile)
     {
         var target = (int) Math.Ceiling(_summaryTicks * (percentile / 100d));
-        for (var i = 0; i < _busyMilliseconds.Length - 1; i++)
+        for (var i = 0; i < histogram.Length - 1; i++)
         {
-            target -= _busyMilliseconds[i];
+            target -= histogram[i];
             if (target <= 0)
                 return i.ToString();
         }
@@ -289,6 +345,7 @@ public sealed partial class SlowTickReportSystem : EntitySystem
                      $".NET {Environment.Version}, logical CPUs (.NET) {Environment.ProcessorCount}, process affinity {ReadAffinity()}, " +
                      $"parallel limit {_parallel.ParallelProcessCount} (thread.parallel_count={_cfg.GetCVar(CVars.ThreadParallelCount)}), workers min/max {minWorkers}/{maxWorkers}.\n" +
                      $"Server GC {GCSettings.IsServerGC}, latency {GCSettings.LatencyMode}, concurrent {concurrent ?? "?"}, DATAS {adaptation ?? "?"}, GC memory budget {memory / (1024 * 1024)} MiB. " +
+                     $"scm.idle_gc.enabled={_idleGcEnabled}, minimum slack {IdleGcWindow.MinimumSlack.TotalMilliseconds:F0} ms. " +
                      $"DB config {_cfg.GetCVar(CCVars.DatabaseEngine)}, sync {_cfg.GetCVar(CCVars.DatabaseSynchronous)}, replay recording {_replays.IsRecording}.\n" +
                      $"Profiler {_prof.IsEnabled}, warning {_thresholdSeconds * 1000:F0} ms, summary {_summaryPeriod.TotalSeconds:F0} s. " +
                      $"PVS {_cfg.GetCVar(CVars.NetPVS)}, range {_cfg.GetCVar(CVars.NetMaxUpdateRange)}, priority {_cfg.GetCVar(CVars.NetPvsPriorityRange)}, detail {_cfg.GetCVar(CVars.NetPvsDetailRange)}, " +
@@ -320,8 +377,24 @@ public sealed partial class SlowTickReportSystem : EntitySystem
         base.Initialize();
 
         // SCM-start
+        Subs.CVar(_cfg, PerformanceCVars.IdleGcEnabled, enabled =>
+        {
+            if (_idleGcEnabled == enabled)
+                return;
+
+            // Do not mix the two modes in one measurement window.
+            _idleGcEnabled = enabled;
+            _idleGcWindow = default;
+            _started = false;
+            _pendingInput = TimeSpan.Zero;
+            _pendingPhases = default;
+            _resumeSummary = true;
+            LastSummary = null;
+        }, true);
+
         SubscribeLocalEvent<RoundRestartCleanupEvent>(_ =>
         {
+            _idleGcWindow = default;
             ClearHistory();
             _started = false;
             _pendingInput = TimeSpan.Zero;
@@ -350,8 +423,15 @@ public sealed partial class SlowTickReportSystem : EntitySystem
         Subs.CVar(_cfg, PerformanceCVars.SlowTickSummaryMinutes, v =>
         {
             _summaryPeriod = TimeSpan.FromMinutes(Math.Max(0, v));
-            LastSummary = null; // SCM
+            // SCM-start
+            // A completed tick can still be waiting for the next PreEngine. Do not mix
+            // its pause sample with a process GC counter reset in the middle of the tick.
+            _started = false;
+            _pendingInput = TimeSpan.Zero;
+            _pendingPhases = default;
+            LastSummary = null;
             ResetSummary();
+            // SCM-end
         }, true);
         Subs.CVar(_cfg, PerformanceCVars.SlowTickProfile, v =>
         {
@@ -374,6 +454,11 @@ public sealed partial class SlowTickReportSystem : EntitySystem
 
     public void PreEngine()
     {
+        // SCM-start
+        if (_idleGcEnabled)
+            _idleGcWindow.Begin(_timing.CurTick.Value);
+        // SCM-end
+
         if (_thresholdSeconds <= 0)
         {
             _started = false;
@@ -381,6 +466,7 @@ public sealed partial class SlowTickReportSystem : EntitySystem
         }
 
         // SCM-start
+        var wallStart = _timing.RealTime;
         if (_resumeSummary)
         {
             ResetSummary();
@@ -410,7 +496,7 @@ public sealed partial class SlowTickReportSystem : EntitySystem
                 _cost.Profiled = _prof.IsEnabled && _summaryPeriod > TimeSpan.Zero;
             }
             if (_summaryPeriod > TimeSpan.Zero)
-                AddToSummary(busy);
+                AddToSummary(busy, wallStart);
             if (overBudget)
             {
                 if (_recent.Count >= HistoryCapacity)
@@ -421,6 +507,7 @@ public sealed partial class SlowTickReportSystem : EntitySystem
                 Report(busy);
         }
 
+        _tickWallStart = wallStart;
         _tickPhases = _pendingPhases;
         _pendingPhases = default;
         _tickInput = _pendingInput;
@@ -446,6 +533,11 @@ public sealed partial class SlowTickReportSystem : EntitySystem
     {
         if (_started)
             _tickEnd = Stopwatch.GetTimestamp();
+
+        // SCM-start
+        if (_idleGcEnabled)
+            _idleGcWindow.Complete();
+        // SCM-end
     }
 
     // SCM-start
@@ -524,6 +616,41 @@ public sealed partial class SlowTickReportSystem : EntitySystem
 
     public void FramePreEngine()
     {
+        CaptureFrame();
+        if (!_idleGcWindow.Pending)
+            return;
+
+        // GameLoop has left simulation and advanced CurTick. Freeze the tick sample
+        // before this request. Remaining frame work and input can still delay the next tick.
+        var deadline = _timing.LastTick + _timing.CalcAdjustedTickPeriod();
+        if (!_idleGcWindow.TryConsume(_timing.CurTick.Value, deadline - _timing.RealTime,
+                _timing.Paused, _timing.InSimulation, GCSettings.LatencyMode == GCLatencyMode.NoGCRegion))
+            return;
+
+        using var group = _prof.Group("Idle GC");
+        var gen0 = GC.CollectionCount(0);
+        var pause = GC.GetTotalPauseDuration();
+        var start = _timing.RealTime;
+        if (deadline - start < IdleGcWindow.MinimumSlack)
+            return;
+
+        // The runtime may decline this request or take longer than the spare time.
+        GC.Collect(0, GCCollectionMode.Optimized, blocking: false);
+        var end = _timing.RealTime;
+        var elapsed = end - start;
+        _idleGcStats.Attempts++;
+        _idleGcStats.CallTime += elapsed;
+        _idleGcStats.PauseDuringCalls += GC.GetTotalPauseDuration() - pause;
+        if (elapsed > _idleGcStats.MaxCallTime)
+            _idleGcStats.MaxCallTime = elapsed;
+        if (GC.CollectionCount(0) != gen0)
+            _idleGcStats.WithGen0++;
+        if (end > deadline)
+            _idleGcStats.PastDeadline++;
+    }
+
+    private void CaptureFrame()
+    {
         if (_timing.Paused || _thresholdSeconds <= 0)
         {
             if (_timing.Paused && !_resumeSummary)
@@ -586,6 +713,13 @@ public sealed partial class SlowTickReportSystem : EntitySystem
         _summaryBusy = 0;
         // SCM-start
         Array.Clear(_busyMilliseconds);
+        Array.Clear(_startLateMs);
+        Array.Clear(_startIntervalMs);
+        _idleGcStats = default;
+        _summaryTickPause = TimeSpan.Zero;
+        _maxIntervalMs = 0;
+        _intervalsOver100 = 0;
+        _busyOver100 = 0;
         _summaryCpuStart = Environment.CpuUsage.TotalTime;
         _summaryThread = Environment.CurrentManagedThreadId;
         _summaryScheduler = ReadScheduler();
@@ -611,13 +745,24 @@ public sealed partial class SlowTickReportSystem : EntitySystem
     /// Busy time of the finished tick: the input processed before it, the tick itself and the game state sent after it,
     /// without the idle wait for the next tick.
     /// </summary>
-    private void AddToSummary(TimeSpan busy) // SCM
+    private void AddToSummary(TimeSpan busy, TimeSpan nextStart) // SCM
     {
         var ms = busy.TotalMilliseconds;
 
         _summaryTicks++;
         _summaryBusy += ms;
         // SCM-start
+        // The loop clamps accumulated lag. Keep the actual start-to-start interval too.
+        var interval = (nextStart - _tickWallStart).TotalMilliseconds;
+        var late = (nextStart - _timing.LastTick).TotalMilliseconds;
+        _startIntervalMs[(int) Math.Clamp(Math.Ceiling(interval), 0, _startIntervalMs.Length - 1)]++;
+        _startLateMs[(int) Math.Clamp(Math.Ceiling(late), 0, _startLateMs.Length - 1)]++;
+        _maxIntervalMs = Math.Max(_maxIntervalMs, interval);
+        if (interval > 100)
+            _intervalsOver100++;
+        if (ms > 100)
+            _busyOver100++;
+        _summaryTickPause += _tickPause;
         _busyMilliseconds[(int) Math.Clamp(Math.Ceiling(ms), 0, _busyMilliseconds.Length - 1)]++;
         if (_tickPause > _summaryGcPeak.Pause)
             _summaryGcPeak = new(_tickPause, _timing.CurTick.Value - 1, ms, _tickGen0, _tickGen1, _tickGen2, _tickPromotedBytes);
@@ -688,7 +833,13 @@ public sealed partial class SlowTickReportSystem : EntitySystem
             _sb.Append($", locality misses {_missingChunkProbes}");
         // SCM-start
         _sb.Append($", {ticks / seconds:F2} TPS, wall {elapsed.TotalMilliseconds / ticks:F2} ms/tick");
-        _sb.Append($", busy p95 {BusyPercentile(95)} ms, p99 {BusyPercentile(99)} ms");
+        _sb.Append($", busy p95 {Percentile(_busyMilliseconds, 95)} ms, p99 {Percentile(_busyMilliseconds, 99)} ms, >100 ms {_busyOver100}");
+        _sb.Append($"\n  start late p99 {Percentile(_startLateMs, 99)} ms, start interval p99 {Percentile(_startIntervalMs, 99)} ms, max {_maxIntervalMs:F2} ms, >100 ms {_intervalsOver100}");
+        // The residual includes input, frame work and natural GC. It is not attributed to our requests.
+        _sb.Append($"\n  GC in tick {_summaryTickPause.TotalMilliseconds:F2} ms, outside tick {(pause - _summaryTickPause).TotalMilliseconds:F2} ms");
+        _sb.Append($", idle GC enabled {_idleGcEnabled}, requests {_idleGcStats.Attempts}, with Gen0 observed {_idleGcStats.WithGen0}");
+        _sb.Append($", call total/max {_idleGcStats.CallTime.TotalMilliseconds:F2}/{_idleGcStats.MaxCallTime.TotalMilliseconds:F2} ms");
+        _sb.Append($", pause during calls {_idleGcStats.PauseDuringCalls.TotalMilliseconds:F2} ms, calls past deadline {_idleGcStats.PastDeadline}");
         var network = _net.Statistics;
         _sb.Append($"\n  process CPU avg {cpu.TotalSeconds / seconds:F2} logical CPUs, pool now {System.Threading.ThreadPool.ThreadCount} threads, {System.Threading.ThreadPool.PendingWorkItemCount} pending");
         if (network.SentBytes >= _summaryNetwork.SentBytes && network.ReceivedBytes >= _summaryNetwork.ReceivedBytes)
@@ -784,6 +935,7 @@ public sealed partial class SlowTickReportSystem : EntitySystem
         AppendGroup("PVS", PvsPhases);
         AppendGroup("physics", PhysicsPhases);
         AppendGroup("maps", MapPhases);
+        AppendGroup("shipyard", ShipyardPhases); // SCM
 
         void AppendGroup(string label, string[] names)
         {

@@ -110,7 +110,7 @@ public sealed partial class SCMBloodSpraySystem : EntitySystem
 
         var reach = Queue((gridUid, grid), xform, angle, tiles, color);
 
-        var spray = Spawn(SprayProto, _transform.GetMoverCoordinates(body, xform));
+        var spray = SpawnAttachedTo(SprayProto, _transform.GetMoverCoordinates(body, xform)); // SCM
         var comp = EnsureComp<SCMBloodSprayComponent>(spray);
         comp.Angle = (float) angle.Theta;
         comp.Distance = reach;
@@ -221,7 +221,7 @@ public sealed partial class SCMBloodSpraySystem : EntitySystem
         var centre = new EntityCoordinates(splat.Grid, (Vector2) splat.Tile + new Vector2(0.5f, 0.5f));
         Cap(centre);
 
-        var entity = Spawn(WallSplatProto, centre);
+        var entity = SpawnAttachedTo(WallSplatProto, centre); // SCM
         var comp = EnsureComp<SCMBloodSplatComponent>(entity);
         comp.Color = splat.Color.WithAlpha(splat.Color.A * WallAlpha);
         comp.State = _random.Pick(WallStates);

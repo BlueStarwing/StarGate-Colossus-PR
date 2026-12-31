@@ -86,7 +86,7 @@ public abstract partial class SharedEmpSystem : EntitySystem
         }
         // TODO: replace with PredictedSpawn once it works with animated sprites
         if (_net.IsServer)
-            SetBlastVisualRange(Spawn(EmpPulseEffectPrototype, coordinates), range); // SCM
+            SetBlastVisualRange(SpawnAttachedTo(EmpPulseEffectPrototype, coordinates), range); // SCM
 
         _audio.PlayPredicted(EmpSound, coordinates, user);
     }
@@ -124,7 +124,7 @@ public abstract partial class SharedEmpSystem : EntitySystem
 
         // TODO: replace with PredictedSpawn once it works with animated sprites
         if (ev.Affected && _net.IsServer)
-            Spawn(EmpDisabledEffectPrototype, Transform(uid).Coordinates);
+            SpawnAttachedTo(EmpDisabledEffectPrototype, Transform(uid).Coordinates); // SCM
 
         if (!ev.Disabled)
             return ev.Affected;

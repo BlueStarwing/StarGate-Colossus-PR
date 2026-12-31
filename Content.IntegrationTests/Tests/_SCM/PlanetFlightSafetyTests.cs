@@ -194,7 +194,7 @@ public sealed class PlanetFlightSafetyTests
         {
             Assert.That(levels.SCMHoversOverGround(hull), Is.True);
             EntityUid Spawn(string prototype, int x, int y)
-                => entities.SpawnEntity(prototype, new EntityCoordinates(hull, new Vector2(x + 0.5f, y + 0.5f)));
+                => entities.SpawnAttachedTo(prototype, new EntityCoordinates(hull, new Vector2(x + 0.5f, y + 0.5f))); // SCM
 
             void Open(EntityUid door)
             {

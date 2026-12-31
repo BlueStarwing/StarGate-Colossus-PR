@@ -175,7 +175,7 @@ public sealed partial class PuddleSystem
 
             if (solution.Volume == FixedPoint2.Zero)
             {
-                Spawn("PuddleSparkle", Transform(uid).Coordinates);
+                SpawnAttachedTo("PuddleSparkle", Transform(uid).Coordinates);
                 QueueDel(uid);
             }
 

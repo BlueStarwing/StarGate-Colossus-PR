@@ -5,6 +5,7 @@ using Content.Shared._SCM.CCVar;
 using Robust.Client.Graphics;
 using Robust.Shared.Configuration;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes; // SCM
 
 namespace Content.IntegrationTests.Tests._SCM;
 
@@ -18,7 +19,10 @@ public sealed class AdaptiveViewportIntegrationTest
         var client = pair.Client;
         await client.WaitAssertion(() =>
         {
-            using var shader = client.ProtoMan.Index<ShaderPrototype>("SCMSharpScale").InstanceUnique();
+            // SCM-start
+            ProtoId<ShaderPrototype> sharpScale = "SCMSharpScale";
+            using var shader = client.ProtoMan.Index(sharpScale).InstanceUnique();
+            // SCM-end
             shader.SetParameter("OUTPUT_SCALE", new Vector2(1.1f));
             var cfg = client.ResolveDependency<IConfigurationManager>();
             cfg.SetCVar(CCVars.ViewportStretch, true);

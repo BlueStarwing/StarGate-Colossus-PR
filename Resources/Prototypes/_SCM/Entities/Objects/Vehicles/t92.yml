@@ -241,11 +241,14 @@
     state: typhoon_interior
   - type: VehicleTurret
     sprite: _SCM/Structures/Vehicles/Tank/platform.rsi
+    # SCM-start
+    pivotHeightPixels: 0
     pixelOffsets:
-      South: 0, 0
-      North: 0, 0
-      East: 0, 0
-      West: 0, 0
+      South: 0, 5.5
+      North: 0, 5.5
+      East: 0, 5.5
+      West: 0, 5.5
+    # SCM-end
   - type: HardpointSlots
     family: Longstreet
     loadout:

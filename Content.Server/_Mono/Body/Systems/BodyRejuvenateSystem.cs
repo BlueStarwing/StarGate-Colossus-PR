@@ -318,7 +318,7 @@ public sealed partial class BodyRejuvenateSystem : EntitySystem
             return null;
 
         // Spawn the new part
-        var newPart = Spawn(partPrototype, parentTransform.Coordinates);
+        var newPart = SpawnAttachedTo(partPrototype, parentTransform.Coordinates); // SCM
 
         if (!TryComp<BodyPartComponent>(newPart, out var partComponent))
         {
@@ -367,7 +367,7 @@ public sealed partial class BodyRejuvenateSystem : EntitySystem
             _bodySystem.TryCreateOrganSlot(partEntity, organSlotId, out var slot, partComponent);
 
             // Spawn and attach the missing organ
-            var newOrgan = Spawn(organPrototype, partTransform.Coordinates);
+            var newOrgan = SpawnAttachedTo(organPrototype, partTransform.Coordinates); // SCM
             if (TryComp<OrganComponent>(newOrgan, out var organComponent))
             {
                 if (!_bodySystem.InsertOrgan(partEntity, newOrgan, organSlotId, partComponent, organComponent))

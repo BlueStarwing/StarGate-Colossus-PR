@@ -129,7 +129,7 @@ public abstract partial class SharedShipRepairSystem : EntitySystem
     public void RestoreEntity(Entity<MapGridComponent> grid, ShipRepairDataComponent data, ShipRepairEntitySpecifier spec)
     {
         var coords = new EntityCoordinates(grid, spec.LocalPosition);
-        var spawned = Spawn(data.EntityPalette[spec.ProtoIndex], coords);
+        var spawned = SpawnAttachedTo(data.EntityPalette[spec.ProtoIndex], coords);
         _transform.SetLocalRotation(spawned, spec.Rotation);
         spec.OriginalEntity = GetNetEntity(spawned);
         if (TryComp<ShipRepairableComponent>(spawned, out var item))

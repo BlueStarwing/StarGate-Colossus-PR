@@ -20,8 +20,10 @@ public sealed class XM25Tests
             var entities = server.EntMan;
             var guns = server.System<SharedGunSystem>();
             var slots = server.System<ItemSlotsSystem>();
-            var xm25 = entities.SpawnEntity("WeaponLauncherXM25", map.GridCoords);
-            var anubis = entities.SpawnEntity("WeaponLauncherTSFAnubis", map.GridCoords);
+            // SCM-start
+            var xm25 = entities.SpawnAttachedTo("WeaponLauncherXM25", map.GridCoords);
+            var anubis = entities.SpawnAttachedTo("WeaponLauncherTSFAnubis", map.GridCoords);
+            // SCM-end
             foreach (var weapon in new[] { xm25, anubis })
                 guns.SetBoltClosed(weapon, entities.GetComponent<ChamberMagazineAmmoProviderComponent>(weapon), true);
 

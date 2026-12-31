@@ -75,11 +75,13 @@ public sealed class ZLevelInteractionTests
             var (lower, upper, floor) = Floors(pair);
             var grid = entities.GetComponent<MapGridComponent>(upper);
             maps.SetTile(upper, grid, Vector2i.Zero, Tile.Empty);
-            entities.SpawnEntity("MonoCEZLevelLadderRMCFull", new EntityCoordinates(lower, new Vector2(0.5f)));
+            entities.SpawnAttachedTo("MonoCEZLevelLadderRMCFull", new EntityCoordinates(lower, new Vector2(0.5f))); // SCM
             from = up ? lower : upper;
             to = up ? upper : lower;
-            actor = entities.SpawnEntity(ViewerProto, new EntityCoordinates(from, new Vector2(0.5f, up ? 0.75f : 0.25f)));
-            patient = entities.SpawnEntity(ViewerProto, new EntityCoordinates(from, new Vector2(-0.4f, 0.5f)));
+            // SCM-start
+            actor = entities.SpawnAttachedTo(ViewerProto, new EntityCoordinates(from, new Vector2(0.5f, up ? 0.75f : 0.25f)));
+            patient = entities.SpawnAttachedTo(ViewerProto, new EntityCoordinates(from, new Vector2(-0.4f, 0.5f)));
+            // SCM-end
             if (up)
                 server.System<MobStateSystem>().ChangeMobState(patient, MobState.Critical);
             Assert.That(pulling.TryStartPull(actor, patient), Is.True);
@@ -117,8 +119,10 @@ public sealed class ZLevelInteractionTests
             var (lower, upper, _) = Floors(pair);
             here = new EntityCoordinates(lower, new Vector2(0.5f));
             above = new EntityCoordinates(upper, new Vector2(0.5f));
-            actor = entities.SpawnEntity(ViewerProto, here);
-            var item = entities.SpawnEntity("Crowbar", above.Offset(Vector2.UnitX));
+            // SCM-start
+            actor = entities.SpawnAttachedTo(ViewerProto, here);
+            var item = entities.SpawnAttachedTo("Crowbar", above.Offset(Vector2.UnitX));
+            // SCM-end
             Assert.That(hands.TryPickupAnyHand(actor, item), Is.False);
             interactions.UserInteraction(actor, here, item);
             Assert.That(hands.IsHolding(actor, item), Is.False);
@@ -130,7 +134,7 @@ public sealed class ZLevelInteractionTests
             Assert.That(hands.IsHolding(actor, item), Is.True);
             Assert.That(hands.TryDrop(actor, item, above.Offset(Vector2.UnitX)), Is.True);
 
-            weapon = entities.SpawnEntity("WeaponPistolViper", above);
+            weapon = entities.SpawnAttachedTo("WeaponPistolViper", above); // SCM
             Assert.That(hands.TryPickup(actor, weapon), Is.True);
             guns.SetBoltClosed(weapon, entities.GetComponent<ChamberMagazineAmmoProviderComponent>(weapon), true, actor);
         });
@@ -143,7 +147,7 @@ public sealed class ZLevelInteractionTests
             Assert.That(gun.NextFire, Is.LessThanOrEqualTo(server.Timing.CurTime));
             Assert.That(entities.GetComponent<MeleeWeaponComponent>(weapon).NextAttack,
                 Is.LessThanOrEqualTo(server.Timing.CurTime));
-            var target = entities.SpawnEntity(ViewerProto, here.Offset(Vector2.UnitX * 2f));
+            var target = entities.SpawnAttachedTo(ViewerProto, here.Offset(Vector2.UnitX * 2f)); // SCM
             int Ammo()
             {
                 var count = new GetAmmoCountEvent();
@@ -185,7 +189,7 @@ public sealed class ZLevelInteractionTests
             maps.SetTile(map, city, new Vector2i(1, 0), floor);
             Assert.That(ScalingViewport.WgNothingInView(entities, map, view), Is.False);
             maps.SetTile(map, city, new Vector2i(1, 0), Tile.Empty);
-            var loose = entities.SpawnEntity("Crowbar", new EntityCoordinates(map, Vector2.Zero));
+            var loose = entities.SpawnAttachedTo("Crowbar", new EntityCoordinates(map, Vector2.Zero)); // SCM
             Assert.That(ScalingViewport.WgNothingInView(entities, map, view), Is.False);
             entities.DeleteEntity(loose);
             Assert.That(ScalingViewport.WgNothingInView(entities, map, view), Is.True);

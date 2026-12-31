@@ -160,7 +160,7 @@ public sealed partial class GunSystem : SharedGunSystem
             if (!TryComp(coords.EntityId, out TransformComponent? relativeXform))
                 continue;
 
-            var ent = Spawn(HitscanProto, coords);
+            var ent = SpawnAttachedTo(HitscanProto, coords); // SCM
             var sprite = Comp<SpriteComponent>(ent);
 
             var xform = Transform(ent);
@@ -403,7 +403,7 @@ public sealed partial class GunSystem : SharedGunSystem
             originEv.Origin = exit;
         }
 
-        var ent = Spawn(message.Prototype, coordinates);
+        var ent = SpawnAttachedTo(message.Prototype, coordinates);
         // Вспышка остаётся вдоль ствола. Направление летящей пули включает разброс и приходит позже.
         if (onBarrel)
             TransformSystem.SetLocalRotationNoLerp(ent, Angle.FromDegrees(-90));

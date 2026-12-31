@@ -5,6 +5,7 @@ using Content.Shared.Body.Part;
 using Content.Shared.Chemistry;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Components.SolutionManager;
+using Content.Shared.Chemistry.Dispenser; // SCM
 using Content.Shared.Chemistry.Reaction;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Kitchen.Components;
@@ -26,6 +27,7 @@ public sealed partial class ChemistryGuideDataSystem : SharedChemistryGuideDataS
     private readonly Dictionary<string, List<ReagentSourceData>> _reagentSources = new();
 
     // SCM-start
+    private static readonly ProtoId<ReagentDispenserInventoryPrototype> StandardInventory = "ChemDispenserStandardInventory";
     private readonly Dictionary<string, List<ReactionPrototype>> _recipes = new();
     private readonly HashSet<string> _dispensed = new();
 
@@ -65,7 +67,7 @@ public sealed partial class ChemistryGuideDataSystem : SharedChemistryGuideDataS
         // SCM-start
         _recipes.Clear();
         _dispensed.Clear();
-        if (PrototypeManager.TryIndex<Content.Shared.Chemistry.Dispenser.ReagentDispenserInventoryPrototype>("ChemDispenserStandardInventory", out var inventory))
+        if (PrototypeManager.TryIndex(StandardInventory, out var inventory))
         {
             foreach (var jug in inventory.Inventory)
             {

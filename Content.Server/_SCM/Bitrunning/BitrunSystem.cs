@@ -357,7 +357,7 @@ public sealed partial class BitrunSystem : EntitySystem
             _deletion.QueueDelete(run.Map, TimeSpan.FromMilliseconds(2), deferUntilNextTick: true);
 
         if (success && console != null && Online(run.Console))
-            Spawn(console.Reward, Transform(run.Console).Coordinates);
+            SpawnAttachedTo(console.Reward, Transform(run.Console).Coordinates); // SCM
 
         RefreshAll();
     }

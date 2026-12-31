@@ -57,7 +57,7 @@ public sealed class SCMChooseVoiceMessage(NetEntity head, string voice) : BoundU
     public readonly string Voice = voice;
 }
 
-public sealed class SCMVocalSurgerySystem : EntitySystem
+public sealed partial class SCMVocalSurgerySystem : EntitySystem // SCM
 {
     [Dependency] private SharedBodySystem _body = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;

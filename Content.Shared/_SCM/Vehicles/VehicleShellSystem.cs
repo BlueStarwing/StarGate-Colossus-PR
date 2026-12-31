@@ -80,7 +80,7 @@ public sealed partial class VehicleShellSystem : EntitySystem
         for (var i = 0; i < args.Shots && GetCount(ent.Comp, index) > 0; i++)
         {
             ent.Comp.Counts[index]--;
-            var shell = Spawn(ent.Comp.Shells[index].Proto, args.Coordinates);
+            var shell = SpawnAttachedTo(ent.Comp.Shells[index].Proto, args.Coordinates); // SCM
             if (TryComp<CartridgeAmmoComponent>(shell, out var cartridge))
                 args.Ammo.Add((shell, cartridge));
             else if (TryComp<AmmoComponent>(shell, out var ammo))

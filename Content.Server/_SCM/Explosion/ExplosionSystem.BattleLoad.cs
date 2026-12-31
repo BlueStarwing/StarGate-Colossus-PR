@@ -28,7 +28,7 @@ public sealed partial class ExplosionSystem
     private const int MicroMaxPerTick = 40;
     private static readonly TimeSpan MicroMaxTime = TimeSpan.FromMilliseconds(3);
 
-    private readonly Queue<MicroExplosion> _microQueue = new(); // SCM
+    private Queue<MicroExplosion> _microQueue = new(); // SCM
     private readonly HashSet<EntityUid> _microProcessed = new();
     private readonly List<(Vector2i GridIndices, Tile Tile)> _microTiles = new();
     private readonly List<(MapCoordinates Position, TimeSpan Until)> _smallExplosionSounds = new();
@@ -83,17 +83,24 @@ public sealed partial class ExplosionSystem
 
     private void ProcessMicroExplosions()
     {
-        if (_microQueue.Count == 0)
+        // SCM-start
+        var queue = _microQueue;
+        if (queue.Count == 0)
             return;
 
-        // SCM-start
-        // Leave chain reactions queued for the next tick, behind the rest of this salvo.
-        var limit = Math.Min(_microQueue.Count, MicroMaxPerTick);
-        var start = System.Diagnostics.Stopwatch.GetTimestamp();
-        for (var i = 0; i < limit && System.Diagnostics.Stopwatch.GetElapsedTime(start) < MicroMaxTime; i++)
+        // Only process the initial batch. A chain reaction starts on the next tick.
+        var count = Math.Min(queue.Count, MicroMaxPerTick);
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        for (var i = 0; i < count; i++)
         {
-            ApplyMicroExplosion(_microQueue.Peek());
-            _microQueue.Dequeue();
+            if (System.Diagnostics.Stopwatch.GetElapsedTime(started) >= MicroMaxTime)
+                break;
+
+            // Leave the head queued if damage handling throws. A round reset replaces the queue.
+            ApplyMicroExplosion(queue.Peek());
+            if (!ReferenceEquals(queue, _microQueue))
+                break;
+            queue.Dequeue();
         }
         // SCM-end
     }

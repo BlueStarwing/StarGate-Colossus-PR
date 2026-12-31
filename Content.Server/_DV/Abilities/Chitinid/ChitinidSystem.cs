@@ -62,7 +62,7 @@ public sealed partial class ChitinidSystem : EntitySystem
             if (_timing.CurTime < chitzite.NextCough)
                 continue;
 
-            Spawn(chitinid.ChitzitePrototype, Transform(ent).Coordinates);
+            SpawnAttachedTo(chitinid.ChitzitePrototype, Transform(ent).Coordinates); // SCM
             chitinid.AmountAbsorbed = 0f;
             RemCompDeferred(ent, chitzite);
         }

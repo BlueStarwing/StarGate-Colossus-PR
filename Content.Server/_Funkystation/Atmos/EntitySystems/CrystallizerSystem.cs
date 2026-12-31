@@ -291,7 +291,7 @@ namespace Content.Server._Funkystation.Atmos.Systems
                     {
                         for (int i = 0; i < amount; i++)
                         {
-                            var entity = Spawn(productId, coords);
+                            var entity = SpawnAttachedTo(productId, coords); // SCM
                         }
                     }
                 }

@@ -52,7 +52,7 @@ public sealed class PlanetShieldTest
         TransformComponent Transform(EntityUid uid) => entities.GetComponent<TransformComponent>(uid);
         EntityUid AddEmitter(EntityUid grid, float x)
         {
-            var uid = entities.SpawnEntity("ShieldGeneratorSmall", new EntityCoordinates(grid, new Vector2(x, 5.5f)));
+            var uid = entities.SpawnAttachedTo("ShieldGeneratorSmall", new EntityCoordinates(grid, new Vector2(x, 5.5f))); // SCM
             power.SetNeedsPower(uid, false);
             return uid;
         }
@@ -64,7 +64,7 @@ public sealed class PlanetShieldTest
             var emitter = entities.GetComponent<ShipShieldEmitterComponent>(primary);
             foreach (var own in new[] { true, false })
             {
-                var shot = entities.SpawnEntity("20mmBullet", new EntityCoordinates(hull, new Vector2(6.5f)));
+                var shot = entities.SpawnAttachedTo("20mmBullet", new EntityCoordinates(hull, new Vector2(6.5f))); // SCM
                 entities.EnsureComponent<ProjectileGridPhaseComponent>(shot).SourceGrid = own ? hull : ground;
                 var before = emitter.Damage;
                 var collision = new PreventCollideEvent(field, shot,

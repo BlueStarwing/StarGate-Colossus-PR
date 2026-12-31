@@ -51,11 +51,11 @@ public sealed class StoreTests
         EntityUid shard = default;
         await server.WaitAssertion(() =>
         {
-            shard = em.SpawnEntity("CrystalBlueLittle", map.GridCoords);
+            shard = em.SpawnAttachedTo("CrystalBlueLittle", map.GridCoords);
             var rewards = em.GetComponent<ContrabandComponent>(shard).TurnInValues;
             Assert.That(rewards["Doubloon"], Is.EqualTo(15));
             Assert.That(rewards["FederationMilitaryCredit"], Is.EqualTo(15));
-            var uplink = em.SpawnEntity("VendingMachineColossusUplink", map.GridCoords);
+            var uplink = em.SpawnAttachedTo("VendingMachineColossusUplink", map.GridCoords);
             var store = em.GetComponent<StoreComponent>(uplink);
             Assert.That(server.System<StoreSystem>().TryAddCurrency((shard, null), (uplink, store)));
             Assert.That(store.Balance["MonolithicCrystal"], Is.EqualTo(FixedPoint2.New(1)));
@@ -74,9 +74,9 @@ public sealed class StoreTests
         var map = await pair.CreateTestMap();
         await server.WaitAssertion(() =>
         {
-            var user = server.EntMan.SpawnEntity("MobHuman", map.GridCoords);
+            var user = server.EntMan.SpawnAttachedTo("MobHuman", map.GridCoords);
             server.PlayerMan.SetAttachedEntity(pair.Player!, user);
-            var pda = server.EntMan.SpawnEntity("InventoryPdaDummy", map.GridCoords);
+            var pda = server.EntMan.SpawnAttachedTo("InventoryPdaDummy", map.GridCoords);
             var ui = server.System<SharedUserInterfaceSystem>();
             Assert.That(ui.TryOpenUi(pda, StoreUiKey.Key, user), Is.True);
 
@@ -147,9 +147,11 @@ public sealed class StoreTests
             var invSystem = entManager.System<InventorySystem>();
             var mindSystem = entManager.System<SharedMindSystem>();
 
-            human = entManager.SpawnEntity("HumanUniformDummy", coordinates);
-            uniform = entManager.SpawnEntity("UniformDummy", coordinates);
-            pda = entManager.SpawnEntity("InventoryPdaDummy", coordinates);
+            // SCM-start
+            human = entManager.SpawnAttachedTo("HumanUniformDummy", coordinates);
+            uniform = entManager.SpawnAttachedTo("UniformDummy", coordinates);
+            pda = entManager.SpawnAttachedTo("InventoryPdaDummy", coordinates);
+            // SCM-end
 
             Assert.That(invSystem.TryEquip(human, uniform, "jumpsuit"));
             Assert.That(invSystem.TryEquip(human, pda, "id"));

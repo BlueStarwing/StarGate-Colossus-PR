@@ -31,7 +31,7 @@ public sealed class AddictionTest
 
         await server.WaitAssertion(() =>
         {
-            human = entities.SpawnEntity("MobHuman", map.GridCoords);
+            human = entities.SpawnAttachedTo("MobHuman", map.GridCoords); // SCM
 
             // the trait, with a chemical none of the addictions use
             entities.AddComponent(human, new ChemicalDependencyComponent { Reagent = "Bicaridine" });
@@ -80,7 +80,7 @@ public sealed class AddictionTest
 
         await server.WaitAssertion(() =>
         {
-            human = entities.SpawnEntity("MobHuman", map.GridCoords);
+            human = entities.SpawnAttachedTo("MobHuman", map.GridCoords); // SCM
             entities.AddComponent(human, new ChemicalDependencyComponent { Reagent = "Bicaridine" });
 
             var omnizine = new Solution();

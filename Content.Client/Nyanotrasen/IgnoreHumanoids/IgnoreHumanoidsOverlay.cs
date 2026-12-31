@@ -40,7 +40,7 @@ public sealed class IgnoreHumanoidsOverlay : Overlay
             if (sprite.Visible && !_effectList.ContainsKey(uid))
             {
                 _sprite.SetVisible((uid, sprite), false);
-                var effect = _entManager.SpawnEntity("EffectUnknownHumanoid", xform.Coordinates);
+                var effect = _entManager.SpawnAttachedTo("EffectUnknownHumanoid", xform.Coordinates); // SCM
                 _effectList.Add(uid, effect);
             }
         }

@@ -125,7 +125,7 @@ public static class PlanetFixture
 
         await server.WaitPost(() =>
         {
-            body = entMan.SpawnEntity(PlanetBodyProto, new MapCoordinates(Vector2.Zero, map.MapId));
+            body = entMan.Spawn(PlanetBodyProto, new MapCoordinates(Vector2.Zero, map.MapId)); // SCM
 
             // The production writer, so Sanctioned mirrors the surface prototype.
             ApplySurfaceTo(pair, body, SurfaceProto);
@@ -154,7 +154,7 @@ public static class PlanetFixture
 
         await server.WaitPost(() =>
         {
-            viewer = entMan.SpawnEntity(proto, new EntityCoordinates(map, pos));
+            viewer = entMan.SpawnAttachedTo(proto, new EntityCoordinates(map, pos)); // SCM
             server.PlayerMan.SetAttachedEntity(pair.Player!, viewer);
         });
 
@@ -318,7 +318,7 @@ public static class PlanetFixture
     private static void SpawnOnHull(TestPair pair, EntityUid hull, string proto, int x, int y, double degrees = 0)
     {
         var server = pair.Server;
-        var uid = server.EntMan.SpawnEntity(proto, new EntityCoordinates(hull, new Vector2(x + 0.5f, y + 0.5f)));
+        var uid = server.EntMan.SpawnAttachedTo(proto, new EntityCoordinates(hull, new Vector2(x + 0.5f, y + 0.5f))); // SCM
 
         if (degrees != 0)
             server.System<SharedTransformSystem>().SetLocalRotation(uid, Angle.FromDegrees(degrees));
@@ -431,7 +431,7 @@ public static class PlanetFixture
 
             Assert.That(console, Is.Not.EqualTo(EntityUid.Invalid), "The hull has no shuttle console to pilot from.");
 
-            pilot = entMan.SpawnEntity(ViewerProto, new EntityCoordinates(hull, new Vector2(2.5f, 3.5f)));
+            pilot = entMan.SpawnAttachedTo(ViewerProto, new EntityCoordinates(hull, new Vector2(2.5f, 3.5f))); // SCM
             var pilotComp = entMan.EnsureComponent<PilotComponent>(pilot);
             pilotComp.Console = console;
             pilotComp.HeldButtons = button;
@@ -478,7 +478,7 @@ public static class PlanetFixture
         {
             for (var i = 0; i < count; i++)
             {
-                var uid = entMan.SpawnEntity("WGThrusterLanding", new EntityCoordinates(hull, new Vector2(1.5f + i, 1.5f)));
+                var uid = entMan.SpawnAttachedTo("WGThrusterLanding", new EntityCoordinates(hull, new Vector2(1.5f + i, 1.5f))); // SCM
 
                 // No cabling on a code-built hull.
                 receiver.SetNeedsPower(uid, false);

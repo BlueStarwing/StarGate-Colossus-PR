@@ -77,13 +77,17 @@ public class DeviceNetworkingBenchmark
                 ["testbool"] = true
             };
 
-            _sourceEntity = entityManager.SpawnEntity("DummyNetworkDevicePrivate", MapCoordinates.Nullspace);
-            _sourceWirelessEntity = entityManager.SpawnEntity("DummyWirelessNetworkDevice", MapCoordinates.Nullspace);
+            // SCM-start
+            _sourceEntity = entityManager.Spawn("DummyNetworkDevicePrivate", MapCoordinates.Nullspace);
+            _sourceWirelessEntity = entityManager.Spawn("DummyWirelessNetworkDevice", MapCoordinates.Nullspace);
+            // SCM-end
 
             for (var i = 0; i < EntityCount; i++)
             {
-                _targetEntities.Add(entityManager.SpawnEntity("DummyNetworkDevicePrivate", MapCoordinates.Nullspace));
-                _targetWirelessEntities.Add(entityManager.SpawnEntity("DummyWirelessNetworkDevice", MapCoordinates.Nullspace));
+                // SCM-start
+                _targetEntities.Add(entityManager.Spawn("DummyNetworkDevicePrivate", MapCoordinates.Nullspace));
+                _targetWirelessEntities.Add(entityManager.Spawn("DummyWirelessNetworkDevice", MapCoordinates.Nullspace));
+                // SCM-end
             }
         });
     }

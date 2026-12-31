@@ -4,8 +4,12 @@ using Robust.Shared.Serialization;
 namespace Content.Shared._Goobstation.Weapons.Multihit;
 
 [Serializable, NetSerializable, ImplicitDataDefinitionForInheritors]
-public abstract partial class BaseMultihitUserConditionEvent : HandledEntityEventArgs
+// SCM-start
+public abstract partial class BaseMultihitUserConditionEvent : EntityEventArgs, IHandleableEvent
 {
+    public bool Handled { get; set; }
+    // SCM-end
+
     public EntityUid User = EntityUid.Invalid;
 }
 

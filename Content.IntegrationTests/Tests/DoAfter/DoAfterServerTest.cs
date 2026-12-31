@@ -68,7 +68,7 @@ namespace Content.IntegrationTests.Tests.DoAfter
             Task<DoAfterStatus> task = null;
             await server.WaitAssertion(() =>
             {
-                var mob = server.EntMan.SpawnEntity("DoAfterDummy", MapCoordinates.Nullspace);
+                var mob = server.EntMan.Spawn("DoAfterDummy", MapCoordinates.Nullspace);
                 if (tagged)
                     server.System<Content.Shared.Tag.TagSystem>().AddTag(mob, "InstantDoAfters");
 
@@ -99,7 +99,7 @@ namespace Content.IntegrationTests.Tests.DoAfter
             await server.WaitPost(() =>
             {
                 var tickTime = 1.0f / timing.TickRate;
-                var mob = entityManager.SpawnEntity("DoAfterDummy", MapCoordinates.Nullspace);
+                var mob = entityManager.Spawn("DoAfterDummy", MapCoordinates.Nullspace); // SCM
                 var args = new DoAfterArgs(entityManager, mob, tickTime / 2, ev, null) { Broadcast = true };
 #pragma warning disable NUnit2045 // Interdependent assertions.
                 Assert.That(doAfterSystem.TryStartDoAfter(args));
@@ -123,8 +123,8 @@ namespace Content.IntegrationTests.Tests.DoAfter
             await server.WaitAssertion(() =>
             {
                 var entities = server.EntMan;
-                var user = entities.SpawnEntity("MobHuman", map.MapCoords);
-                var scissors = entities.SpawnEntity("BarberScissors", map.MapCoords);
+                var user = entities.Spawn("MobHuman", map.MapCoords);
+                var scissors = entities.Spawn("BarberScissors", map.MapCoords);
                 var mirror = entities.GetComponent<MagicMirrorComponent>(scissors);
                 mirror.Target = user;
                 void Change() => entities.EventBus.RaiseLocalEvent(scissors,
@@ -159,7 +159,7 @@ namespace Content.IntegrationTests.Tests.DoAfter
             {
                 var tickTime = 1.0f / timing.TickRate;
 
-                var mob = entityManager.SpawnEntity("DoAfterDummy", MapCoordinates.Nullspace);
+                var mob = entityManager.Spawn("DoAfterDummy", MapCoordinates.Nullspace); // SCM
                 var args = new DoAfterArgs(entityManager, mob, tickTime * 2, ev, null) { Broadcast = true };
 
                 if (!doAfterSystem.TryStartDoAfter(args, out var id))

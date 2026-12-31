@@ -82,6 +82,7 @@ namespace Content.Server.Power.EntitySystems
 
         private void ApcPowerReceiverInit(EntityUid uid, ApcPowerReceiverComponent component, ComponentInit args)
         {
+            component.NetworkLoad.Paused = Paused(uid); // SCM
             AllocLoad(component.NetworkLoad);
         }
 
@@ -114,6 +115,7 @@ namespace Content.Server.Power.EntitySystems
 
         private void BatteryInit(EntityUid uid, PowerNetworkBatteryComponent component, ComponentInit args)
         {
+            component.NetworkBattery.Paused = Paused(uid); // SCM
             AllocBattery(component.NetworkBattery);
         }
 
@@ -135,6 +137,7 @@ namespace Content.Server.Power.EntitySystems
         private void PowerConsumerInit(EntityUid uid, PowerConsumerComponent component, ComponentInit args)
         {
             _powerNetConnector.BaseNetConnectorInit(component);
+            component.NetworkLoad.Paused = Paused(uid); // SCM
             AllocLoad(component.NetworkLoad);
         }
 
@@ -156,6 +159,7 @@ namespace Content.Server.Power.EntitySystems
         private void PowerSupplierInit(EntityUid uid, PowerSupplierComponent component, ComponentInit args)
         {
             _powerNetConnector.BaseNetConnectorInit(component);
+            component.NetworkSupply.Paused = Paused(uid); // SCM
             AllocSupply(component.NetworkSupply);
         }
 
@@ -354,6 +358,13 @@ namespace Content.Server.Power.EntitySystems
                 // Check if the entity has an internal battery
                 if (_apcBatteryQuery.TryComp(uid, out var apcBattery) && _batteryQuery.TryComp(uid, out var battery))
                 {
+                    // SCM-start
+                    // A suspended map must not charge or drain a device's internal battery.
+                    metadata = MetaData(uid);
+                    if (Paused(uid, metadata))
+                        continue;
+                    // SCM-end
+
                     apcReceiver.Load = apcBattery.IdleLoad;
 
                     // Try to draw power from the battery if there isn't sufficient external power
@@ -376,8 +387,7 @@ namespace Content.Server.Power.EntitySystems
                     if (apcBattery.Enabled != enableBattery)
                     {
                         apcBattery.Enabled = enableBattery;
-                        metadata = MetaData(uid);
-                        Dirty(uid, apcBattery, metadata);
+                        Dirty(uid, apcBattery, metadata); // SCM
 
                         var apcBatteryEv = new ApcPowerReceiverBatteryChangedEvent(enableBattery);
                         RaiseLocalEvent(uid, ref apcBatteryEv);

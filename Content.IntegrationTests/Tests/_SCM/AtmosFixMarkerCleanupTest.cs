@@ -31,7 +31,7 @@ public sealed class AtmosFixMarkerCleanupTest
         await server.WaitPost(() =>
         {
             Assert.That(MarkersOn(entMan, grid), Is.Zero);
-            spawned = entMan.SpawnEntity("AtmosFixBlockerMarker", new EntityCoordinates(grid, 0.5f, 0.5f));
+            spawned = entMan.SpawnAttachedTo("AtmosFixBlockerMarker", new EntityCoordinates(grid, 0.5f, 0.5f)); // SCM
         });
 
         await pair.RunTicksSync(2);

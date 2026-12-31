@@ -22,7 +22,7 @@ public sealed class AnomalyPulseTests
         await server.WaitAssertion(() =>
         {
             var entities = server.EntMan;
-            var uid = entities.SpawnEntity(null, MapCoordinates.Nullspace);
+            var uid = entities.Spawn(null, MapCoordinates.Nullspace); // SCM
             entities.AddComponent<ProjectileAnomalyComponent>(uid);
             var pulse = new AnomalyPulseEvent(uid, 1f, 1f, 1f);
             entities.EventBus.RaiseLocalEvent(uid, ref pulse);

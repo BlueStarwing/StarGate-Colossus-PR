@@ -95,7 +95,7 @@ public sealed partial class IpcTraitsSystem : EntitySystem
             _battery.UseCharge(batteryUid.Value, battery.MaxCharge * ent.Comp.BatteryLoss, battery);
 
         var coords = Transform(ent).Coordinates;
-        Spawn(ent.Comp.Effect, coords);
+        SpawnAttachedTo(ent.Comp.Effect, coords); // SCM
         _audio.PlayPvs(ent.Comp.Sound, ent);
         _popup.PopupEntity(Loc.GetString(ent.Comp.Popup), ent, PopupType.MediumCaution);
 

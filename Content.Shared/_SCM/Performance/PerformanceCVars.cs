@@ -17,6 +17,12 @@ public sealed class PerformanceCVars
     public static readonly CVarDef<int> DeviceNetGuardMaxBacklog =
         CVarDef.Create("scm.device_net_guard.max_backlog", 200000, CVar.SERVERONLY);
 
+    // SCM-start
+    /// <summary>Allow one optimized Gen0 request after a server tick with at least 11 ms to spare.</summary>
+    public static readonly CVarDef<bool> IdleGcEnabled =
+        CVarDef.Create("scm.idle_gc.enabled", false, CVar.SERVERONLY);
+    // SCM-end
+
     public static readonly CVarDef<float> SlowTickThresholdMs =
         CVarDef.Create("scm.slow_tick.threshold_ms", 250f, CVar.SERVERONLY);
 
@@ -47,6 +53,16 @@ public sealed class PerformanceCVars
 
     public static readonly CVarDef<float> MapDeletionBudgetMs =
         CVarDef.Create("scm.map_deletion.budget_ms", 4f, CVar.SERVERONLY);
+
+    // SCM-start
+    /// <summary>Time per tick for creating and starting shipyard grids. Zero loads the prepared grid at once.</summary>
+    public static readonly CVarDef<float> ShipyardLoadBudgetMs =
+        CVarDef.Create("scm.shipyard.load_budget_ms", 5f, CVar.SERVERONLY);
+
+    /// <summary>Total slice allowed when a ship can use spare tick time. Zero keeps the normal budgets.</summary>
+    public static readonly CVarDef<float> ShipyardIdleBudgetMs =
+        CVarDef.Create("scm.shipyard.idle_budget_ms", 6f, CVar.SERVERONLY);
+    // SCM-end
 
     public static readonly CVarDef<float> MapInitBudgetMs =
         CVarDef.Create("scm.map_init.budget_ms", 4f, CVar.SERVERONLY);

@@ -68,7 +68,7 @@ public sealed class BluespaceGridCleanupTests
             var claims = server.System<GridClaimerSystem>();
             var transform = server.System<SharedTransformSystem>();
             var controller = em.EnsureComponent<WorldControllerComponent>(map.MapUid);
-            var loader = em.SpawnEntity(null, new EntityCoordinates(map.MapUid, 10, 10));
+            var loader = em.SpawnAttachedTo(null, new EntityCoordinates(map.MapUid, 10, 10));
             em.EnsureComponent<WorldLoaderComponent>(loader);
             server.CfgMan.SetCVar(PerformanceCVars.ChunkLoadBudgetMs, 0.000001f);
             world.Update(1f);
@@ -88,15 +88,15 @@ public sealed class BluespaceGridCleanupTests
             var next = world.GetOrCreateChunk(nextCoords, map.MapUid)!.Value;
             var oldPlacer = em.EnsureComponent<DebrisFeaturePlacerControllerComponent>(origin);
             var newPlacer = em.GetComponent<DebrisFeaturePlacerControllerComponent>(next);
-            var wreck = em.SpawnEntity(null, new EntityCoordinates(map.MapUid, 10, 10));
+            var wreck = em.SpawnAttachedTo(null, new EntityCoordinates(map.MapUid, 10, 10));
             var owned = em.EnsureComponent<OwnedDebrisComponent>(wreck);
 #pragma warning disable RA0002
             owned.OwningController = origin;
             owned.LastKey = new Vector2(10, 10);
             oldPlacer.OwnedDebris[owned.LastKey] = wreck;
 #pragma warning restore RA0002
-            var first = em.SpawnEntity(null, map.GridCoords);
-            var second = em.SpawnEntity(null, map.GridCoords);
+            var first = em.SpawnAttachedTo(null, map.GridCoords);
+            var second = em.SpawnAttachedTo(null, map.GridCoords);
             var flag = em.EnsureComponent<GridClaimerComponent>(first);
             var otherFlag = em.EnsureComponent<GridClaimerComponent>(second);
             claims.ClaimGrid(wreck, (first, flag));
@@ -141,14 +141,14 @@ public sealed class BluespaceGridCleanupTests
         {
             var em = server.EntMan;
             var claims = server.System<GridClaimerSystem>();
-            var parent = em.SpawnEntity(null, new EntityCoordinates(map.MapUid, 10, 10));
-            var other = em.SpawnEntity(null, new EntityCoordinates(map.MapUid, 20, 10));
+            var parent = em.SpawnAttachedTo(null, new EntityCoordinates(map.MapUid, 10, 10));
+            var other = em.SpawnAttachedTo(null, new EntityCoordinates(map.MapUid, 20, 10));
             em.EnsureComponent<LinkedLifecycleGridParentComponent>(parent);
             var split = new GridSplitEvent([map.Grid, other], parent);
             em.EventBus.RaiseLocalEvent(parent, ref split);
             Assert.That(em.HasComponent<LinkedLifecycleGridChildComponent>(map.Grid), Is.True);
 
-            var device = em.SpawnEntity(null, map.GridCoords);
+            var device = em.SpawnAttachedTo(null, map.GridCoords);
             var flag = em.EnsureComponent<GridClaimerComponent>(device);
             claims.ClaimGrid(map.Grid, (device, flag));
             em.DeleteEntity(parent);
@@ -239,7 +239,7 @@ public sealed class BluespaceGridCleanupTests
             entities.GetComponent<BluespaceErrorRuleComponent>(rule).GridsUid.Add(map.Grid);
 #pragma warning restore RA0002
             entities.EnsureComponent<ClaimableGridComponent>(map.Grid);
-            var device = entities.SpawnEntity(null, map.GridCoords);
+            var device = entities.SpawnAttachedTo(null, map.GridCoords); // SCM
             var claiming = entities.EnsureComponent<GridClaimerComponent>(device);
 
             if (claimBeforeEnd)

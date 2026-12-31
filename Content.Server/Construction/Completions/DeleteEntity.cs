@@ -3,8 +3,14 @@ using JetBrains.Annotations;
 
 namespace Content.Server.Construction.Completions
 {
-    public sealed class ConstructionBeforeDeleteEvent : CancellableEntityEventArgs
+    public sealed class ConstructionBeforeDeleteEvent : EntityEventArgs, ICancellableEvent // SCM
     {
+        // SCM-start
+        public bool Cancelled { get; set; }
+        public void Cancel() => Cancelled = true;
+        public void Uncancel() => Cancelled = false;
+        // SCM-end
+
         public EntityUid? User;
 
         public ConstructionBeforeDeleteEvent(EntityUid? user)

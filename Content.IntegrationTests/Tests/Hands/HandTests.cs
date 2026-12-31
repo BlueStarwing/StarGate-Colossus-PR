@@ -31,7 +31,7 @@ public sealed class HandTests
         EntityUid player = default;
         await server.WaitPost(() =>
         {
-            player = server.EntMan.SpawnEntity("MobHuman", map.GridCoords);
+            player = server.EntMan.SpawnAttachedTo("MobHuman", map.GridCoords);
             server.PlayerMan.SetAttachedEntity(pair.Player!, player);
         });
         await pair.RunTicksSync(5);
@@ -61,7 +61,7 @@ public sealed class HandTests
         await server.WaitPost(() =>
         {
             var xform = entMan.GetComponent<TransformComponent>(player);
-            item = entMan.SpawnEntity("Crowbar", tSys.GetMapCoordinates(player, xform: xform));
+            item = entMan.Spawn("Crowbar", tSys.GetMapCoordinates(player, xform: xform)); // SCM
             hands = entMan.GetComponent<HandsComponent>(player);
             sys.TryPickup(player, item, hands.ActiveHand!);
         });
@@ -100,8 +100,10 @@ public sealed class HandTests
         HandsComponent hands = default!;
 
         // spawn the elusive box and crowbar at the coordinates
-        await server.WaitPost(() => box = server.EntMan.SpawnEntity("TestPickUpThenDropInContainerTestBox", map.GridCoords));
-        await server.WaitPost(() => item = server.EntMan.SpawnEntity("Crowbar", map.GridCoords));
+        // SCM-start
+        await server.WaitPost(() => box = server.EntMan.SpawnAttachedTo("TestPickUpThenDropInContainerTestBox", map.GridCoords));
+        await server.WaitPost(() => item = server.EntMan.SpawnAttachedTo("Crowbar", map.GridCoords));
+        // SCM-end
 
         // place the player at the exact same coordinates and have them grab the crowbar
         await server.WaitPost(() =>

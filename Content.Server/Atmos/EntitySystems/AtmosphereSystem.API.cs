@@ -85,8 +85,14 @@ public partial class AtmosphereSystem
         if (WgIsUntrackedGround(entity.Owner, tile)) // WOLFGATE(Planets): bare planet ground nobody built on isn't tracked
             return;
 
-        if (_atmosQuery.Resolve(entity.Owner, ref entity.Comp, false))
-            entity.Comp.InvalidatedCoords.Add(tile);
+        // SCM-start
+        if (!_atmosQuery.Resolve(entity.Owner, ref entity.Comp, false))
+            return;
+
+        entity.Comp.InvalidatedCoords.Add(tile);
+        if (entity.Comp.ProcessingPaused && entity.Comp.CurrentRunInvalidatedTiles.Count != 0)
+            (entity.Comp.PendingRevalidationSeals ??= new()).Add(tile);
+        // SCM-end
     }
 
     public GasMixture?[]? GetTileMixtures(

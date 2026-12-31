@@ -33,8 +33,10 @@ public sealed class ThrowSweepDiagonalTests
             for (var y = -4; y <= 4; y++)
                 mapSys.SetTile(map.Grid, new Vector2i(x, y), new Tile(plating));
 
-            entMan.SpawnEntity("ReinforcedWindowDiagonal", new EntityCoordinates(map.Grid, 0.5f, 0.5f));
-            item = entMan.SpawnEntity("Wrench", new EntityCoordinates(map.Grid, start));
+            // SCM-start
+            entMan.SpawnAttachedTo("ReinforcedWindowDiagonal", new EntityCoordinates(map.Grid, 0.5f, 0.5f));
+            item = entMan.SpawnAttachedTo("Wrench", new EntityCoordinates(map.Grid, start));
+            // SCM-end
             throwing.TryThrow(item, direction * 8f, 20f, recoil: false, animated: false, playSound: false, doSpin: false);
         });
 

@@ -166,7 +166,7 @@ public sealed partial class FelinidSystem : EntitySystem
 
     private void SpawnHairball(EntityUid uid, FelinidComponent component)
     {
-        var hairball = Spawn(component.HairballPrototype, Transform(uid).Coordinates);
+        var hairball = SpawnAttachedTo(component.HairballPrototype, Transform(uid).Coordinates); // SCM
         var hairballComp = Comp<HairballComponent>(hairball);
 
         if (TryComp<BloodstreamComponent>(uid, out var bloodstream) && bloodstream.ChemicalSolution.HasValue)

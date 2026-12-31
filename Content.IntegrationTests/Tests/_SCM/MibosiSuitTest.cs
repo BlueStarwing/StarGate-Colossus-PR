@@ -34,11 +34,15 @@ public sealed class MibosiSuitTest
         await server.WaitAssertion(() =>
         {
             var inv = server.System<InventorySystem>();
-            var human = em.SpawnEntity("MobHuman", map.GridCoords);
-            oni = em.SpawnEntity("MobOni", map.GridCoords);
+            // SCM-start
+            var human = em.SpawnAttachedTo("MobHuman", map.GridCoords);
+            oni = em.SpawnAttachedTo("MobOni", map.GridCoords);
+            // SCM-end
             server.PlayerMan.SetAttachedEntity(pair.Player!, oni);
-            chest = em.SpawnEntity("ClothingOuterHardsuitMibosi", map.GridCoords);
-            mask = em.SpawnEntity("ClothingMaskMibosi", map.GridCoords);
+            // SCM-start
+            chest = em.SpawnAttachedTo("ClothingOuterHardsuitMibosi", map.GridCoords);
+            mask = em.SpawnAttachedTo("ClothingMaskMibosi", map.GridCoords);
+            // SCM-end
             Assert.That(inv.TryEquip(human, mask, "mask", silent: true), Is.False);
             Assert.That(inv.TryEquip(human, chest, "outerClothing", silent: true, force: true), Is.False);
             Assert.That(inv.TryEquip(oni, chest, "outerClothing", force: true));
@@ -54,7 +58,7 @@ public sealed class MibosiSuitTest
             em.EventBus.RaiseLocalEvent(oni, voice);
             Assert.That(voice.VoiceId, Is.EqualTo("Demon"));
 
-            var tank = em.SpawnEntity("OxygenTankFilled", map.GridCoords);
+            var tank = em.SpawnAttachedTo("OxygenTankFilled", map.GridCoords); // SCM
             Assert.That(inv.TryEquip(oni, tank, "suitstorage", force: true));
             var fuel = server.System<ItemSlotsSystem>().GetItemOrNull(chest, "jetpack-fuel");
             Assert.That(fuel, Is.Not.Null.And.Not.EqualTo(tank));

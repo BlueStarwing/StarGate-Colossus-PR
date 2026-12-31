@@ -23,7 +23,19 @@ using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.Utility;
 using Content.Shared.Doors.Components;
 using Robust.Shared.Map.Components;
-using Content.Server._SCM.Maps; // SCM
+// SCM-start
+using Microsoft.Extensions.ObjectPool;
+using System.IO;
+using System.Threading.Tasks;
+using Content.Server._Mono.Cleanup;
+using Content.Server._SCM.Maps;
+using Content.Shared._SCM.Performance;
+using Content.Shared._NF.Shipyard.Prototypes;
+using Robust.Shared.ContentPack;
+using Robust.Shared.Player;
+using Robust.Shared.Serialization.Markdown;
+using Robust.Shared.Serialization.Markdown.Mapping;
+// SCM-end
 
 namespace Content.Server._NF.Shipyard.Systems;
 
@@ -41,6 +53,239 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
     [Dependency] private ShipOwnershipSystem _shipOwnership = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private GradualMapDeletionSystem _gradualMapDeletion = default!; // SCM
+
+    // SCM-start
+    [Dependency] private IResourceManager _resources = default!;
+    [Dependency] private StagedMapInitSystem _stagedInit = default!;
+
+    // Only the first order owns a parser or a staging map. Never finish two grids in the same tick.
+    private readonly DefaultObjectPool<HashSet<EntityUid>> _accessQueryPool = new(new SetPolicy<EntityUid>(), 1);
+    private const int MaxPendingPurchases = 8;
+    private readonly List<PendingPurchase> _purchases = new();
+
+    private sealed class PendingPurchase(EntityUid console, ShipyardConsolePurchaseMessage message,
+        ICommonSession session, EntityUid card, EntityUid station, VesselPrototype vessel, NetEntity? dock, int? cash)
+    {
+        public readonly EntityUid Console = console;
+        public readonly ShipyardConsolePurchaseMessage Message = message;
+        public readonly ICommonSession Session = session;
+        public readonly EntityUid Card = card;
+        public readonly EntityUid Station = station;
+        public readonly ResPath Path = vessel.ShuttlePath;
+        public readonly int Price = vessel.Price;
+        public readonly NetEntity? Dock = dock;
+        public readonly int? Cash = cash;
+        public bool Paid;
+        public bool RepairSnapshotPrepared;
+        public Task<MappingDataNode?>? Parsing;
+        public MapLoaderSystem.PreparedGrid? Prepared;
+        public MapLoaderSystem.StagedGridLoad? Loading;
+        public TimeSpan Budget;
+        public TimeSpan IdleBudget;
+        public EntityUid? Map;
+        public EntityUid Grid;
+        public bool Cancelled;
+    }
+
+    private void OnPurchaseClosed(EntityUid uid, ShipyardConsoleComponent component, BoundUIClosedEvent args)
+    {
+        foreach (var order in _purchases)
+        {
+            if (order.Console == uid && order.Message.Actor == args.Actor && args.UiKey.Equals(order.Message.UiKey))
+                order.Cancelled = true;
+        }
+    }
+
+    private void OnBuyerDetached(PlayerDetachedEvent ev)
+    {
+        foreach (var order in _purchases)
+        {
+            if (order.Message.Actor == ev.Entity)
+                order.Cancelled = true;
+        }
+    }
+
+    public override void Update(float frameTime)
+    {
+        if (_purchases.Count == 0)
+            return;
+
+        for (var i = _purchases.Count - 1; i > 0; i--)
+        {
+            if (_purchases[i].Cancelled)
+                _purchases.RemoveAt(i);
+        }
+
+        var order = _purchases[0];
+        // Let the single parser finish even when its buyer leaves. Never block the simulation.
+        if (order.Parsing is { IsCompleted: false })
+            return;
+
+        // Finish a cancelled load in bounded steps before gradual deletion. Some entities do not
+        // have a parent yet, so deleting just the map mid-load would leak them.
+        if (order.Loading is { Grid: null } loading)
+        {
+            try
+            {
+                using var load = _shipyardProfiler.Group("Shipyard: load grid");
+                if (!loading.Step(_stagedInit.GridLoadBudget(order.Budget, order.IdleBudget)))
+                    return;
+
+                if (loading.Grid is not { } loaded)
+                    throw new InvalidDataException("Failed to load shipyard grid.");
+
+                order.Grid = loaded.Owner;
+                if (!order.Cancelled)
+                    _stagedInit.Queue(order.Map!.Value, unpause: false, idleBudget: order.IdleBudget);
+            }
+            catch (Exception e)
+            {
+                _sawmill.Error($"Could not create shipyard grid {order.Path}: {e}");
+                RemoveOrder(order);
+            }
+            return;
+        }
+
+        var player = order.Message.Actor;
+        if (order.Cancelled || TerminatingOrDeleted(player) || TerminatingOrDeleted(order.Console)
+            || order.Session.AttachedEntity != player || TerminatingOrDeleted(order.Card)
+            || !TryComp(order.Console, out ShipyardConsoleComponent? console)
+            || console.TargetIdSlot.ContainerSlot?.ContainedEntity != order.Card
+            || !_ui.IsUiOpen(order.Console, order.Message.UiKey, player))
+        {
+            _ = order.Parsing?.Exception;
+            RemoveOrder(order);
+            return;
+        }
+
+        try
+        {
+            if (!AdvancePurchase(order))
+                return;
+        }
+        catch (Exception e)
+        {
+            _sawmill.Error($"Could not load shipyard grid {order.Path}: {e}");
+            RemoveOrder(order);
+            PlayDenySound(player, order.Console, console);
+            return;
+        }
+
+        // Do not retain the order during the synchronous delivery and payment events.
+        _purchases.Remove(order);
+        try
+        {
+            using var finish = _shipyardProfiler.Group("Shipyard: deliver");
+            var attempt = new BoundUserInterfaceMessageAttempt(player, order.Console, order.Message.UiKey, order.Message);
+            RaiseLocalEvent(ref attempt);
+            if (!attempt.Cancelled)
+                RaiseLocalEvent(order.Console, ref attempt);
+            if (!attempt.Cancelled)
+                HandlePurchase(order.Console, console, order.Message, order);
+        }
+        finally
+        {
+            order.Loading?.Dispose();
+            if (order.Map is { } map)
+            {
+                // A failed purchase may already have moved the ship to a dock.
+                if (!order.Paid && !TerminatingOrDeleted(order.Grid) && Transform(order.Grid).MapUid != map)
+                {
+                    _docking.UndockDocks(order.Grid);
+                    _transform.SetCoordinates(order.Grid, new EntityCoordinates(map, Vector2.Zero));
+                }
+
+                _gradualMapDeletion.QueueDelete(map);
+            }
+        }
+    }
+
+    private void RemoveOrder(PendingPurchase order)
+    {
+        _purchases.Remove(order);
+        order.Loading?.Dispose();
+        if (order.Map is { } map)
+            _gradualMapDeletion.QueueDelete(map);
+    }
+
+    private bool AdvancePurchase(PendingPurchase order)
+    {
+        if (order.Map is { } map)
+        {
+            if (_stagedInit.IsPending(map))
+                return false;
+
+            if (TerminatingOrDeleted(map) || !_map.IsInitialized(map) || !_map.IsPaused(map)
+                || TerminatingOrDeleted(order.Grid) || Transform(order.Grid).MapUid != map)
+                throw new InvalidOperationException("Staged shipyard grid was lost before delivery.");
+
+            // Keep the map paused between the last MapInit slice and transfer. No simulation can
+            // change the repair blueprint while we wait for the next tick to dock and charge.
+            if (!order.RepairSnapshotPrepared)
+            {
+                using var repair = _shipyardProfiler.Group("Shipyard: repair");
+                _shipRepair.GenerateRepairData(order.Grid);
+                order.RepairSnapshotPrepared = true;
+                return false;
+            }
+
+            using (_shipyardProfiler.Group("Shipyard: activate"))
+                _map.SetPaused(map, false);
+            return true;
+        }
+
+        if (order.Prepared is { } prepared)
+        {
+            using var load = _shipyardProfiler.Group("Shipyard: load grid");
+            var staging = _map.CreateMap(out var mapId, runMapInit: false);
+            order.Map = staging;
+            EnsureComp<CleanupImmuneComponent>(staging);
+            order.Prepared = null;
+            var budget = _configManager.GetCVar(PerformanceCVars.ShipyardLoadBudgetMs);
+            order.Budget = budget > 0 && float.IsFinite(budget)
+                ? TimeSpan.FromMilliseconds(budget)
+                : TimeSpan.MaxValue;
+            var idle = _configManager.GetCVar(PerformanceCVars.ShipyardIdleBudgetMs);
+            if (order.Budget != TimeSpan.MaxValue && idle > 0 && float.IsFinite(idle))
+                order.IdleBudget = TimeSpan.FromMilliseconds(Math.Min(idle, _timing.TickPeriod.TotalMilliseconds));
+
+            order.Loading = _mapLoader.BeginStagedGrid(prepared, mapId);
+            return false;
+        }
+
+        if (order.Parsing == null)
+        {
+            using var read = _shipyardProfiler.Group("Shipyard: read file");
+            // Keep the content manager and ECS on the server thread. Only parse our private copy off-thread.
+            var path = order.Path.ToRootedPath();
+            var stream = _resources.UserData.Exists(path) ? _resources.UserData.OpenRead(path) : _resources.ContentFileRead(path);
+            if (stream is not MemoryStream buffer)
+            {
+                using (stream)
+                {
+                    buffer = new MemoryStream(stream.CanSeek ? checked((int) stream.Length) : 0);
+                    stream.CopyTo(buffer);
+                    buffer.Position = 0;
+                }
+            }
+
+            order.Parsing = Task.Run(() =>
+            {
+                using var reader = new StreamReader(buffer);
+                return DataNodeParser.ParseYamlStream(reader).Single().Root as MappingDataNode;
+            });
+            return false;
+        }
+
+        using var prepare = _shipyardProfiler.Group("Shipyard: prepare");
+        if (order.Parsing.GetAwaiter().GetResult() is not { } data ||
+            !_mapLoader.TryPrepareGrid(data, order.Path.ToString(), out order.Prepared))
+            throw new InvalidDataException("Failed to prepare shipyard grid.");
+
+        order.Parsing = null;
+        return false;
+    }
+    // SCM-end
 
     public MapId? ShipyardMap { get; private set; }
     private float _shuttleIndex;
@@ -89,12 +334,23 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         SubscribeLocalEvent<ShipyardConsoleComponent, EntRemovedFromContainerMessage>(OnItemSlotChanged);
         SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
         SubscribeLocalEvent<StationDeedSpawnerComponent, MapInitEvent>(OnInitDeedSpawner);
+        // SCM-start
+        UpdatesAfter.Add(typeof(StagedMapInitSystem));
+        UpdatesAfter.Add(typeof(UserInterfaceSystem));
+        SubscribeLocalEvent<ShipyardConsoleComponent, BoundUIClosedEvent>(OnPurchaseClosed);
+        SubscribeLocalEvent<PlayerDetachedEvent>(OnBuyerDetached);
+        // SCM-end
         InitializeDockSelect(); // Lua
         InitializeBlueprint(); // SCM
         InitializeInstantRepair(); // SCM
     }
     public override void Shutdown()
     {
+        // SCM-start
+        if (_purchases.Count > 0)
+            _purchases[0].Loading?.Dispose();
+        _purchases.Clear();
+        // SCM-end
         _configManager.UnsubValueChanged(NFCCVars.Shipyard, SetShipyardEnabled);
         _configManager.UnsubValueChanged(NFCCVars.ShipyardSellRate, SetShipyardSellRate);
     }
@@ -146,7 +402,8 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         return TryPurchaseLoadedShuttle(stationUid, shuttlePath, shuttleGrid.Value, out shuttleEntityUid);
     }
 
-    private bool TryPurchaseLoadedShuttle(EntityUid stationUid, ResPath shuttlePath, EntityUid shuttleGrid, [NotNullWhen(true)] out EntityUid? shuttleEntityUid)
+    private bool TryPurchaseLoadedShuttle(EntityUid stationUid, ResPath shuttlePath, EntityUid shuttleGrid,
+        [NotNullWhen(true)] out EntityUid? shuttleEntityUid, ShipBoughtEvent purchase = default)
     {
         if (!TryComp<StationDataComponent>(stationUid, out var stationData)
             || !TryComp<ShuttleComponent>(shuttleGrid, out var shuttleComponent))
@@ -156,9 +413,6 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
             return false;
         }
 
-        double price;
-        using (_shipyardProfiler.Group("Shipyard: appraisal"))
-            price = _pricing.AppraiseGrid(shuttleGrid, null);
         var targetGrid = _station.GetLargestGrid((stationUid, stationData));
 
         if (targetGrid == null) //how are we even here with no station grid
@@ -168,9 +422,8 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
             return false;
         }
 
-        _sawmill.Info($"Shuttle {shuttlePath} was purchased at {ToPrettyString(stationUid)} for {price:f2}");
-        var ev = new ShipBoughtEvent();
-        RaiseLocalEvent(shuttleGrid, ev);
+        _sawmill.Info($"Shuttle {shuttlePath} was purchased at {ToPrettyString(stationUid)}");
+        RaiseLocalEvent(shuttleGrid, purchase);
         //can do TryFTLDock later instead if we need to keep the shipyard map paused
         using (_shipyardProfiler.Group("Shipyard: dock"))
             _shuttle.TryFTLDock(shuttleGrid, shuttleComponent, targetGrid.Value);
@@ -350,6 +603,11 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
     }
     private void CleanupShipyard()
     {
+        // SCM-start
+        if (_purchases.Count > 0)
+            RemoveOrder(_purchases[0]);
+        _purchases.Clear();
+        // SCM-end
         if (ShipyardMap == null || !_map.MapExists(ShipyardMap.Value))
         {
             ShipyardMap = null;
@@ -449,22 +707,21 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (!TryComp<MapGridComponent>(gridUid, out var grid))
             return;
 
-        var gridBounds = grid.LocalAABB;
-        var gridEntities = new HashSet<EntityUid>();
-        _lookup.GetLocalEntitiesIntersecting(gridUid, gridBounds, gridEntities);
-
-        foreach (var entity in gridEntities)
+        // SCM-start
+        var gridEntities = _accessQueryPool.Get();
+        try
         {
-            // Add ship access to doors
-            if (HasComp<DoorComponent>(entity))
+            _lookup.GetLocalEntitiesIntersecting(gridUid, grid.LocalAABB, gridEntities);
+            foreach (var entity in gridEntities)
             {
-                EnsureComp<ShipAccessReaderComponent>(entity);
-            }
-            // Add ship access to entity storage (lockers, crates, etc.)
-            else if (HasComp<EntityStorageComponent>(entity))
-            {
-                EnsureComp<ShipAccessReaderComponent>(entity);
+                if (HasComp<DoorComponent>(entity) || HasComp<EntityStorageComponent>(entity))
+                    EnsureComp<ShipAccessReaderComponent>(entity);
             }
         }
+        finally
+        {
+            _accessQueryPool.Return(gridEntities);
+        }
+        // SCM-end
     }
 }

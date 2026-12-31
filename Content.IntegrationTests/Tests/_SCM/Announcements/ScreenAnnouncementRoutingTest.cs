@@ -41,7 +41,7 @@ public sealed class ScreenAnnouncementRoutingTest
                          ("ComputerComms", ScreenAnnouncementStyle.System),
                      })
             {
-                var console = entities.SpawnEntity(prototype, MapCoordinates.Nullspace);
+                var console = entities.Spawn(prototype, MapCoordinates.Nullspace); // SCM
                 var communications = entities.GetComponent<CommunicationsConsoleComponent>(console);
                 Assert.That(communications.ScreenStyle, Is.EqualTo(style), prototype);
                 if (prototype == "TSFComputerComms")
@@ -62,8 +62,10 @@ public sealed class ScreenAnnouncementRoutingTest
                          ("VGHandheldOverwatchConsole", "VGOverwatchComputer", "TheViperGroup"),
                      })
             {
-                var handheld = entities.SpawnEntity(prototype, MapCoordinates.Nullspace);
-                var console = entities.SpawnEntity(fixedPrototype, MapCoordinates.Nullspace);
+                // SCM-start
+                var handheld = entities.Spawn(prototype, MapCoordinates.Nullspace);
+                var console = entities.Spawn(fixedPrototype, MapCoordinates.Nullspace);
+                // SCM-end
                 Assert.That(entities.GetComponent<OverwatchConsoleComponent>(handheld).Faction.Id,
                     Is.EqualTo(faction), prototype);
                 Assert.That(entities.GetComponent<OverwatchConsoleComponent>(handheld).Faction,
@@ -148,7 +150,7 @@ public sealed class ScreenAnnouncementRoutingTest
             // Exercise its real event handler and network delivery, rather than calling chat directly.
             await server.WaitPost(() =>
             {
-                console = server.EntMan.SpawnEntity("TSFComputerComms", MapCoordinates.Nullspace);
+                console = server.EntMan.Spawn("TSFComputerComms", MapCoordinates.Nullspace); // SCM
                 server.EntMan.EventBus.RaiseLocalEvent(console.Value,
                     new CommunicationsConsoleAnnounceMessage("ordinary faction console"));
             });
@@ -168,8 +170,10 @@ public sealed class ScreenAnnouncementRoutingTest
             {
                 // The test pool disables PVS by default; enable normal visibility filtering here.
                 serverCfg.SetCVar(Robust.Shared.CVars.NetPVS, true);
-                source = server.EntMan.SpawnEntity("MobHuman", MapCoordinates.Nullspace);
-                var beret = server.EntMan.SpawnEntity("ClothingHeadHatBeret", MapCoordinates.Nullspace);
+                // SCM-start
+                source = server.EntMan.Spawn("MobHuman", MapCoordinates.Nullspace);
+                var beret = server.EntMan.Spawn("ClothingHeadHatBeret", MapCoordinates.Nullspace);
+                // SCM-end
                 Assert.That(server.System<InventorySystem>().TryEquip(source.Value, beret, "head", force: true), Is.True);
                 server.EntMan.GetComponent<HumanoidAppearanceComponent>(source.Value).EyeColor = Color.Lime;
                 sourceNet = server.EntMan.GetNetEntity(source.Value);

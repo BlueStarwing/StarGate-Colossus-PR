@@ -68,7 +68,7 @@ namespace Content.IntegrationTests.Tests.Body
             RespiratorComponent resp = default;
             EntityUid human = default;
             GridAtmosphereComponent relevantAtmos = default;
-            var startingMoles = 0.0f;
+            const float startingMoles = 100f; // SCM
 
             var testMapName = new ResPath("Maps/Test/Breathing/3by3-20oxy-80nit.yml");
 
@@ -77,9 +77,17 @@ namespace Content.IntegrationTests.Tests.Body
                 mapSys.CreateMap(out var mapId);
                 Assert.That(mapLoader.TryLoadGrid(mapId, testMapName, out var gridEnt));
                 grid = gridEnt!.Value.Owner;
+                relevantAtmos = entityManager.GetComponent<GridAtmosphereComponent>(grid.Value); // SCM
             });
 
             Assert.That(grid, Is.Not.Null, $"Test blueprint {testMapName} not found.");
+
+            // SCM-start
+            // The map stores air inside its walls until the first atmosphere pass.
+            var initialCycle = relevantAtmos.UpdateCounter;
+            await PoolManager.WaitUntil(server, () => relevantAtmos.UpdateCounter != initialCycle);
+            Assert.That(GetMapMoles(), Is.EqualTo(startingMoles));
+            // SCM-end
 
             float GetMapMoles()
             {
@@ -96,9 +104,7 @@ namespace Content.IntegrationTests.Tests.Body
             {
                 var center = new Vector2(0.5f, 0.5f);
                 var coordinates = new EntityCoordinates(grid.Value, center);
-                human = entityManager.SpawnEntity("HumanLungDummy", coordinates);
-                relevantAtmos = entityManager.GetComponent<GridAtmosphereComponent>(grid.Value);
-                startingMoles = 100f; // Hardcoded because GetMapMoles returns 900 here for some reason.
+                human = entityManager.SpawnAttachedTo("HumanLungDummy", coordinates); // SCM
 
 #pragma warning disable NUnit2045
                 Assert.That(entityManager.TryGetComponent(human, out body), Is.True);
@@ -161,7 +167,7 @@ namespace Content.IntegrationTests.Tests.Body
                 var center = new Vector2(0.5f, 0.5f);
 
                 var coordinates = new EntityCoordinates(grid.Value, center);
-                human = entityManager.SpawnEntity("HumanLungDummy", coordinates);
+                human = entityManager.SpawnAttachedTo("HumanLungDummy", coordinates); // SCM
 
                 var mixture = entityManager.System<AtmosphereSystem>().GetContainingMixture(human);
 #pragma warning disable NUnit2045

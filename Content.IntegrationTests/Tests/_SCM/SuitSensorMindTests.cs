@@ -24,8 +24,10 @@ public sealed class SuitSensorMindTests
             var inventory = entities.System<InventorySystem>();
             var minds = entities.System<SharedMindSystem>();
 
-            var mob = entities.SpawnEntity("MobHuman", map.MapCoords);
-            var uniform = entities.SpawnEntity("ClothingUniformJumpsuitColorGrey", map.MapCoords);
+            // SCM-start
+            var mob = entities.Spawn("MobHuman", map.MapCoords);
+            var uniform = entities.Spawn("ClothingUniformJumpsuitColorGrey", map.MapCoords);
+            // SCM-end
             Assert.That(inventory.TryEquip(mob, uniform, "jumpsuit", silent: true, force: true));
 
             var sensor = entities.GetComponent<SuitSensorComponent>(uniform);

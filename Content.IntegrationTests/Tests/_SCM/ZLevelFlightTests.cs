@@ -53,14 +53,14 @@ public sealed class ZLevelFlightTests
         await client.WaitAssertion(() =>
         {
             var entities = client.EntMan;
-            var wearer = entities.SpawnEntity(null, MapCoordinates.Nullspace);
-            var boots = entities.SpawnEntity(null, MapCoordinates.Nullspace);
+            var wearer = entities.Spawn(null, MapCoordinates.Nullspace);
+            var boots = entities.Spawn(null, MapCoordinates.Nullspace);
             var user = entities.AddComponent<JetpackUserComponent>(wearer);
             var toggled = new MagbootsToggledEvent(boots, true);
 
             // The component exists before its network fields and the referenced entity are ready.
             entities.EventBus.RaiseLocalEvent(wearer, ref toggled);
-            user.Jetpack = entities.SpawnEntity(null, MapCoordinates.Nullspace);
+            user.Jetpack = entities.Spawn(null, MapCoordinates.Nullspace);
             entities.EventBus.RaiseLocalEvent(wearer, ref toggled);
             entities.DeleteEntity(user.Jetpack);
             entities.EventBus.RaiseLocalEvent(wearer, ref toggled);
@@ -191,7 +191,7 @@ public sealed class ZLevelFlightTests
         float Fuel() => entities.GetComponent<GasTankComponent>(pack).Air.TotalMoles;
         await server.WaitAssertion(() =>
         {
-            pack = entities.SpawnEntity("JetpackMiniFilled", deck);
+            pack = entities.SpawnAttachedTo("JetpackMiniFilled", deck);
             Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(player, pack), Is.True);
             initial = Fuel();
             var jetpack = entities.GetComponent<JetpackComponent>(pack);
@@ -280,14 +280,14 @@ public sealed class ZLevelFlightTests
         {
             var coordinates = server.EntMan.GetComponent<TransformComponent>(player).Coordinates;
             // SCM-start: the same ground floor rejects a space pack but permits an atmospheric one.
-            var gas = server.EntMan.SpawnEntity("JetpackMiniFilled", coordinates);
+            var gas = server.EntMan.SpawnAttachedTo("JetpackMiniFilled", coordinates);
             Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(player, gas), Is.True);
             var attempt = new ToggleJetpackEvent { Performer = player };
             server.EntMan.EventBus.RaiseLocalEvent(gas, attempt);
             Assert.That(attempt.Handled, Is.False);
             Assert.That(server.EntMan.GetComponent<JetpackComponent>(gas).JetpackUser, Is.Null);
             // SCM-end
-            pack = server.EntMan.SpawnEntity("WGJetpackAtmospheric", coordinates);
+            pack = server.EntMan.SpawnAttachedTo("WGJetpackAtmospheric", coordinates); // SCM
             Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(player, pack), Is.True);
             var jetpack = server.EntMan.GetComponent<JetpackComponent>(pack);
             toggle = server.EntMan.GetNetEntity(jetpack.ToggleActionEntity!.Value);
@@ -386,8 +386,8 @@ public sealed class ZLevelFlightTests
         await server.WaitAssertion(() =>
         {
             var coords = entities.GetComponent<TransformComponent>(player).Coordinates;
-            core = entities.SpawnEntity("ClothingModsuitStandartPowerCell", coords);
-            module = entities.SpawnEntity("ModsuitModuleJetpackAtmospheric", coords);
+            core = entities.SpawnAttachedTo("ClothingModsuitStandartPowerCell", coords);
+            module = entities.SpawnAttachedTo("ModsuitModuleJetpackAtmospheric", coords);
             var panel = entities.GetComponent<WiresPanelComponent>(core);
             var wires = server.System<SharedWiresSystem>();
             Assert.That(wires.TogglePanel(core, panel, true), Is.True);
@@ -449,8 +449,10 @@ public sealed class ZLevelFlightTests
             var jetpacks = server.System<JetpackSystem>();
             var body = entities.GetComponent<CEZPhysicsComponent>(player);
             var coords = entities.GetComponent<TransformComponent>(player).Coordinates;
-            var first = entities.SpawnEntity("WGJetpackAtmospheric", coords);
-            var other = entities.SpawnEntity("WGJetpackAtmospheric", coords);
+            // SCM-start
+            var first = entities.SpawnAttachedTo("WGJetpackAtmospheric", coords);
+            var other = entities.SpawnAttachedTo("WGJetpackAtmospheric", coords);
+            // SCM-end
             var hands = server.System<SharedHandsSystem>();
             Assert.That(hands.TryPickupAnyHand(player, first), Is.True);
             Assert.That(hands.TryPickupAnyHand(player, other), Is.True);

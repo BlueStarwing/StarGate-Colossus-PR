@@ -63,7 +63,7 @@ public sealed class FactionBountyConsoleTests
             });
 
             // the slip the console prints
-            var label = entities.SpawnEntity(slip, MapCoordinates.Nullspace);
+            var label = entities.Spawn(slip, MapCoordinates.Nullspace); // SCM
             var data = new CargoBountyData(server.ProtoMan.Index<CargoBountyPrototype>(bounty), 1);
             entities.System<CargoSystem>().SetupBountyLabel(label, label, data, localePrefix: prefix);
             var content = entities.GetComponent<PaperComponent>(label).Content;
@@ -99,16 +99,18 @@ public sealed class FactionBountyConsoleTests
 
             EntityUid User(params string[] tags)
             {
-                var user = entities.SpawnEntity(null, MapCoordinates.Nullspace);
+                var user = entities.Spawn(null, MapCoordinates.Nullspace); // SCM
                 entities.EnsureComponent<AccessComponent>(user);
                 access.TrySetTags(user, new HashSet<ProtoId<AccessLevelPrototype>>(System.Array.ConvertAll(tags, t => new ProtoId<AccessLevelPrototype>(t))));
                 return user;
             }
 
-            var kitchen = entities.SpawnEntity("SCMComputerKitchenBounty", map.GridCoords);
-            var kitchenTabletop = entities.SpawnEntity("SCMComputerTabletopKitchenBounty", map.GridCoords);
-            var mmc = entities.SpawnEntity("SCMComputerMMCBounty", map.GridCoords);
-            var common = entities.SpawnEntity("ComputerCargoBounty", map.GridCoords);
+            // SCM-start
+            var kitchen = entities.SpawnAttachedTo("SCMComputerKitchenBounty", map.GridCoords);
+            var kitchenTabletop = entities.SpawnAttachedTo("SCMComputerTabletopKitchenBounty", map.GridCoords);
+            var mmc = entities.SpawnAttachedTo("SCMComputerMMCBounty", map.GridCoords);
+            var common = entities.SpawnAttachedTo("ComputerCargoBounty", map.GridCoords);
+            // SCM-end
 
             var nobody = User();
             var employee = User("Mieyo");

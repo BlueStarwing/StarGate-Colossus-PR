@@ -159,14 +159,14 @@ namespace Content.IntegrationTests.Tests
             {
                 var entities = server.EntMan;
                 var containers = server.System<SharedContainerSystem>();
-                var cage = entities.SpawnEntity("StasisCage", map.MapCoords);
+                var cage = entities.Spawn("StasisCage", map.MapCoords);
                 var storage = containers.GetContainer(cage, SharedEntityStorageSystem.ContainerName);
-                var sword = entities.SpawnEntity("WeaponMurasama", map.MapCoords);
+                var sword = entities.Spawn("WeaponMurasama", map.MapCoords);
                 Assert.That(containers.Insert(sword, storage), Is.True);
                 Assert.That(entities.HasComponent<InsideStasisComponent>(sword), Is.False);
                 Assert.That(containers.Remove(sword, storage), Is.True);
 
-                var mob = entities.SpawnEntity("MobHuman", map.MapCoords);
+                var mob = entities.Spawn("MobHuman", map.MapCoords);
                 Assert.That(containers.CanInsert(mob, storage), Is.True);
                 Assert.That(entities.HasComponent<InsideStasisComponent>(mob), Is.False);
                 Assert.That(containers.Insert(mob, storage), Is.True);
@@ -192,7 +192,7 @@ namespace Content.IntegrationTests.Tests
                     entities.GetComponent<StorageComponent>(uid).Container.ContainedEntities
                         .Select(item => entities.GetComponent<MetaDataComponent>(item).EntityPrototype?.ID);
 
-                var gunCase = entities.SpawnEntity("WeaponCaseLongSaigaRegistered", new EntityCoordinates(map, 0, 0));
+                var gunCase = entities.SpawnAttachedTo("WeaponCaseLongSaigaRegistered", new EntityCoordinates(map, 0, 0));
                 Assert.That(Contents(gunCase), Is.EquivalentTo(new[]
                 {
                     "WeaponShotgunSaigaRegistered",

@@ -570,6 +570,7 @@ public sealed partial class VehicleTurretSystem : EntitySystem
     private bool CanOperateWeapon(Entity<VehicleTurretComponent> vehicle, EntityUid weapon, EntityUid shooter)
     {
         if (TerminatingOrDeleted(shooter) || !TryComp<VehicleSeatsComponent>(vehicle, out var seats) ||
+            TryComp<VehicleIntegrityComponent>(vehicle, out var hull) && hull.Wrecked || // SCM
             !TryGetSelectedWeapon(vehicle, vehicle.Comp, out var selected, out _) || selected != weapon)
             return false;
 
