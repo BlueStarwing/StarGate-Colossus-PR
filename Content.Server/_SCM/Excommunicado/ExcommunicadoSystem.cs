@@ -39,6 +39,15 @@ public sealed partial class ExcommunicadoSystem : EntitySystem
 
     private void OnContractStartup(Entity<ExcommunicadoContractComponent> ent, ref ComponentStartup args)
     {
+        // SCM-start
+        // Only a mob can meet the sale condition and close its contract.
+        if (!HasComp<MobStateComponent>(ent))
+        {
+            RemComp<ExcommunicadoContractComponent>(ent);
+            return;
+        }
+        // SCM-end
+
         ent.Comp.Reward = _random.Next(MinReward, MaxReward + 1);
 
         string? dna = TryComp<DnaComponent>(ent, out var dnaComponent) && !string.IsNullOrEmpty(dnaComponent.DNA)

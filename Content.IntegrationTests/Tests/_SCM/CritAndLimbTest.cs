@@ -8,7 +8,11 @@
 
 using System.Linq;
 // SCM-start
+using Content.Server._NF.BountyContracts;
 using Content.Server._NF.Medical.Components;
+using Content.Server._NF.SectorServices;
+using Content.Server._SCM.Excommunicado;
+using Content.Server.Cargo.Systems;
 using Content.Shared._NF.Medical;
 using Content.Shared._NF.Medical.Prototypes;
 using Content.Shared.Stacks;
@@ -36,6 +40,43 @@ public sealed class CritAndLimbTest
     private static readonly string[] CritIds = { "ActionCritSuccumb", "ActionCritFakeDeath", "ActionCritLastWords" };
 
     // SCM-start
+    [Test]
+    public async Task ExcommunicadoRequiresMobAndClosesOnDeadTargetSale()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Dirty = true });
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        await server.WaitAssertion(() =>
+        {
+            var em = server.EntMan;
+            var contracts = server.System<BountyContractSystem>();
+            var station = em.SpawnAttachedTo(null, map.GridCoords);
+            em.AddComponent<StationSectorServiceHostComponent>(station);
+
+            var item = em.SpawnAttachedTo(null, map.GridCoords);
+            em.AddComponent<ExcommunicadoContractComponent>(item);
+            Assert.That(em.HasComponent<ExcommunicadoContractComponent>(item), Is.False);
+
+            var human = em.SpawnAttachedTo("MobHuman", map.GridCoords);
+            var target = em.AddComponent<ExcommunicadoContractComponent>(human);
+            Assert.That(target.ContractId, Is.Not.Null);
+            var id = target.ContractId!.Value;
+            Assert.That(contracts.TryGetContract(id, out var contract), Is.True);
+            Assert.That(contract!.Reward, Is.EqualTo(target.Reward));
+
+            var sale = new EntitySoldEvent(new() { human }, map.Grid.Owner);
+            em.EventBus.RaiseEvent(EventSource.Local, ref sale);
+            Assert.That(contracts.TryGetContract(id, out _), Is.True);
+
+            server.System<MobStateSystem>().ChangeMobState(human, MobState.Dead);
+            Assert.That(server.System<PricingSystem>().GetPrice(human), Is.EqualTo(target.Reward));
+            em.EventBus.RaiseEvent(EventSource.Local, ref sale);
+            Assert.That(contracts.TryGetContract(id, out _), Is.False);
+            Assert.That(target.ContractId, Is.Null);
+        });
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task MedicalBountyRequiresLivingPatientAndPaysOnlyOnce()
     {
