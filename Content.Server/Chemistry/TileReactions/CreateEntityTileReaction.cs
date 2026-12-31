@@ -4,6 +4,7 @@ using Content.Shared.FixedPoint;
 using Content.Shared.Maps;
 using Content.Shared.Whitelist;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components; // SCM
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using System.Numerics;
@@ -34,6 +35,11 @@ public sealed partial class CreateEntityTileReaction : ITileReaction
     [DataField]
     public float RandomOffsetMax = 0.0f;
 
+    // SCM-start
+    [DataField]
+    public bool FloorResidue;
+    // SCM-end
+
     public FixedPoint2 TileReact(TileRef tile,
         ReagentPrototype reagent,
         FixedPoint2 reactVolume,
@@ -48,6 +54,25 @@ public sealed partial class CreateEntityTileReaction : ITileReaction
 
         if (reactVolume < Usage)
             return FixedPoint2.Zero;
+
+        // SCM-start
+        if (FloorResidue)
+        {
+            var turf = entityManager.System<TurfSystem>();
+            if (reactVolume <= FixedPoint2.Zero || turf.IsSpace(tile)
+                || turf.GetContentTileDefinition(tile) is { WGLiquidDepth: > 0 } or { WGBedDepth: > 0 })
+                return FixedPoint2.Zero;
+
+            // Non-colliding floor sprites are absent from the static physics lookup.
+            var maps = entityManager.System<SharedMapSystem>();
+            var grid = entityManager.GetComponent<MapGridComponent>(tile.GridUid);
+            foreach (var uid in maps.GetAnchoredEntities(tile.GridUid, grid, tile.GridIndices))
+            {
+                if (entityManager.GetComponent<MetaDataComponent>(uid).EntityPrototype?.ID == Entity.Id)
+                    return FixedPoint2.Zero;
+            }
+        }
+        // SCM-end
 
         if (Whitelist != null)
         {

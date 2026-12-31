@@ -2,3 +2,10 @@
   id: scmfatty
   flavorType: Base
   description: flavor-base-scm-fatty
+
+# SCM-start
+- type: flavor
+  id: scmAzurim
+  flavorType: Base
+  description: flavor-base-scm-azurim
+# SCM-end

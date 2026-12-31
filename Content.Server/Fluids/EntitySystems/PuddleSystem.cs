@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Server._SCM.Fluids; // SCM
 using Content.Server.Administration.Logs;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Chemistry.TileReactions;
@@ -115,8 +116,14 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
             return;
         }
 
-        // Overflow is the source of the overflowing liquid. This contains the excess fluid above overflow limit (20u)
+        // SCM-start: keep crystallizing Azurim on its tile.
         var overflow = GetOverflowSolution(entity.Owner, entity.Comp);
+        if (overflow.Volume == FixedPoint2.Zero)
+        {
+            RemCompDeferred<ActiveEdgeSpreaderComponent>(entity);
+            return;
+        }
+        // SCM-end
 
         // For overflows, we never go to a fully evaporative tile just to avoid continuously having to mop it.
 
@@ -166,7 +173,7 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
                 (x, y) =>
                     x.neighborSolution.Volume.CompareTo(y.neighborSolution.Volume));
 
-            var selfVolume = overflow.Volume + entity.Comp.OverflowVolume; // Mono
+            var selfVolume = overflow.Volume + ourSolution.Comp.Solution.Volume; // SCM
             var shouldSleep = true; // Mono
             var transferVolume = selfVolume;
             var wishTransfers = new ValueList<(Entity<SolutionComponent> to, Solution solution, EntityUid uid)>();
@@ -201,7 +208,7 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
 
             var averageTo = transferVolume / (wishTransfers.Count + 1);
             // check if we're willing to dip below overflow
-            if (averageTo < entity.Comp.OverflowVolume)
+            if (averageTo < entity.Comp.OverflowVolume && !ourSolution.Comp.Solution.ContainsPrototype(Azurim)) // SCM
             {
                 var wishTake = entity.Comp.OverflowVolume - averageTo;
                 var take = wishTake > maxBorrow ? maxBorrow : wishTake;
@@ -275,7 +282,62 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
         _deletionQueue.Clear();
 
         TickEvaporation();
+        TickAzurimGrowth(); // SCM
     }
+
+    // SCM-start
+    private const string Azurim = "SCMAzurim";
+    private const int SmallCrystalAmount = 30;
+    private const int MediumCrystalAmount = 50;
+    private static readonly TimeSpan CrystalGrowthTime = TimeSpan.FromSeconds(30);
+    private TimeSpan _nextAzurimCheck;
+
+    private void TickAzurimGrowth()
+    {
+        var now = _timing.CurTime;
+        if (now < _nextAzurimCheck)
+            return;
+
+        _nextAzurimCheck = now + TimeSpan.FromSeconds(0.25);
+        var query = EntityQueryEnumerator<SCMAzurimGrowthComponent, PuddleComponent>();
+        while (query.MoveNext(out var uid, out var growth, out var puddle))
+        {
+            if (growth.Finished || now < growth.GrowAt || EntityManager.IsQueuedForDeletion(uid))
+                continue;
+
+            if (!_solutionContainerSystem.ResolveSolution(uid, puddle.SolutionName, ref puddle.Solution, out var solution))
+                continue;
+
+            var amount = solution.GetTotalPrototypeQuantity(Azurim);
+            if (amount < SmallCrystalAmount)
+                continue;
+
+            // A mined crystal cannot regrow in the same puddle.
+            growth.Finished = true;
+            var xform = Transform(uid);
+            if (!xform.Anchored || xform.GridUid is not { } gridUid || !TryComp<MapGridComponent>(gridUid, out var grid))
+                continue;
+
+            var tile = _map.GetTileRef(gridUid, grid, xform.Coordinates);
+            if (_turf.IsSpace(tile) || _turf.GetContentTileDefinition(tile) is { WGLiquidDepth: > 0 } or { WGBedDepth: > 0 })
+                continue;
+
+            if (!HasAzurimCrystal(tile, grid))
+                Spawn(amount >= MediumCrystalAmount ? "CrystalMonolithicBlueMedium" : "CrystalMonolithicBlue", _turf.GetTileCenter(tile));
+        }
+    }
+
+    private bool HasAzurimCrystal(TileRef tile, MapGridComponent grid)
+    {
+        foreach (var uid in _map.GetAnchoredEntities(tile.GridUid, grid, tile.GridIndices))
+        {
+            if (MetaData(uid).EntityPrototype?.ID is "CrystalMonolithicBlue" or "CrystalMonolithicBlueMedium" or "CrystalMonolithicBlueBig")
+                return true;
+        }
+
+        return false;
+    }
+    // SCM-end
 
     private void OnSolutionUpdate(Entity<PuddleComponent> entity, ref SolutionContainerChangedEvent args)
     {
@@ -285,6 +347,7 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
         if (args.Solution.Volume <= 0)
         {
             // SCM-start: clear the tile before another spill can replace this one.
+            RemComp<SCMAzurimGrowthComponent>(entity);
             UpdateFlammability(entity.Owner, null);
             _schedule.Remove(entity);
             if (!EntityManager.IsQueuedForDeletion(entity))
@@ -294,6 +357,15 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
         }
 
         _deletionQueue.Remove(entity);
+        // SCM-start
+        if (args.Solution.GetTotalPrototypeQuantity(Azurim) >= SmallCrystalAmount)
+        {
+            if (!HasComp<SCMAzurimGrowthComponent>(entity))
+                AddComp<SCMAzurimGrowthComponent>(entity).GrowAt = _timing.CurTime + CrystalGrowthTime;
+        }
+        else if (TryComp<SCMAzurimGrowthComponent>(entity, out var growth) && !growth.Finished)
+            RemComp<SCMAzurimGrowthComponent>(entity);
+        // SCM-end
         UpdateFlammability(entity.Owner, args.Solution); // SCM
         UpdateSlip((entity, entity.Comp), args.Solution);
         UpdateSlow(entity, args.Solution);
@@ -545,7 +617,12 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
         if (!Resolve(uid, ref puddle))
             return false;
 
-        return CurrentVolume(uid, puddle) + solution.Volume > puddle.OverflowVolume;
+        // SCM-start
+        if (!_solutionContainerSystem.ResolveSolution(uid, puddle.SolutionName, ref puddle.Solution, out var current))
+            return false;
+
+        return OverflowAmount(puddle, current, solution) > 0;
+        // SCM-end
     }
 
     /// <summary>
@@ -556,7 +633,8 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
         if (!Resolve(uid, ref puddle))
             return false;
 
-        return CurrentVolume(uid, puddle) > puddle.OverflowVolume;
+        return _solutionContainerSystem.ResolveSolution(uid, puddle.SolutionName, ref puddle.Solution, out var current)
+            && OverflowAmount(puddle, current) > 0; // SCM
     }
 
     /// <summary>
@@ -570,11 +648,34 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
             return new Solution(0);
         }
 
-        // TODO: This is going to fail with struct solutions.
-        var remaining = puddle.OverflowVolume;
-        var split = _solutionContainerSystem.SplitSolution(puddle.Solution.Value,
-            CurrentVolume(uid, puddle) - remaining);
-        return split;
+        // SCM-start
+        var source = puddle.Solution.Value;
+        var solution = source.Comp.Solution;
+        var excess = OverflowAmount(puddle, solution);
+        if (excess <= 0)
+            return new Solution(0);
+
+        if (!solution.ContainsPrototype(Azurim))
+            return _solutionContainerSystem.SplitSolution(source, excess);
+
+        // Keep up to one medium crystal's worth out of the proportional split.
+        var reserved = solution.SplitSolutionWithOnly(MediumCrystalAmount, Azurim);
+        var overflow = solution.SplitSolution(excess);
+        solution.AddSolution(reserved, _prototypeManager);
+        _solutionContainerSystem.UpdateChemicals(source);
+        return overflow;
+    }
+
+    private static FixedPoint2 OverflowAmount(PuddleComponent puddle, Solution current, Solution? addition = null)
+    {
+        var volume = current.Volume + (addition?.Volume ?? FixedPoint2.Zero);
+        var azurim = current.GetTotalPrototypeQuantity(Azurim) +
+                     (addition?.GetTotalPrototypeQuantity(Azurim) ?? FixedPoint2.Zero);
+        // Other fluids still get their usual allowance. Cap the combined pool at 50u.
+        var capacity = FixedPoint2.Max(puddle.OverflowVolume,
+            FixedPoint2.Min(MediumCrystalAmount, puddle.OverflowVolume + azurim));
+        return FixedPoint2.Max(FixedPoint2.Zero, volume - capacity);
+        // SCM-end
     }
 
     #region Spill

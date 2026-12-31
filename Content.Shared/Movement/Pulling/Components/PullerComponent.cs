@@ -38,7 +38,7 @@ public sealed partial class PullerComponent : Component
     /// <summary>
     ///     Does this entity need hands to be able to pull something?
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField] // SCM
     public bool NeedsHands = true;
 
     [DataField]

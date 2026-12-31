@@ -1,0 +1,152 @@
+- type: stack
+  id: CrystalBlueLittle
+  name: ent-CrystalBlueLittle
+  icon: { sprite: _SCM/Objects/Materials/azurim.rsi, state: CrystalSmall }
+  spawn: CrystalBlueLittle
+
+- type: entity
+  parent: BaseItem
+  id: CrystalBlueLittle
+  name: small blue shard
+  description: Colossus accepts this Azurim shard for 1 MC. Vanguard or TSF will pay 15 faction credits for it.
+  components:
+  - type: Sprite
+    sprite: _SCM/Objects/Materials/azurim.rsi
+    layers:
+    - state: CrystalSmall
+      shader: unshaded
+  - type: Item
+    size: Small
+  - type: Stack
+    stackType: CrystalBlueLittle
+    count: 1
+  - type: Currency
+    price:
+      MonolithicCrystal: 1
+  - type: Contraband
+    severity: MonolithContrabandT1
+    hideValues: true
+    turnInValues:
+      FederationMilitaryCredit: 15
+      Doubloon: 15
+  - type: EmitSoundOnLand
+    sound:
+      path: /Audio/Effects/drop.ogg
+      params:
+        volume: 2
+
+- type: entity
+  parent: BaseItem
+  id: LootBlueCrystal
+  name: blue crystal fragment
+  description: Break it in your hand to extract a small blue shard.
+  components:
+  - type: Sprite
+    sprite: _SCM/Objects/Materials/azurim.rsi
+    state: icon
+  - type: SpawnItemsOnUse
+    items:
+    - id: CrystalBlueLittle
+    sound:
+      path: /Audio/_SCM/Effects/Azurim/break.ogg
+  - type: EmitSoundOnLand
+    sound:
+      path: /Audio/Effects/drop.ogg
+      params:
+        volume: 2
+
+- type: entity
+  id: CrystalMonolithicBlue
+  parent: BaseStructure
+  name: small blue crystal
+  description: A sharp blue crystal grown from Azurim. Its facets reflect energy beams.
+  components:
+  - type: RequiresTile
+  - type: Sprite
+    sprite: _SCM/Objects/Materials/azurim.rsi
+    state: Crystal
+    color: "#8fb6e4"
+    noRot: true
+  - type: Reflect
+    reflectProb: 0.5
+    reflects: [Energy]
+    spread: 75
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeCircle
+          radius: 0.45
+        density: 60
+        mask: [MachineMask]
+        layer: [MidImpassable, LowImpassable, BulletImpassable, Opaque]
+  - type: PointLight
+    radius: 3
+    energy: 5
+    color: "#42aaff"
+  - type: Damageable
+    damageContainer: StructuralInorganic
+    damageModifierSet: Glass
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 100
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          path: /Audio/_SCM/Effects/Azurim/break.ogg
+      - !type:SpawnEntitiesBehavior
+        spawn:
+          LootBlueCrystal:
+            min: 1
+            max: 1
+      - !type:DoActsBehavior
+        acts: [Destruction]
+
+- type: entity
+  id: CrystalMonolithicBlueMedium
+  parent: CrystalMonolithicBlue
+  name: medium blue crystal
+  components:
+  - type: Sprite
+    state: CrystalMed
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 100
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          path: /Audio/_SCM/Effects/Azurim/break.ogg
+      - !type:SpawnEntitiesBehavior
+        spawn:
+          LootBlueCrystal:
+            min: 1
+            max: 2
+      - !type:DoActsBehavior
+        acts: [Destruction]
+
+- type: entity
+  id: CrystalMonolithicBlueBig
+  parent: CrystalMonolithicBlue
+  name: large blue crystal
+  components:
+  - type: Sprite
+    state: Crystal_Big
+  - type: PointLight
+    radius: 4
+    energy: 7
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 100
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          path: /Audio/_SCM/Effects/Azurim/break.ogg
+      - !type:SpawnEntitiesBehavior
+        spawn:
+          LootBlueCrystal:
+            min: 2
+            max: 3
+      - !type:DoActsBehavior
+        acts: [Destruction]

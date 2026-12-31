@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Sprites by bluestarwings (discord)",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "Crystal"
+    },
+    {
+      "name": "CrystalMed"
+    },
+    {
+      "name": "icon"
+    },
+    {
+      "name": "CrystalSmall",
+      "delays": [
+        [
+          0.6,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ]
+      ]
+    },
+    {
+      "name": "Crystal_Big"
+    }
+  ]
+}
