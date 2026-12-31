@@ -30,6 +30,11 @@ public sealed class ShipyardTest
             {
                 foreach (var vessel in protoManager.EnumeratePrototypes<VesselPrototype>())
                 {
+                    // SCM-start
+                    var config = protoManager.Index<Content.Shared.Maps.GameMapPrototype>(vessel.ID).Stations[vessel.ID];
+                    Assert.That(protoManager.Index(config.StationPrototype).Components.ContainsKey("SalvageExpeditionData"),
+                        Is.True, vessel.ID);
+                    // SCM-end
                     map.CreateMap(out var mapId);
 
                     try

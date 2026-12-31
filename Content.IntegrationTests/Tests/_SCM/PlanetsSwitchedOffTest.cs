@@ -66,11 +66,21 @@ public sealed class PlanetsSwitchedOffTest
                 Assert.That(sector.System, Is.EqualTo(layout));
                 system = sector.StarSystem;
                 Assert.That(server.EntMan.Count<WGSectorPlanetComponent>(), Is.Zero);
+                Assert.That(server.EntMan.Count<Content.Server._SCM.Salvage.SCMExpeditionPlanetComponent>(), Is.EqualTo(5)); // SCM
             }
 
             if (enabled)
             {
-                // Every body stays in the sector; only the switched-on ones get a surface, the rest are decorations.
+                // SCM-start
+                if (!verda)
+                {
+                    var sector = server.EntMan.EnsureComponent<StarSystemMapComponent>(map.MapUid);
+                    sector.System = layout;
+                    var body = server.EntMan.SpawnEntity(null, new Robust.Shared.Map.EntityCoordinates(map.MapUid, 0, 0));
+                    registry.RegisterPlanet((map.MapUid, sector), body, system.Planets[2]);
+                    Assert.That(server.EntMan.HasComponent<Content.Server._SCM.Salvage.SCMExpeditionPlanetComponent>(body), Is.False);
+                }
+                // SCM-end
                 Assert.That(system.Planets.Select(planet => planet.Name), Is.EqualTo(AllWorlds));
                 Assert.That(system.Planets[2].Position.Length(), Is.EqualTo(11500).Within(0.1));
                 Assert.That(system.Planets[4].Position.Length(), Is.EqualTo(14500).Within(0.1));
