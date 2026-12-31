@@ -4,6 +4,7 @@ using System.Threading;
 using Content.Client.Store.Ui; // SCM
 using Content.Server.Store.Systems;
 using Content.Server.Traitor.Uplink;
+using Content.Shared.Contraband; // SCM
 using Content.Shared.FixedPoint;
 using Content.Shared.Inventory;
 using Content.Shared.Mind;
@@ -40,6 +41,30 @@ public sealed class StoreTests
 ";
 
     // SCM-start
+    [Test]
+    public async Task BlueShardFactionValues()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var em = server.EntMan;
+        EntityUid shard = default;
+        await server.WaitAssertion(() =>
+        {
+            shard = em.SpawnEntity("CrystalBlueLittle", map.GridCoords);
+            var rewards = em.GetComponent<ContrabandComponent>(shard).TurnInValues;
+            Assert.That(rewards["Doubloon"], Is.EqualTo(15));
+            Assert.That(rewards["FederationMilitaryCredit"], Is.EqualTo(15));
+            var uplink = em.SpawnEntity("VendingMachineColossusUplink", map.GridCoords);
+            var store = em.GetComponent<StoreComponent>(uplink);
+            Assert.That(server.System<StoreSystem>().TryAddCurrency((shard, null), (uplink, store)));
+            Assert.That(store.Balance["MonolithicCrystal"], Is.EqualTo(FixedPoint2.New(1)));
+        });
+        await pair.RunTicksSync(1);
+        await server.WaitAssertion(() => Assert.That(em.EntityExists(shard), Is.False));
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task StoreSearchUsesProductNameAndDescription()
     {

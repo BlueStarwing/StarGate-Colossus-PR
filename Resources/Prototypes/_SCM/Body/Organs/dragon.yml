@@ -6,6 +6,7 @@
   components:
   - type: Sprite
     sprite: _SCM/Mobs/Animals/kristallik_body.rsi # SCM
+    scale: 0.75, 0.75 # SCM
 
 - type: entity
   id: SCMOrganDragonEyes
@@ -13,6 +14,20 @@
   name: dragon eyes
   description: A pair of bright dragon eyes.
   components:
+  # SCM-start
+  - type: Organ
+    onAdd:
+    - type: NightVision
+      relayOverlay: false
+      goggleEffect: true
+      viewCircleRadius: 1000
+      viewCircleCount: 3
+      viewCircleSpacing: 280
+      action: ActionToggleNightVision
+      phosphorColor: "#337a98"
+      lightingColor: "#0EFFFFFF"
+      amplification: 1.0
+  # SCM-end
   - type: Sprite
     sprite: _SCM/Mobs/Animals/kristallik_body.rsi # SCM
 
@@ -31,42 +46,42 @@
 
 # SCM-start
 - type: entity
-  id: SCMOrganDragonBrain
-  parent: OrganAnimalBrain
-  name: dragon brain
+  id: SCMOrganDragonTail
+  parent: BaseAnimalOrgan
+  name: prehensile dragon tail
+  description: A flexible dragon tail that can drag objects while both hands are full.
   components:
   - type: Sprite
     sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    layers:
+    - state: tail_smooth_primary
+    - state: tail_smooth_secondary
+  - type: Organ
+    slotId: tail
+  - type: SCMPrehensileTail
+
+- type: entity
+  id: SCMOrganDragonBrain
+  parent: OrganAnimalBrain
+  name: dragon brain
 
 - type: entity
   id: SCMOrganDragonLungs
   parent: OrganAnimalLungs
   name: dragon lungs
-  components:
-  - type: Sprite
-    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
 
 - type: entity
   id: SCMOrganDragonStomach
   parent: OrganAnimalStomach
   name: dragon stomach
-  components:
-  - type: Sprite
-    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
 
 - type: entity
   id: SCMOrganDragonLiver
   parent: OrganAnimalLiver
   name: dragon liver
-  components:
-  - type: Sprite
-    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
 
 - type: entity
   id: SCMOrganDragonKidneys
   parent: OrganAnimalKidneys
   name: dragon kidneys
-  components:
-  - type: Sprite
-    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
 # SCM-end

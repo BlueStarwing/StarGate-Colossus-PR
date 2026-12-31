@@ -186,6 +186,7 @@ public sealed partial class SurgeryDollControl : Control
                 layerToPart[index] = owner;
         }
 
+        var nonSelectableTails = new HashSet<int>(); // SCM
         // Markings sit in layers of their own and hang over the body like hair: leg vines must not take the torso.
         // Only a part drawn by markings alone (IPC limbs, most tails) gets its zone from them
         if (_body is { } body && _entMan.TryGetComponent(body, out HumanoidAppearanceComponent? humanoid))
@@ -194,16 +195,32 @@ public sealed partial class SurgeryDollControl : Control
             {
                 foreach (var marking in markings)
                 {
-                    if (!_markings.TryGetMarking(marking, out var proto)
-                        || !keyToPart.TryGetValue(proto.BodyPart, out var owner))
+                    // SCM-start
+                    if (!_markings.TryGetMarking(marking, out var proto))
+                        continue;
+
+                    var mapped = keyToPart.TryGetValue(proto.BodyPart, out var owner);
+                    if (!mapped && proto.BodyPart is not (HumanoidVisualLayers.Tail or HumanoidVisualLayers.TailExtras))
                         continue;
 
                     foreach (var markingSprite in proto.Sprites)
                     {
-                        if (markingSprite is SpriteSpecifier.Rsi rsi
-                            && sprites.LayerMapTryGet(sprite.AsNullable(), $"{proto.ID}-{rsi.RsiState}", out var index, false))
+                        if (markingSprite is not SpriteSpecifier.Rsi rsi)
+                            continue;
+
+                        var key = $"{proto.ID}-{rsi.RsiState}";
+                        if (!mapped)
+                        {
+                            // A tail without a selectable body part must not extend the nearest foot's hit area.
+                            if (sprites.LayerMapTryGet(sprite.AsNullable(), key, out var tail, false))
+                                nonSelectableTails.Add(tail);
+                            if (sprites.LayerMapTryGet(sprite.AsNullable(), $"{key}-underlay", out var underlay, false))
+                                nonSelectableTails.Add(underlay);
+                        }
+                        else if (sprites.LayerMapTryGet(sprite.AsNullable(), key, out var index, false))
                             layerToPart[index] = (owner.Part, true);
                     }
+                    // SCM-end
                 }
             }
         }
@@ -216,6 +233,7 @@ public sealed partial class SurgeryDollControl : Control
         {
             var index = layerIndex++;
             if (spriteLayer is not SpriteComponent.Layer layer
+                || nonSelectableTails.Contains(index) // SCM
                 || !layer.Visible
                 || layer.Blank
                 || layer.CopyToShaderParameters != null)

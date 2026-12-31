@@ -130,3 +130,49 @@
         damage:
           types:
             Poison: 0.75
+
+# SCM-start
+- type: reagent
+  id: SCMAzurim
+  group: Biological
+  physicalDesc: reagent-physical-desc-ferrous
+  recognizable: true
+  puddleReflectivity: 0
+  name: reagent-name-scm-azurim
+  desc: reagent-desc-scm-azurim
+  flavor: scmAzurim
+  color: "#0090F0"
+  metamorphicChangeColor: true
+  tileReactions:
+  - !type:CreateEntityTileReaction
+    entity: SCMAzurimTrace
+    floorResidue: true
+    usage: 0
+  metabolisms:
+    Drink:
+      effects:
+      - !type:SatiateThirst
+        factor: 0.75
+    Medicine:
+      effects:
+      - !type:ModifyBloodLevel
+        amount: 1.5
+      - !type:EvenHealthChange
+        damage:
+          Burn: -1.5
+          Brute: -1.5
+          Toxin: -1
+      - !type:HealthChange
+        damage:
+          types:
+            Bloodloss: -1.5
+      - !type:ModifyBleedAmount
+        amount: -0.75
+  plantMetabolism:
+  - !type:PlantAdjustWater
+    amount: 0.25
+  footstepSound:
+    collection: FootstepBlood
+    params:
+      volume: 6
+# SCM-end

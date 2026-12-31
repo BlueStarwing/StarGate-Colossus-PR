@@ -29,10 +29,32 @@
   - sprite: _SCM/Mobs/Animals/kristallik_body.rsi
     state: tail_smooth_secondary
 
+- type: marking
+  id: SCMDragonTailAnimated
+  bodyPart: Tail
+  markingCategory: Tail
+  speciesRestriction: []
+  sprites:
+  - sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: tail_smooth_primary_idle
+  - sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: tail_smooth_secondary_idle
+
 - type: speciesBaseSprites
   id: SCMDragonSprites
+  tailUnderlay:
+    sizeMaps:
+      32:
+        sprite: _SCM/Mobs/Species/Vulpkanin/displacement.rsi
+        state: tail-behind
+  tailOverlay:
+    sizeMaps:
+      32:
+        sprite: _SCM/Mobs/Species/Vulpkanin/displacement.rsi
+        state: tail-above
   sprites:
     Tail: MobHumanoidAnyMarking
+    Wings: SCMDragonWings
     Chest: SCMDragonTorso
     Head: SCMDragonHead
     Snout: SCMDragonSnout
@@ -68,25 +90,32 @@
     state: torso_m
 
 - type: humanoidBaseSprite
+  id: SCMDragonWings
+  matchSkin: false
+  baseSprite:
+    sprite: _SCM/Mobs/Animals/kristallik_body.rsi
+    state: wings
+
+- type: humanoidBaseSprite
   id: SCMDragonHead
   matchSkin: false
   baseSprite:
     sprite: _SCM/Mobs/Animals/kristallik_body.rsi
-    state: head_m
+    state: head_base
 
 - type: humanoidBaseSprite
   id: SCMDragonHeadMale
   matchSkin: false
   baseSprite:
     sprite: _SCM/Mobs/Animals/kristallik_body.rsi
-    state: head_m
+    state: head_base
 
 - type: humanoidBaseSprite
   id: SCMDragonHeadFemale
   matchSkin: false
   baseSprite:
     sprite: _SCM/Mobs/Animals/kristallik_body.rsi
-    state: head_m
+    state: head_base
 
 - type: humanoidBaseSprite
   id: SCMDragonSnout

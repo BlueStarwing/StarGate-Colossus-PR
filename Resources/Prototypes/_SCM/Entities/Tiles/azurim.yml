@@ -1,0 +1,154 @@
+- type: entity
+  id: SCMAzurimTraceOne
+  name: crystallized Azurim
+  description: Tiny blue crystals trace a pattern across the floor.
+  suffix: Variant 1
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Transform
+    anchored: true
+  - type: RequiresTile
+  - type: Sprite
+    sprite: _SCM/Tiles/azurim.rsi
+    drawdepth: HighFloorObjects
+    layers:
+    - state: crystal1
+      shader: unshaded
+  - type: SyncSprite
+  - type: PointLight
+    radius: 1.5
+    energy: 0.6
+    color: "#0090F0"
+    castShadows: false
+  - type: Tag
+    tags: [ HideContextMenu ]
+
+- type: entity
+  id: SCMAzurimTraceTwo
+  parent: SCMAzurimTraceOne
+  suffix: Variant 2
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Sprite
+    layers:
+    - state: crystal2
+      shader: unshaded
+
+- type: entity
+  id: SCMAzurimTraceThree
+  parent: SCMAzurimTraceOne
+  suffix: Variant 3
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Sprite
+    layers:
+    - state: crystal3
+      shader: unshaded
+
+- type: entity
+  id: SCMAzurimTraceFour
+  parent: SCMAzurimTraceOne
+  suffix: Variant 4
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Sprite
+    layers:
+    - state: crystal4
+      shader: unshaded
+
+- type: entity
+  id: SCMAzurimTraceFive
+  parent: SCMAzurimTraceOne
+  suffix: Variant 5
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Sprite
+    layers:
+    - state: crystal5
+      shader: unshaded
+
+- type: entity
+  id: SCMAzurimTraceSix
+  parent: SCMAzurimTraceOne
+  suffix: Variant 6
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Sprite
+    layers:
+    - state: crystal6
+      shader: unshaded
+
+- type: entity
+  id: SCMAzurimTraceSeven
+  parent: SCMAzurimTraceOne
+  suffix: Variant 7
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Sprite
+    layers:
+    - state: crystal7
+      shader: unshaded
+
+- type: entity
+  id: SCMAzurimTraceEight
+  parent: SCMAzurimTraceOne
+  suffix: Variant 8
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Sprite
+    layers:
+    - state: crystal8
+      shader: unshaded
+
+- type: entity
+  id: SCMAzurimTraceNine
+  parent: SCMAzurimTraceOne
+  suffix: Variant 9
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Sprite
+    layers:
+    - state: crystal9
+      shader: unshaded
+
+- type: entity
+  id: SCMAzurimTraceTen
+  parent: SCMAzurimTraceOne
+  suffix: Variant 10
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Sprite
+    layers:
+    - state: crystal10
+      shader: unshaded
+
+- type: entity
+  id: SCMAzurimTrace
+  parent: SCMAzurimTraceOne
+  suffix: Random
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: RandomSprite
+    available:
+    - 0:
+        crystal1: ""
+        crystal2: ""
+        crystal3: ""
+        crystal4: ""
+        crystal5: ""
+        crystal6: ""
+        crystal7: ""
+        crystal8: ""
+        crystal9: ""
+        crystal10: ""

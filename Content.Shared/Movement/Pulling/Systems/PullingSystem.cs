@@ -83,6 +83,21 @@ public sealed partial class PullingSystem : EntitySystem
             .Register<PullingSystem>();
     }
 
+    // SCM-start
+    public void SetNeedsHands(EntityUid uid, bool needsHands)
+    {
+        if (!TryComp<PullerComponent>(uid, out var puller) || puller.NeedsHands == needsHands)
+            return;
+
+        // End the old pull before changing how it reserves a hand.
+        if (puller.Pulling is { } target && TryComp<PullableComponent>(target, out var pulled))
+            StopPulling(target, pulled);
+
+        puller.NeedsHands = needsHands;
+        Dirty(uid, puller);
+    }
+    // SCM-end
+
     private void OnStateChanged(EntityUid uid, PullerComponent component, ref UpdateMobStateEvent args)
     {
         if (component.Pulling == null)

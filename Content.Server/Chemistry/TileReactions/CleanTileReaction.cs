@@ -32,6 +32,11 @@ public sealed partial class CleanTileReaction : ITileReaction
     [DataField("reagent")]
     public ProtoId<ReagentPrototype> ReplacementReagent = "Water";
 
+    // SCM-start
+    [DataField]
+    public EntProtoId? RemoveResidue;
+    // SCM-end
+
     FixedPoint2 ITileReaction.TileReact(TileRef tile,
         ReagentPrototype reagent,
         FixedPoint2 reactVolume,
@@ -39,6 +44,18 @@ public sealed partial class CleanTileReaction : ITileReaction
         , List<ReagentData>? data)
     {
         var entities = entityManager.System<EntityLookupSystem>().GetLocalEntitiesIntersecting(tile, 0f).ToArray();
+        // SCM-start
+        // A dry trace can remain after the puddle has been mopped up.
+        if (RemoveResidue is { } residue && reactVolume > FixedPoint2.Zero)
+        {
+            foreach (var entity in entities)
+            {
+                if (entityManager.GetComponent<MetaDataComponent>(entity).EntityPrototype?.ID == residue.Id)
+                    entityManager.QueueDeleteEntity(entity);
+            }
+        }
+        // SCM-end
+
         var puddleQuery = entityManager.GetEntityQuery<PuddleComponent>();
         var chimeraQuery = entityManager.GetEntityQuery<ChimeraCleanableComponent>();
         var solutionContainerSystem = entityManager.System<SharedSolutionContainerSystem>();

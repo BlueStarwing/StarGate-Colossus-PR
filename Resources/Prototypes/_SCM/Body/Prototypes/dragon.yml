@@ -26,6 +26,7 @@
         liver: SCMOrganDragonLiver
         heart: SCMOrganDragonHeart
         kidneys: SCMOrganDragonKidneys
+        tail: SCMOrganDragonTail
     right arm:
       part: SCMDragonRightArm
       connections:
