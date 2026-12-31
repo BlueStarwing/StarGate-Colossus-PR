@@ -82,21 +82,40 @@ namespace Content.Server.Atmos.EntitySystems
                     // SCM-end
                 }
 
-                // SCM-start
-                // Read all new seals before removing either end of the old air links.
-                foreach (var closing in _closingTiles)
-                {
-                    if (closing.Air != null)
-                        ShuntTileVolume(closing);
-                }
-                _closingTiles.Clear();
-                // SCM-end
-
                 atmosphere.InvalidatedCoords.Clear();
-
-                if (_simulationStopwatch.Elapsed.TotalMilliseconds >= AtmosMaxProcessTime)
-                    return false;
             }
+            // SCM-start
+            else if (atmosphere.PendingRevalidationSeals is { Count: > 0 } pending)
+            {
+                // A door can close after the data pass. Displace its air before the
+                // adjacency pass removes the old outlets, even if a neighbour runs first.
+                // Keep the new invalidations queued for the next full revalidation.
+                foreach (var indices in pending)
+                {
+                    if (!atmosphere.Tiles.TryGetValue(indices, out var tile) || tile.MapAtmosphere || tile.Air == null)
+                        continue;
+
+                    var data = GetAirtightData(uid, grid, indices);
+                    if (data is not { BlockedDirections: AtmosDirection.All, NoAirWhenBlocked: true })
+                        continue;
+
+                    SetAirtightData(atmosphere, tile, data);
+                    _closingTiles.Add(tile);
+                }
+                pending.Clear();
+            }
+
+            // Read all new seals before removing either end of the old air links.
+            foreach (var closing in _closingTiles)
+            {
+                if (closing.Air != null)
+                    ShuntTileVolume(closing);
+            }
+            _closingTiles.Clear();
+
+            if (!atmosphere.ProcessingPaused && _simulationStopwatch.Elapsed.TotalMilliseconds >= AtmosMaxProcessTime)
+                return false;
+            // SCM-end
 
             var number = 0;
             while (atmosphere.CurrentRunInvalidatedTiles.TryDequeue(out var tile))

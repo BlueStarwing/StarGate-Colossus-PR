@@ -5,6 +5,10 @@ using Content.Server.Atmos.Components;
 using Content.Server.Atmos.EntitySystems;
 using Content.Shared._WG.Planets;
 using Content.Shared.Atmos;
+using Content.Shared.Atmos.Components;
+using Content.Shared.CCVar;
+using Robust.Shared.Configuration;
+using Robust.Shared.Map.Components;
 // SCM-end
 using Content.Server.Doors.Systems;
 using Content.Shared.Doors.Components;
@@ -205,12 +209,13 @@ namespace Content.IntegrationTests.Tests.Doors
         // SCM-end
 
         // SCM-start
-        [TestCase("N14DoorWoodRoom", false, false, false, TestName = "PlanetDoorPressure_Verdansk")]
-        [TestCase("WoodDoor", true, false, false, TestName = "PlanetDoorPressure_NerisTerrain")]
-        [TestCase("Airlock", false, false, false, TestName = "PlanetDoorPressure_RetainedVolume")]
-        [TestCase("WoodDoor", false, true, false, TestName = "PlanetDoorPressure_StackedDoorsInVacuum")]
-        [TestCase("WoodDoor", false, false, true, TestName = "PlanetDoorPressure_AdjacentDoors")]
-        public async Task PlanetDoorPressureAtPartialOpen(string prototype, bool terrain, bool vacuum, bool adjacentDoors)
+        [TestCase("N14DoorWoodRoom", false, false, false, false, TestName = "PlanetDoorPressure_Verdansk")]
+        [TestCase("WoodDoor", true, false, false, false, TestName = "PlanetDoorPressure_NerisTerrain")]
+        [TestCase("Airlock", false, false, false, false, TestName = "PlanetDoorPressure_RetainedVolume")]
+        [TestCase("WoodDoor", false, true, false, false, TestName = "PlanetDoorPressure_StackedDoorsInVacuum")]
+        [TestCase("WoodDoor", false, false, true, false, TestName = "PlanetDoorPressure_AdjacentDoors")]
+        [TestCase("WoodDoor", false, false, false, true, TestName = "PlanetDoorPressure_CloseDuringRevalidation")]
+        public async Task PlanetDoorPressureAtPartialOpen(string prototype, bool terrain, bool vacuum, bool adjacentDoors, bool pause)
         {
             await using var pair = await PoolManager.GetServerClient();
             var server = pair.Server;
@@ -300,8 +305,39 @@ namespace Content.IntegrationTests.Tests.Doors
             {
                 await server.WaitAssertion(() =>
                 {
+                    Entity<GridAtmosphereComponent, GasTileOverlayComponent, MapGridComponent, TransformComponent> gridAtmos = default;
+                    if (pause)
+                    {
+                        gridAtmos = new(grid,
+                            entities.GetComponent<GridAtmosphereComponent>(grid),
+                            entities.GetComponent<GasTileOverlayComponent>(grid),
+                            map.Grid.Comp,
+                            entities.GetComponent<TransformComponent>(grid));
+
+                        // Pause deterministically between the data and adjacency passes.
+                        var cfg = server.ResolveDependency<IConfigurationManager>();
+                        var budget = cfg.GetCVar(CCVars.AtmosMaxProcessTime);
+                        try
+                        {
+                            atmos.InvalidateTile(grid, Vector2i.Zero);
+                            cfg.SetCVar(CCVars.AtmosMaxProcessTime, 0f);
+                            Assert.That(atmos.RunProcessingStage(gridAtmos, AtmosphereProcessingState.Revalidate), Is.False);
+                        }
+                        finally
+                        {
+                            cfg.SetCVar(CCVars.AtmosMaxProcessTime, budget);
+                        }
+                    }
+
                     doors.StartClosing(door);
                     Assert.That(doors.OnPartialClose(door), Is.True);
+                    if (pause)
+                    {
+                        Assert.That(atmos.RunProcessingStage(gridAtmos, AtmosphereProcessingState.Revalidate), Is.True);
+                        Assert.That(Air(Vector2i.Zero), Is.Null);
+                        Assert.That(Air(Vector2i.Left).TotalMoles + Air(rightRoom).TotalMoles, Is.EqualTo(total).Within(0.001f));
+                    }
+
                     if (adjacentDoors)
                     {
                         doors.StartClosing(second);

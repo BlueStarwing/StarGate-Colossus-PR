@@ -80,11 +80,18 @@ public partial class AtmosphereSystem
 
     private void UpdateAirtightData(EntityUid uid, GridAtmosphereComponent atmos, MapGridComponent grid, TileAtmosphere tile)
     {
-        var oldBlocked = tile.AirtightData.BlockedDirections;
-
-        tile.AirtightData = tile.NoGridTile && !WgIsTerrain(uid) // WOLFGATE(Planets): bare planet ground is off the atmos grid but still carries walls
+        // SCM-start
+        var data = tile.NoGridTile && !WgIsTerrain(uid) // WOLFGATE(Planets): bare planet ground is off the atmos grid but still carries walls
             ? default
             : GetAirtightData(uid, grid, tile.GridIndices);
+        SetAirtightData(atmos, tile, data);
+    }
+
+    private void SetAirtightData(GridAtmosphereComponent atmos, TileAtmosphere tile, AirtightData data)
+    {
+        var oldBlocked = tile.AirtightData.BlockedDirections;
+        tile.AirtightData = data;
+        // SCM-end
 
         if (tile.AirtightData.BlockedDirections != oldBlocked && tile.ExcitedGroup != null)
             ExcitedGroupDispose(atmos, tile.ExcitedGroup);
