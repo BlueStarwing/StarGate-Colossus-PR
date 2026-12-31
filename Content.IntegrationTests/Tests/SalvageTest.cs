@@ -1,6 +1,8 @@
 using Content.Shared.CCVar;
 // SCM-start
+using Content.Shared.DoAfter;
 using Content.Shared.Foldable;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 // SCM-end
 using Content.Shared.Salvage;
@@ -61,9 +63,45 @@ public sealed class SalvageTest
             Link(single, other);
             Assert.That(stacks.TryAdd(part, single), Is.False);
             Assert.That(entities.GetComponent<FultonComponent>(single).Beacon, Is.EqualTo(other));
+            Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(user, part), Is.True);
+            Assert.That(server.System<SharedInteractionSystem>().InteractUsing(user, part, single, map.GridCoords), Is.True);
+            Assert.That(entities.GetComponent<DoAfterComponent>(user).DoAfters, Is.Empty);
+
             Assert.That(stacks.TryAdd(part, stack), Is.True);
             Assert.That(entities.GetComponent<StackComponent>(stack).Count, Is.EqualTo(10));
             Assert.That(fulton.Beacon, Is.EqualTo(beacon));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task DeletingBeaconDuringApplicationDoesNotConsumeFulton()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var map = await pair.CreateTestMap();
+        var server = pair.Server;
+        var entities = server.EntMan;
+        EntityUid stack = default, target = default;
+        await server.WaitAssertion(() =>
+        {
+            var user = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
+            var beacon = entities.SpawnAttachedTo("FultonBeacon", map.GridCoords);
+            stack = entities.SpawnAttachedTo("Fulton1", map.GridCoords);
+            target = entities.SpawnAttachedTo("Crowbar", map.GridCoords);
+            server.System<FoldableSystem>().SetFolded(beacon, entities.GetComponent<FoldableComponent>(beacon), false);
+            Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(user, stack), Is.True);
+            var interaction = server.System<SharedInteractionSystem>();
+            Assert.That(interaction.InteractUsing(user, stack, beacon, map.GridCoords), Is.True);
+            Assert.That(interaction.InteractUsing(user, stack, target, map.GridCoords), Is.True);
+            Assert.That(entities.GetComponent<DoAfterComponent>(user).DoAfters, Is.Not.Empty);
+            entities.DeleteEntity(beacon);
+        });
+
+        await server.WaitRunTicks(server.Timing.TickRate * 4);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entities.GetComponent<StackComponent>(stack).Count, Is.EqualTo(1));
+            Assert.That(entities.HasComponent<FultonedComponent>(target), Is.False);
         });
         await pair.CleanReturnAsync();
     }
