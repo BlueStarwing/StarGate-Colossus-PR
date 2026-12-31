@@ -1,5 +1,5 @@
 - type: entity
-  parent: [ClothingHeadHardsuitBase, ClothingHeadSuitWithLightBase, ShowMedicalIcons]
+  parent: [ClothingHeadHardsuitBase, ClothingHeadSuitWithLightBase, ShowMedicalIcons, SCMHardsuitHelmetWithMassScanner] # SCM
   id: ClothingHeadHelmetHardsuitTrauma
   name: armed trauma unit T-23 tacsuit helmet
   description: The standard combat suit of the Armed Trauma Unit, outfitted with a limited-range radar hud as well as a medical hud.
@@ -59,7 +59,7 @@
     - HeadSide
 
 - type: entity
-  parent: [ ClothingHeadHardsuitBase, ShowMedicalIcons, ClothingHeadSuitWithLightBase ]
+  parent: [ ClothingHeadHardsuitBase, ShowMedicalIcons, ClothingHeadSuitWithLightBase, SCMHardsuitHelmetWithMassScanner ] # SCM
   id: ClothingHeadHelmetHardsuitTraumaLeader
   name: armed trauma unit T-53 tacsuit helmet
   description: The commander's tacsuit in the Armed Trauma Unit, outfitted with a medical and long-range radar hud as well as thermals and night vision.

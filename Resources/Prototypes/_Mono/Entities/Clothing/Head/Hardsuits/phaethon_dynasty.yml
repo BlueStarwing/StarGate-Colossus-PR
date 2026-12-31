@@ -1,5 +1,5 @@
 - type: entity
-  parent: [ClothingHeadHelmetHardsuitSyndie, ShowSecurityIcons]
+  parent: [ClothingHeadHelmetHardsuitSyndie, ShowSecurityIcons, SCMHardsuitHelmetWithMassScanner] # SCM
   id: ClothingHeadHelmetHardsuitAshen
   name: PDV CV-32 combat hardsuit helmet
   description: A combat hardsuit helmet designed by the Phaethon Dynasty. A basic monotube night vision system is installed.
@@ -23,7 +23,7 @@
 # SCM end
 
 - type: entity
-  parent: [ClothingHeadHardsuitBase, ClothingHeadSuitWithLightBase, ShowMedicalIcons, ShowSecurityIcons]
+  parent: [ClothingHeadHardsuitBase, ClothingHeadSuitWithLightBase, ShowMedicalIcons, ShowSecurityIcons, SCMHardsuitHelmetWithMassScanner] # SCM
   id: ClothingHeadHelmetHardsuitPDVMedic
   name: PDV CV-82 combat tacsuit helmet
   description: A hardsuit helmet by the Phaethon Dynasty. Has a built-in medical HUD complemented by thermal pulse systems.
@@ -106,7 +106,7 @@
 # SCM end
 
 - type: entity
-  parent: [ClothingHeadHardsuitBase, ShowMedicalIcons, ShowSecurityIcons]
+  parent: [ClothingHeadHardsuitBase, ShowMedicalIcons, ShowSecurityIcons, SCMHardsuitHelmetWithMassScanner] # SCM
   id: ClothingHeadHelmetHardsuitTarkhan
   name: "PDV CV-280 'Basilisk' combat hardsuit helmet"
   description: A combat hardsuit helmet designed by the Phaethon Dynasty for Tarkhans. A full gen-4 NVD suite is installed.
